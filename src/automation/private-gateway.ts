@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { digest, type Actor, type Env } from '../shared.js'
+import { AppError, digest, type Actor, type Env } from '../shared.js'
 
 export const privateChannels = ['discord', 'telegram', 'zalo_personal'] as const
 const view = z.object({
@@ -16,9 +16,6 @@ export type Route = {
   state: 'pending' | 'active' | 'paused'
   unlinking: number
 }
-const offer = z.strictObject({
-  token: z.string().regex(/^dpr_[A-Za-z0-9_-]{43}$/),
-})
 const utf8 = new TextEncoder()
 
 // The Gateway validates the human label separately from the immutable binding.
@@ -36,6 +33,30 @@ export function reminderCompany(name: string) {
 function bounded(value: string, max: number) {
   const chars = Array.from(value)
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : value
+}
+
+// Return only bounded categories. Provider text, request metadata and fetch errors
+// may contain personal information or the one-use delivery capability.
+export function registrationFailure(
+  actor: Actor,
+  reason: 'configuration' | 'transport' | 'refused' | 'response',
+  status?: number,
+): never {
+  const code = {
+    configuration: 'REMINDER_NOT_CONFIGURED',
+    transport: 'REMINDER_GATEWAY_UNREACHABLE',
+    refused: 'REMINDER_GATEWAY_REFUSED',
+    response: 'REMINDER_INVALID_RESPONSE',
+  }[reason]
+  const message =
+    reason === 'configuration'
+      ? actor.locale === 'vi'
+        ? 'Dịch vụ nhắc việc chưa được cấu hình đầy đủ. Hãy kiểm tra cấu hình kết nối với Dewee.'
+        : 'Private reminders are not configured. Check the connection settings for Dewee.'
+      : actor.locale === 'vi'
+        ? 'Chưa thể xác nhận kênh nhận với Dewee. Kiểm tra trạng thái nhắc việc trong tin riêng trước khi thử lại.'
+        : 'Dewee could not confirm this destination. Check reminder status in your direct chat before retrying.'
+  throw new AppError(code, message, 502, status === undefined ? undefined : { gateway_status: status })
 }
 
 export async function privateGateway(env: Env, actor: Actor) {
@@ -92,13 +113,14 @@ export async function privateGateway(env: Env, actor: Actor) {
     }
   }
   return {
-    async register(company: string) {
-      const token = offer.safeParse(actor.privateReminder?.()).data?.token
-      if (!token) return
-      const response = await post('register', token, { company })
-      if (!response.ok) return
-      const route = view.parse(await response.json())
-      if (route.company !== company || (route.state !== 'pending' && route.state !== 'active')) return
+    async register(company: string, token: string) {
+      const response = await post('register', token, { company }).catch(() =>
+        registrationFailure(actor, 'transport'),
+      )
+      if (!response.ok) registrationFailure(actor, 'refused', response.status)
+      const route = view.safeParse(await response.json().catch(() => null)).data
+      if (!route || route.company !== company || (route.state !== 'pending' && route.state !== 'active'))
+        registrationFailure(actor, 'response')
       const iv = crypto.getRandomValues(new Uint8Array(12))
       const encrypted = await crypto.subtle.encrypt(cipher(iv, route), key, utf8.encode(token))
       const credential = btoa(String.fromCharCode(...iv, ...new Uint8Array(encrypted)))

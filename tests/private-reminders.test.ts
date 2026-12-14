@@ -39,12 +39,14 @@ test('a personal MCP offer binds this member and company, stays encrypted and wa
   const shared = { ...member, privateReminder: () => ({ token }) }
   await assert.rejects(invoke(env, readOnly, 'reminders_connect', {}), { code: 'FORBIDDEN' })
   await assert.rejects(invoke(env, shared, 'reminders_connect', {}), { code: 'CONNECT_REQUIRED' })
-  assert.equal((await connect()).isError, true)
+  assert.equal((await connect()).structuredContent.error.code, 'CONNECT_REQUIRED')
   assert.equal((await connect('invalid')).isError, true)
   const origin = env.DEWEE_REMINDER_ORIGIN!
   for (const invalid of [origin.replace('https:', 'http:'), origin + '/wrong', origin + '?forward=1']) {
     env.DEWEE_REMINDER_ORIGIN = invalid
-    assert.equal((await connect(token)).isError, true)
+    assert.equal((await connect()).structuredContent.error.code, 'CONNECT_REQUIRED')
+    assert.equal((await connect('invalid')).structuredContent.error.code, 'CONNECT_REQUIRED')
+    assert.equal((await connect(token)).structuredContent.error.code, 'REMINDER_NOT_CONFIGURED')
   }
   assert.equal(behavior.requests, 0)
   env.DEWEE_REMINDER_ORIGIN = origin
@@ -55,6 +57,9 @@ test('a personal MCP offer binds this member and company, stays encrypted and wa
   assert.equal(route.company, 'Saigon Events')
   assert.equal(route.binding, await digest(JSON.stringify([env.PUBLIC_URL, 'first', 'member'])))
   assert.equal(behavior.requests, 1)
+  const refused = await connect('dpr_' + 'x'.repeat(43))
+  assert.equal(refused.structuredContent.error.code, 'REMINDER_GATEWAY_REFUSED')
+  assert.deepEqual(refused.structuredContent.error.details, { gateway_status: 403 })
   for (const table of ['private_reminder_routes', 'audit_events', 'commands', 'outbox']) {
     const data = await env.DB.prepare('SELECT * FROM ' + table).all()
     assert.ok(data.results.length && !JSON.stringify(data.results).includes(token))

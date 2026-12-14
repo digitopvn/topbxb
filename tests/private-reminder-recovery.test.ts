@@ -4,6 +4,7 @@ import { dispatch } from '../src/automation/dispatch.js'
 import { invoke } from '../src/catalog.js'
 import { digest } from '../src/shared.js'
 import { setup } from './fixtures.js'
+import { listenHTTPS } from './reminder-receiver.js'
 import { personalMcp, privateReceiver } from './private-reminder-gateway.js'
 
 test('a repeated connect directs the member to recover the original offer in the same private chat', async (t) => {
@@ -121,4 +122,26 @@ test('only an explicit refusal before dispatch retries the same delivery on anot
     calls.map((call) => call.id),
     [id, next],
   )
+})
+
+test('a failed registration exposes only its stage and never saves a provider response', async (t) => {
+  const { env, member } = await setup()
+  const connect = await personalMcp(env, member)
+  env.DEWEE_REMINDER_KEY = crypto.randomUUID()
+  let status = 0
+  env.DEWEE_REMINDER_ORIGIN = await listenHTTPS(t, (req, res) => {
+    if (!status) return res.destroy()
+    res.writeHead(status).end('provider-private-marker')
+  })
+  for (const [http, code] of [
+    [403, 'REMINDER_GATEWAY_REFUSED'],
+    [200, 'REMINDER_INVALID_RESPONSE'],
+    [0, 'REMINDER_GATEWAY_UNREACHABLE'],
+  ] as const) {
+    status = http
+    const result = await connect('dpr_' + 'y'.repeat(43))
+    assert.equal(result.structuredContent.error.code, code)
+    assert.ok(!JSON.stringify(result).includes('provider-private-marker'))
+  }
+  assert.equal(await env.DB.prepare('SELECT count(*) AS n FROM private_reminder_routes').first('n'), 0)
 })
