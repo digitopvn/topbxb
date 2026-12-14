@@ -31,6 +31,7 @@ export type StoredFile = {
   sha256: string
   object_key: string
   status: string
+  created_at: string
   expires_at: string
 }
 
@@ -50,15 +51,18 @@ function metadata(f: StoredFile) {
 }
 
 // A secondary link helps discovery. It never grants access to the source file.
-export function fileAccess(actor: Actor, write = false) {
-  const kinds: Kind[] = ['task', 'customer', 'project']
-  const filters = kinds.map((k) => visibility(actor, k, 'e', write))
-  const sql = kinds.map(
-    (k, i) => `(f.kind='${k}' AND EXISTS (
-    SELECT 1 FROM ${k}s e WHERE e.id=f.entity_id AND e.archived=0 AND ${filters[i].sql}
-    ${k === 'task' ? 'AND EXISTS (SELECT 1 FROM projects p WHERE p.org_id=e.org_id AND p.id=e.project_id AND p.archived=0)' : ''}))`,
-  )
-  return { sql: '(' + sql.join(' OR ') + ')', params: filters.flatMap((f) => f.params) }
+export function fileAccess(actor: Actor, kind: Kind, write = false) {
+  // Compile one source kind at a time to stay below D1's expression depth limit.
+  const v = visibility(actor, kind, 'e', write)
+  const active =
+    kind === 'task'
+      ? 'AND EXISTS (SELECT 1 FROM projects p WHERE p.org_id=e.org_id AND p.id=e.project_id AND p.archived=0)'
+      : ''
+  return {
+    cte: `WITH visible AS MATERIALIZED (SELECT e.id FROM ${kind}s e WHERE e.archived=0 AND ${v.sql} ${active})`,
+    sql: `(f.kind='${kind}' AND f.entity_id IN (SELECT id FROM visible))`,
+    params: v.params,
+  }
 }
 
 export const fileTools: Record<string, Tool> = {
@@ -129,15 +133,15 @@ export const fileTools: Record<string, Tool> = {
     input: z.strictObject(fileRef),
     async run(env, actor, a) {
       const f = await file(env, actor, a.file_ref, true, 'uploaded')
-      const access = fileAccess(actor, true)
+      const access = fileAccess(actor, f.kind, true)
       await mutate(
         env,
         actor,
         [
           env.DB.prepare(
-            `UPDATE files AS f SET status='ready' WHERE org_id=? AND id=?
+            `${access.cte} UPDATE files AS f SET status='ready' WHERE org_id=? AND id=?
         AND status='uploaded' AND uploader=? AND expires_at>? AND object_key IS NOT NULL AND ${access.sql}`,
-          ).bind(actor.orgId, f.id, actor.userId, new Date().toISOString(), ...access.params),
+          ).bind(...access.params, actor.orgId, f.id, actor.userId, new Date().toISOString()),
         ],
         'file',
         f.id,
@@ -174,26 +178,31 @@ export const fileTools: Record<string, Tool> = {
     }),
     async run(env, actor, a) {
       const entity = await getVisibleEntity(env, actor, a.kind, a.ref)
-      const v = fileAccess(actor)
-      const { results } = await env.DB.prepare(
-        `SELECT f.* FROM files f WHERE f.org_id=? AND f.status='ready'
+      const kinds: Kind[] = ['task', 'project', 'customer']
+      const statements = kinds.map((kind) => {
+        const v = fileAccess(actor, kind)
+        return env.DB.prepare(
+          `${v.cte} SELECT f.* FROM files f WHERE f.org_id=? AND f.status='ready'
         AND ((f.kind=? AND f.entity_id=?) OR EXISTS (SELECT 1 FROM file_links l WHERE l.org_id=f.org_id
           AND l.file_id=f.id AND l.kind=? AND l.entity_id=?)) AND ${v.sql}
         AND (? IS NULL OR (f.created_at,f.id)<(SELECT created_at,id FROM files WHERE org_id=f.org_id AND id=?))
         ORDER BY f.created_at DESC,f.id DESC LIMIT ?`,
-      )
-        .bind(
+        ).bind(
+          ...v.params,
           actor.orgId,
           a.kind,
           entity.id,
           a.kind,
           entity.id,
-          ...v.params,
           a.before ?? null,
           a.before ?? null,
           a.limit + 1,
         )
-        .all<StoredFile>()
+      })
+      const pages = await env.DB.batch<StoredFile>(statements)
+      const results = pages
+        .flatMap((r) => r.results)
+        .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id.localeCompare(x.id))
       return {
         files: results.slice(0, a.limit).map(metadata),
         next: results.length > a.limit ? results[a.limit - 1].id : null,

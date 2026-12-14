@@ -64,7 +64,7 @@ fileRoutes.put('/files/:id/content', async (c) => {
   const bytes = await bytesOf(c.req.raw.body, f.size)
   if (!matchesType(bytes, f.mime) || (await sha256(bytes.buffer)) !== f.sha256) throw invalid()
   // Competing uploads must never overwrite the blob already accepted in the database.
-  const access = fileAccess(actor, true)
+  const access = fileAccess(actor, f.kind, true)
   const key = actor.orgId + '/files/' + crypto.randomUUID()
   await c.env.FILES.put(key, bytes.buffer)
   try {
@@ -73,9 +73,9 @@ fileRoutes.put('/files/:id/content', async (c) => {
       { ...actor, feature: 'files' },
       [
         c.env.DB.prepare(
-          `UPDATE files AS f SET object_key=?,status='uploaded'
+          `${access.cte} UPDATE files AS f SET object_key=?,status='uploaded'
       WHERE org_id=? AND id=? AND uploader=? AND status='pending' AND expires_at>? AND ${access.sql}`,
-        ).bind(key, actor.orgId, f.id, actor.userId, new Date().toISOString(), ...access.params),
+        ).bind(...access.params, key, actor.orgId, f.id, actor.userId, new Date().toISOString()),
       ],
       'file',
       f.id,
