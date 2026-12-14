@@ -1,0 +1,140 @@
+// Served inline so the same page runs on the Worker and the standalone server.
+export const controller = String.raw`
+const byId = id=>document.getElementById(id), main=byId('main'), dialog=document.querySelector('dialog')
+const vi=document.documentElement.lang==='vi', t=(vn,en)=>vi?vn:en
+const statuses={
+  todo:t('Chờ làm','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
+  done:t('Hoàn tất','Done'),cancelled:t('Đã hủy','Cancelled')
+}
+const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
+  member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
+let me,admin,manager,canEdit,features=[],enabled,teams=[],customers=[],projects=[],members=[],tasks=[],report,schedule
+let revision=0,noticeTimer
+const labels={
+  tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
+  members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
+  files:t('Tệp riêng','Files'),imports:t('Nhập CSV','CSV imports'),exports:t('Xuất CSV','CSV exports'),
+  reports:t('Báo cáo','Reports'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections')
+}
+function node(tag,text,cls) {
+  const el=document.createElement(tag)
+  if(text!=null) el.textContent=String(text)
+  if(cls) el.className=cls
+  return el
+}
+function group(cls,...children) {
+  const el=node('div',null,cls)
+  el.append(...children.filter(Boolean)); return el
+}
+function link(label,url) {
+  const el=node('a',label); el.href=url; return el
+}
+function button(label,action,cls='') {
+  const el=node('button',label,cls); el.type='button'; el.onclick=action; return el
+}
+function notice(text) {
+  const box=byId('notice')
+  box.hidden=false; box.textContent=text
+  clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>box.hidden=true,4500)
+}
+async function call(name,args={}) {
+  const response=await fetch('/v1/tools/'+name,{
+    method:'POST',headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
+      'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
+  })
+  if(response.status===401){location.assign('/login'); throw Error(t('Đăng nhập lại.','Sign in again.'))}
+  const result=await response.json()
+  if(!response.ok || result.error){
+    const e=result.error||{}
+    if(e.code==='WORKSPACE_CHANGED'){location.reload();throw Error(t('Công ty đã thay đổi.','Organization changed.'))}
+    const messages={
+      VERSION_CONFLICT:t('Dữ liệu đã thay đổi. Tải lại rồi thử lại.','This changed. Refresh and try again.'),
+      FEATURE_DISABLED:t('Tính năng đang tắt. Kiểm tra cài đặt.','This feature is paused. Check settings.'),
+      FORBIDDEN:t('Bạn chưa có quyền thực hiện thao tác này.','You don’t have access to this action.'),
+      INVALID_INPUT:t('Kiểm tra các trường rồi thử lại.','Check the fields and try again.'),
+      NOT_FOUND:t('Không tìm thấy mục phù hợp. Kiểm tra nhóm và quyền truy cập.','Check the selected team and access.'),
+      EMAIL_UNAVAILABLE:t('Chưa cấu hình gửi email. Hãy kiểm tra cài đặt thư.','Email delivery is unavailable. Check the sender settings.')
+    }
+    throw Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.'))
+  }
+  return result.data
+}
+function params() { return new URLSearchParams(location.hash.split('?')[1]||'') }
+function page() { return location.hash.slice(1).split('?')[0]||'work' }
+function setFilter(key,value) {
+  const p=params(); if(value) p.set(key,value); else p.delete(key)
+  history.replaceState(null,'','#work'+(p.size?'?'+p:''))
+}
+function current() {
+  const view=page()
+  return byId('nav-'+view) && !byId('nav-'+view).hidden ? view : 'settings'
+}
+async function readAll(name,args={}) {
+  let items=[],cursor
+  do {
+    const data=await call(name,{...args,limit:100,cursor})
+    items.push(...data.items); cursor=data.next_cursor
+  } while(cursor)
+  return items
+}
+async function refresh() {
+  const stamp=++revision
+  main.setAttribute('aria-busy','true')
+  try {
+    const [person,flags]=await Promise.all([call('whoami'),call('features_list')])
+    if(stamp!==revision)return
+    const active=key=>!flags.items.some(f=>f.feature===key && !f.enabled)
+    const data=await Promise.all([
+      active('teams')?call('teams_list').then(d=>d.items):[],
+      active('members')?call('members_find').then(d=>d.items):[],
+      active('projects')?readAll('projects_list'):[],
+      active('customers')?readAll('customers_find'):[],
+      active('tasks')?readAll('tasks_find'):[],
+      active('reports')&&active('tasks')?call('reports_overview',{limit:1}):null,
+      active('schedules')?call('schedules_list'):null
+    ])
+    if(stamp!==revision)return
+    ;[teams,members,projects,customers,tasks,report,schedule]=data
+    me=person; features=flags.items; enabled=active
+    admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
+    byId('account').textContent=me.name
+    byId('company').textContent=me.organization
+    byId('nav-work').hidden=!active('tasks')
+    byId('nav-team').hidden=!active('members')&&!active('teams')
+    for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
+    render()
+  } catch(e) {
+    if(stamp!==revision)return
+    me=null
+    main.replaceChildren(group('empty',node('h1',t('Chưa thể tải dữ liệu','Could not load your workspace')),
+      node('p',e.message),button(t('Thử lại','Retry'),refresh,'primary')))
+  } finally {if(stamp===revision)main.removeAttribute('aria-busy')}
+}
+function render() {
+  if(!me)return
+  const view=current()
+  for(const a of document.querySelectorAll('nav a')) {
+    if(a.id==='nav-'+view)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current')
+  }
+  byId('lang').href='?lang='+(vi?'en':'vi')+location.hash
+  document.title=byId('nav-'+view).textContent+' · TOPBXB'
+  main.replaceChildren()
+  const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  const title=node('h1',byId('nav-'+view).textContent)
+  const top=group('top',group('',node('small',today,'date'),title))
+  main.append(top)
+  if(view==='work')workView(top)
+  else if(view==='settings')settingsView()
+  else directory(view,top)
+}
+function start() {
+  window.addEventListener('hashchange',()=>{dialog.close();render();window.scrollTo(0,0)})
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open && byId('search')){
+      e.preventDefault(); byId('search').focus()
+    }
+  })
+  refresh()
+}
+`

@@ -1,19 +1,38 @@
 # TOPBXB
 
-An open-source project for small teams to manage customers, projects and everyday work through AI assistants.
+Manage customer relationships and team projects in a conversation, in English or Vietnamese. A team lead can start an event or social campaign, assign the work and ask for a private progress report. Everyone can see what they need to do today.
 
-**Status — planning.** This repository has no runnable release or hosted service yet.
+**Pilot.** [Sign in](https://topbxb.digitop.vn/login) with an invited email address. Connect a remote MCP client at [the MCP endpoint](https://topbxb.digitop.vn/mcp). Use the [Vietnamese quick start](docs/getting-started.vi.md) or [English agent guide](docs/specs/agents.md).
 
-## First workflows
+## Start a workday
 
-- Invite teammates and organize them into teams.
-- Connect customers to projects, assign tasks and subtasks, and follow deadlines.
-- Ask for a progress report in English or Vietnamese and get a summary the requester can access.
+1. Choose your organization after sign-in. Under **Team**, create a team, invite members and add them after they sign in.
+2. Create a customer, open a project with the event or social template and give a task an owner and a deadline.
+3. Ask “What needs my attention today?” or “Dự án nào đang bị kẹt?”. Use **Settings** to start a private daily briefing or pause a feature. Switch languages below your account name.
 
-## Design goals
+## Use the CLI
 
-The primary interface will be a remote Model Context Protocol (MCP) server. The API and CLI will use the same operations and permissions. Each organization will own its data. The planned deployment targets are Cloudflare Workers with D1 and R2, and a self-hosted Docker container.
+Use Node 24 and pnpm 10.27.0. The CLI is included in the repository.
 
-## License
+```sh
+pnpm install --frozen-lockfile
+export TOPBXB_URL=https://topbxb.digitop.vn
+node scripts/topbxb.mjs login
+node scripts/topbxb.mjs whoami
+node scripts/topbxb.mjs my_day --json
+node scripts/topbxb.mjs tasks_create --help
+```
 
-[Apache License 2.0](LICENSE)
+## Run your own installation
+
+[Deployment and recovery](docs/deployment.md) covers the Cloudflare Worker, D1, R2, Email Service and the standalone Docker image with SQLite and SMTP. Set up a verified sender before inviting people. Use one installation as the source of truth.
+
+## Contracts and decisions
+
+- [Product scope and release criteria](docs/specs/product.md) and [roadmap](docs/roadmap.md)
+- [Identity, consent and CLI](docs/specs/auth.md) and [operations, MCP, Events and Tasks](docs/specs/agents.md)
+- [Work, projects and visibility](docs/specs/work.md) and [reminders, transfers and attachments](docs/specs/automation.md)
+- [Agent skill](docs/agents/topbxb/SKILL.md) and [development rules](AGENTS.md)
+- Architecture decisions for [the runtime](docs/adr/0001-agent-first-runtime.md), [Dewee and chat](docs/adr/0002-dewee.md) and [delivery guarantees](docs/adr/0003-consistency.md)
+
+Licensed under [Apache 2.0](LICENSE).

@@ -1,0 +1,55 @@
+# Deployment and recovery
+
+Choose one active installation. Both runtimes use the same [migrations](../migrations) and [service](../src/app.ts). They have separate databases and file stores. Never point two schedulers at independent copies of live work.
+
+## Cloudflare
+
+Use Node 24, pnpm 10.27.0 and a current Wrangler CLI. Confirm the account with `wrangler whoami`. Use a dedicated verified [Email Service](https://developers.cloudflare.com/email-service/) sending domain. Keep the bucket private.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm build
+cp wrangler.example.jsonc wrangler.jsonc
+wrangler d1 create topbxb
+wrangler r2 bucket create topbxb-files
+```
+
+In the untracked `wrangler.jsonc` set the returned D1 database ID, canonical HTTPS `PUBLIC_URL` without a trailing slash, and `EMAIL_FROM` on the verified domain. Set the Worker name and route for that origin. Review `DB`, `FILES`, `EMAIL`, the minute cron and compatibility settings in [the template](../wrangler.example.jsonc). The template uses the prebuilt Worker bundle. Rebuild after code changes.
+
+```sh
+wrangler d1 migrations list topbxb --remote
+wrangler d1 migrations apply topbxb --remote
+wrangler secret put AUTH_SECRET
+wrangler secret put OWNER_EMAIL
+wrangler deploy
+```
+
+On first use let Wrangler create the named Worker when prompted to install its secrets. Use a stable, unique random secret with at least 32 characters and an owner mailbox that can receive codes. Protect the secret separately from backups. Configure the custom domain in Workers if the route is managed in the dashboard. Confirm both public discovery documents name the canonical origin. For existing installs take a [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark and a private object backup before changes. Check applied migrations against the current release before upgrading. Never reapply schema files from an earlier manual bootstrap.
+
+Use [provider-specific credentials](specs/auth.md) for social sign-in and [verified destinations](specs/automation.md) for Dewee. Keep them in the secret store. Feature overrides belong in the database. The first owner signs in at `/login`, creates or selects an organization and invites the team.
+
+## Docker on a VPS
+
+Set a private `.env` file with `PUBLIC_URL`, `OWNER_EMAIL`, `AUTH_SECRET`, `SMTP_URL` and `EMAIL_FROM`. Use authenticated SMTP with TLS. Restrict the file to its owner. See the [Compose service](../compose.yaml) for the persistent volume and loopback binding.
+
+```sh
+docker compose up -d --build
+docker compose ps
+curl --fail http://127.0.0.1:8787/health
+```
+
+Terminate HTTPS at a reverse proxy for the configured origin. Preserve authorization, origin and MCP headers. Replace untrusted client address headers with the verified client address. Allow streaming and 25 MiB file transfers. Enforce limits there too. The Node process applies migrations at startup and runs scheduled work. Use one replica. Preserve `/data/topbxb.sqlite`, its sidecars and `/data/files` together. Stop writes and take a consistent snapshot of the volume before upgrades. Do not remove the volume on restart.
+
+## Verify and operate
+
+1. Check `/health`, `/login`, `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server/api/auth`. A call without credentials to `/mcp` should request authorization. Sign in using a real invited mailbox. Confirm the sender, code receipt and selected company.
+2. Use two isolated organizations. Create a team, customer, project and subtask. Update progress from an authorized member. Confirm another company cannot retrieve that record or download its file. Retry a write with the same key and verify one result.
+3. Run the [agent checks](specs/agents.md), a private upload and CSV reconciliation. Confirm a scheduled export completes and the private download works. Verify a real reminder with the intended recipient, then pause, restart and check for duplicates before onboarding.
+4. Review the Worker logs or `docker compose logs` by trace ID. Administrators can use `activity_list`. Check `deliveries_status` for receipts. Treat queued, accepted and received as distinct states. Investigate failed scheduled events, persistent 5xx responses and unexpected access denials. Never paste payloads or credentials in an issue.
+
+## Recover
+
+Pause the affected feature with `features_set` or pause an individual schedule. Stop the scheduler and block writes before restoring data. Record the version, restore point and outstanding delivery IDs. Roll back the Worker version or run the prior image only with a compatible schema. Keep the latest snapshot available.
+
+Restore a backup to an isolated copy first. Disable external delivery there. Verify foreign keys, memberships, sample reports, file digests and access from each company. Reconcile post-backup writes and external sends before switching back. A D1 restore does not restore R2 objects. Restore matching object versions from private backups. On Docker restore the volume while the service is stopped. Resume one scheduler only after checking for pending duplicates. Record the recovery time and last recovered write on the release issue.
