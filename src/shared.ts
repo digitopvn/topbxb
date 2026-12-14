@@ -35,6 +35,7 @@ export type Tool = {
   input: z.ZodObject<any>
   scope: string
   feature: string
+  roles?: readonly Actor['role'][]
   write?: boolean
   run: (env: Env, actor: Actor, args: any) => Promise<any>
 }

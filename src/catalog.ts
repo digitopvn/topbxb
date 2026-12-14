@@ -1,3 +1,8 @@
+import { attendanceTools } from './attendance/index.js'
+import { calendarTools } from './calendar/index.js'
+import { financeTools } from './finance/index.js'
+import { crmTools } from './crm/index.js'
+import { salesTools } from './sales/index.js'
 import { execute } from './commands.js'
 import { z } from 'zod'
 import { type Actor, type Env, type Tool, AppError, assertAdmin, digest, isEnabled, mutate } from './shared.js'
@@ -8,7 +13,17 @@ import { organizationTools } from './organizations.js'
 import { tool } from './work/core.js'
 import { admin } from './work/access.js'
 
-const domain: Record<string, Tool> = { ...organizationTools, ...workTools, ...automationTools, ...connectionTools }
+const domain: Record<string, Tool> = {
+  ...organizationTools,
+  ...attendanceTools,
+  ...calendarTools,
+  ...financeTools,
+  ...crmTools,
+  ...salesTools,
+  ...workTools,
+  ...automationTools,
+  ...connectionTools,
+}
 for (const [key, t] of Object.entries(domain)) {
   if (key.startsWith('access_')) t.scope = 'org:admin'
   if (key.startsWith('relations_')) t.feature = 'relations'
@@ -97,6 +112,7 @@ async function disabledFeatures(e: Env, a: Actor) {
 }
 function permitted(t: Tool, a: Actor) {
   return (
+    (!t.roles || t.roles.includes(a.role)) &&
     a.scopes.includes(t.scope) &&
     (!(t.scope === 'org:admin' || t.scope === 'events:read') || admin(a)) &&
     (!t.write || a.role !== 'viewer')
