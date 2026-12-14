@@ -7,10 +7,16 @@ The [pilot epic](https://github.com/digitopvn/topbxb/issues/1) targets **21 Dece
 | 14–16 Dec | Identity, teams, customers, project templates, task hierarchy and client access | 68–98 |
 | 17–18 Dec | MCP, CLI, private reporting, reminders, file and import workflows | 42–64 |
 | 19–21 Dec | Restore, two-company channel acceptance, onboarding and controlled cutover | 26–38 |
-| [Next](https://github.com/digitopvn/topbxb/issues/12) | Leads, lifecycle, custom fields, segments, deduplication, explainable scores and conversion gaps. Calendar, meetings, Google Workspace, AK Render timeline/Gantt, specialist coordination, Zernio, Studix and Multix. | 160–260 |
+| [Customer care and integrations](https://github.com/digitopvn/topbxb/issues/12) | Leads, lifecycle, custom fields, segments, deduplication, explainable scores and conversion gaps. Calendar, meetings, Google Workspace, AK Render timeline/Gantt, specialist coordination, Zernio, Studix and Multix. | 160–260 |
 | [Sales](https://github.com/digitopvn/topbxb/issues/13) | Products, deals, quotations, contracts, orders, revenue, discounts, vouchers, loyalty tiers, documents, support tickets and surveys. | 200–340 |
 | [Operations](https://github.com/digitopvn/topbxb/issues/14) | Cash, invoices, expenses, budgets, cost centers, financial planning, reporting, purchasing and vendors or partners. | 320–540 |
 | [People and insight](https://github.com/digitopvn/topbxb/issues/15) | Attendance, payroll, KPIs, OKRs, signals, classifications and forecasts. | 200–340 |
+
+## Private reminders in 0.2.7
+
+The [Discord pilot](https://github.com/digitopvn/topbxb/issues/11) matched four scheduled deliveries to four gateway receipts and four messages in the same private conversation. Each organization received one reminder before the gateway restarted and one afterwards. Both destinations survived the restart. When one schedule resumed, the other stayed silent until its own schedule resumed. The [schedule response](specs/automation.md#reminders) includes the effective channel, time zone, quiet hours and weekend setting.
+
+This confirms delivery for one person in two organizations. A second person must sign in independently before testing shared work. Record group actions, personal Zalo and external content delivery separately in the [acceptance checklist](acceptance.vi.md). A private handoff from a group only verifies that the conversation moved to a private channel.
 
 ## Operations release 0.2.0
 
