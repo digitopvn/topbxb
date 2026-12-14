@@ -18,15 +18,27 @@ function exportQuery(a: Actor, kind: CsvKind) {
           UNION ALL SELECT email,NULL,role,'invited' FROM invites WHERE org_id=? ORDER BY email`,
         params: [a.orgId, a.orgId],
       }
-    case 'customers':
+    case 'leads':
+    case 'customers': {
+      const leads = kind === 'leads'
+      const profile = leads
+        ? `JOIN crm_profiles p ON p.org_id=c.org_id AND p.customer_id=c.id
+           AND p.stage IN ('new','contacted','qualified')
+           AND NOT EXISTS (SELECT 1 FROM feature_overrides f WHERE f.org_id=c.org_id AND f.feature='crm' AND f.enabled=0)`
+        : ''
       return {
-        columns: 'ref,name,kind,owner,email,phone,notes,next_step,source,external_id',
+        columns:
+          'ref,name,kind,owner,email,phone,notes,next_step,source,external_id' +
+          (leads ? ',stage,lead_source,next_on' : ''),
         sql: `SELECT c.id ref,c.name,c.kind,u.email owner,c.email,c.phone,c.notes,c.next_step,i.source,i.external_id
+          ${leads ? ',p.stage,p.source lead_source,p.next_on' : ''}
           FROM customers c LEFT JOIN users u ON u.id=c.owner_id
+          ${profile}
           LEFT JOIN import_rows i ON i.org_id=c.org_id AND i.kind='customers' AND i.entity_id=c.id
           WHERE ${customer.sql} AND c.archived=0 ORDER BY c.id`,
         params: customer.params,
       }
+    }
     case 'projects':
       return {
         columns: 'ref,name,team,customer,description,source,external_id',

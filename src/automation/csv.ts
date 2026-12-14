@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { AppError, mutate, type Actor, type Env, type Tool } from '../shared.js'
+import { AppError, isEnabled, mutate, type Actor, type Env, type Tool } from '../shared.js'
 import { admin, checkFeature, unavailable } from './common.js'
 import { csvKind, formats, prepareBatch, type CsvKind } from './csv-rows.js'
 import { snapshot } from './csv-export.js'
@@ -17,6 +17,16 @@ const source = z
   .regex(/^[a-zA-Z0-9._-]+$/)
 const pathFor = (org: string, id: string) => org + '/imports/' + id
 const expiration = () => new Date(Date.now() + 3600000).toISOString()
+
+export async function csvEnabled(env: Env, actor: Actor, kind: string) {
+  if (kind !== 'leads') return isEnabled(env, actor.orgId, kind)
+  return (await isEnabled(env, actor.orgId, 'crm')) && isEnabled(env, actor.orgId, 'customers')
+}
+
+async function checkKind(env: Env, actor: Actor, kind: CsvKind) {
+  if (!(await csvEnabled(env, actor, kind)))
+    throw new AppError('FEATURE_DISABLED', 'An administrator can enable this feature.', 403)
+}
 
 type Job = {
   id: string
@@ -42,7 +52,7 @@ async function jobFor(env: Env, actor: Actor, id: string) {
     .first<Job>()
   if (!job) throw unavailable()
   await checkFeature(env, actor, job.direction)
-  await checkFeature(env, actor, job.kind)
+  await checkKind(env, actor, job.kind)
   return job
 }
 
@@ -54,10 +64,11 @@ export const csvTools: Record<string, Tool> = {
   imports_template: {
     ...read,
     description:
-      'Get the exact UTF-8 CSV header. Use @external_id to reference an earlier row from the same source.',
+      'Get the exact UTF-8 CSV header. Use @external_id to reference an earlier row from the same source. Leads and customers share external IDs.',
     input: z.strictObject({ kind: csvKind }),
-    async run(_env, actor, a) {
+    async run(env, actor, a) {
       admin(actor)
+      await checkKind(env, actor, a.kind)
       return {
         header: formats[a.kind as CsvKind],
         max_rows: 25,
@@ -73,7 +84,7 @@ export const csvTools: Record<string, Tool> = {
     input: z.strictObject({ kind: csvKind, source, csv: z.string().min(1).max(150000) }),
     async run(env, actor, a) {
       admin(actor)
-      await checkFeature(env, actor, a.kind)
+      await checkKind(env, actor, a.kind)
       const id = crypto.randomUUID(),
         created = new Date().toISOString()
       const batch = await prepareBatch(env, actor, a.source, a.kind, a.csv, id, created)
@@ -169,7 +180,7 @@ export const csvTools: Record<string, Tool> = {
     input: z.strictObject({ kind: csvKind, offset: z.number().int().min(0).max(1000000).default(0) }),
     async run(env, actor, a) {
       admin(actor)
-      await checkFeature(env, actor, a.kind)
+      await checkKind(env, actor, a.kind)
       const id = crypto.randomUUID(),
         expires = expiration()
       const { digest, row_count, next_offset } = await snapshot(env, actor, a.kind, a.offset)

@@ -2,22 +2,24 @@ import { parse } from 'csv-parse/browser/esm/sync'
 import { z } from 'zod'
 import { AppError, type Actor, type Env } from '../shared.js'
 import { deadline } from '../work/core.js'
-import { member, team, getVisibleEntity, validateAssignee } from '../work/access.js'
+import { team, getVisibleEntity, validateAssignee } from '../work/access.js'
 import { sha256, unavailable } from './common.js'
+import { customerColumns, leadStatements, resolveCustomer, type Lead } from './csv-customers.js'
 
 export const formats = {
   members: 'external_id,email',
-  customers: 'external_id,name,kind,owner,email,phone,notes,next_step',
+  customers: customerColumns,
+  leads: customerColumns + ',lead_source,next_on',
   projects: 'external_id,name,team,customer,description',
   tasks: 'external_id,title,project,parent,assignee,description,due_at,due_date,timezone',
   relations: 'external_id,from_kind,from_ref,to_kind,to_ref,relation',
 }
-export const csvKind = z.enum(['members', 'customers', 'projects', 'tasks', 'relations'])
+export const csvKind = z.enum(['members', 'customers', 'leads', 'projects', 'tasks', 'relations'])
 export type CsvKind = z.infer<typeof csvKind>
 type Kind = 'task' | 'customer' | 'project'
 type Row = Record<string, string>
 type Existing = { kind: CsvKind; external_id: string; digest: string; entity_id: string }
-type Resolved = { table: string; values: Record<string, string | null>; id: string }
+type Resolved = { table: string; values: Record<string, string | null>; id: string; lead?: Lead }
 const entity = z.enum(['task', 'project', 'customer'])
 const name = z.string().min(1).max(200)
 
@@ -54,29 +56,9 @@ async function resolveRow(
         values: { email, role: 'member', invited_by: a.userId, expires_at: expires },
       }
     }
-    case 'customers': {
-      const owner = row.owner ? await member(env, a, row.owner) : null
-      if (owner?.role === 'viewer') throw unavailable()
-      return {
-        table: kind,
-        id,
-        values: {
-          id,
-          name: name.parse(row.name),
-          kind: z.enum(['company', 'individual']).parse(row.kind || 'company'),
-          owner_id: owner?.id ?? a.userId,
-          email: row.email ? z.email().parse(row.email).toLowerCase() : null,
-          phone: row.phone
-            ? z
-                .string()
-                .regex(/^[+\d(][\d() .-]{4,39}$/)
-                .parse(row.phone)
-            : null,
-          notes: row.notes || null,
-          next_step: row.next_step || null,
-        },
-      }
-    }
+    case 'customers':
+    case 'leads':
+      return resolveCustomer(env, a, row, id, kind === 'leads')
     case 'projects': {
       const assigned = await team(env, a, name.parse(row.team), true)
       const customer = row.customer ? await lookup('customer', row.customer) : null
@@ -177,6 +159,9 @@ export async function prepareBatch(
 ) {
   const rows = parseCsv(csv, kind)
   const fields = formats[kind].split(',')
+  // The same external customer key must keep resolving across lead conversion.
+  const mappingKind = kind === 'leads' ? 'customers' : kind
+  const leads: Lead[] = []
   const { results } = await env.DB.prepare(
     'SELECT kind,external_id,digest,entity_id FROM import_rows WHERE org_id=? AND source=?',
   )
@@ -196,7 +181,7 @@ export async function prepareBatch(
         throw new AppError('INVALID_COLUMNS', 'Check column count and cell length.')
       }
       const row: Row = Object.fromEntries(fields.map((field, n) => [field, values[n].trim()]))
-      const key = kind + ':' + name.parse(row.external_id)
+      const key = mappingKind + ':' + name.parse(row.external_id)
       if (seen.has(key)) throw new AppError('DUPLICATE_ROW', 'Each source key must be unique.')
       seen.add(key)
       const hash = await sha256(JSON.stringify(row))
@@ -215,6 +200,7 @@ export async function prepareBatch(
         seen.add(identity)
       }
       resolved.push(item)
+      if (item.lead) leads.push(item.lead)
       const columns = Object.keys(item.values)
       statements.push(
         env.DB.prepare(
@@ -226,19 +212,27 @@ export async function prepareBatch(
         env.DB.prepare('INSERT INTO import_rows VALUES(?,?,?,?,?,?,?)').bind(
           actor.orgId,
           source,
-          kind,
+          mappingKind,
           row.external_id,
           hash,
           item.id,
           job,
         ),
       )
-      previous.set(key, { kind, external_id: row.external_id, digest: hash, entity_id: item.id })
+      previous.set(key, { kind: mappingKind, external_id: row.external_id, digest: hash, entity_id: item.id })
     } catch (error) {
       if (!(error instanceof AppError || error instanceof z.ZodError)) throw error
       errors.push({ row: i + 2, code: error instanceof AppError ? error.code : 'INVALID_VALUE' })
     }
   }
   const digest = await sha256(JSON.stringify([actor.orgId, actor.userId, source, kind, job, csv, resolved]))
-  return { digest, skipped, errors, statements, row_count: rows.length, create: statements.length / 2 }
+  statements.push(...leadStatements(env, actor, leads))
+  return {
+    digest,
+    skipped,
+    errors,
+    statements,
+    row_count: rows.length,
+    create: rows.length - skipped - errors.length,
+  }
 }
