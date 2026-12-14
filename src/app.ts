@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { AppError, type Env, type Actor } from './shared.js'
+import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
 import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
 import { available, definition, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
+import { workspace } from './ui/index.js'
 import { skill } from './skill.js'
 
 type Context = { Bindings: Env; Variables: { actor: Actor; trace: string } }
@@ -18,7 +19,7 @@ app.use('*', async (c, next) => {
   c.header('X-Trace-Id', trace)
   c.header('Cache-Control', 'private, no-store')
   c.header('X-Content-Type-Options', 'nosniff')
-  c.header('Referrer-Policy', 'no-referrer')
+  c.header('Referrer-Policy', 'strict-origin')
   c.header('X-Frame-Options', 'DENY')
   const path = c.req.path
   const route =
@@ -54,13 +55,21 @@ for (const path of ['/v1/*', '/mcp', '/app'])
       return c.body(null, 403)
     const actor = await identify(req, c.env)
     if (!actor) {
-      if (interactive) return c.redirect('/login')
+      if (interactive) return c.redirect('/organizations')
       const audience = c.req.path === '/mcp' ? '/mcp' : '/v1'
       c.header(
         'WWW-Authenticate',
         'Bearer resource_metadata="' + c.env.PUBLIC_URL + '/.well-known/oauth-protected-resource' + audience + '"',
       )
       return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
+    }
+    if (
+      !interactive &&
+      !req.headers.has('authorization') &&
+      (req.method !== 'GET' || req.headers.has('x-workspace')) &&
+      req.headers.get('x-workspace') !== (await digest(actor.orgId + '/' + actor.userId))
+    ) {
+      throw new AppError('WORKSPACE_CHANGED', 'Reload the workspace before continuing.', 409)
     }
     const locale = c.req.query('lang') || req.headers.get('accept-language')?.slice(0, 2)
     if (locale === 'vi' || locale === 'en') actor.locale = locale
@@ -89,3 +98,11 @@ app.get('/v1/me/today', async (c) =>
   c.json({ data: await invoke(c.env, c.get('actor'), 'my_day', {}), trace_id: c.get('trace') }),
 )
 app.route('/v1', automationRoutes)
+
+app.get('/app', async (c) => {
+  const actor = c.get('actor')
+  const workspaceId = await digest(actor.orgId + '/' + actor.userId)
+  return c.html(
+    workspace(actor.locale).replace('<head>', '<head><meta name="workspace" content="' + workspaceId + '">'),
+  )
+})
