@@ -1,14 +1,33 @@
 import { z } from 'zod'
 import { AppError, type Actor, type Env } from '../shared.js'
 import { assigneeDetails, getVisibleEntity, local, missing, validateAssignee, type Row } from './access.js'
-import { commit, create, deadline, dueFields, guardProject, invalid, note, patch, ref, tool, version } from './core.js'
+import {
+  commit,
+  create,
+  deadline,
+  dueFields,
+  guardProject,
+  invalid,
+  note,
+  patch,
+  ref,
+  tool,
+  version,
+} from './core.js'
 import { taskStatus } from './reports.js'
 
 const edit = { task_ref: ref, ...version }
 const evidence = { note: note.optional(), source: ref.optional() }
 const people = { assignee_ref: ref.nullish(), collaborator_refs: z.array(ref).max(30).optional() }
 const placement = { parent_ref: ref.nullish(), depends_on: z.array(ref).max(30).optional() }
-const management = { ...dueFields, ...people, ...placement, title: ref.optional(), description: note.nullish() }
+const management = {
+  start_on: z.iso.date().nullish(),
+  ...dueFields,
+  ...people,
+  ...placement,
+  title: ref.optional(),
+  description: note.nullish(),
+}
 const progress = {
   status: taskStatus.optional(),
   progress: z.number().int().min(0).max(100).optional(),
@@ -55,7 +74,8 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
   const id = current?.id ?? crypto.randomUUID()
   const taskId = async (key: string) => {
     const other = await getVisibleEntity(env, a, 'task', key)
-    if (other.project_id !== project.id) invalid(a, 'Choose a task in the same project.', 'Hãy chọn việc cùng dự án.')
+    if (other.project_id !== project.id)
+      invalid(a, 'Choose a task in the same project.', 'Hãy chọn việc cùng dự án.')
     return other.id as string
   }
   const person = (key: string) => validateAssignee(env, a, project.id, key)
@@ -68,11 +88,18 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     due_date: changeDue ? args.due_date : current?.due_date,
     timezone: args.timezone ?? current?.timezone,
   })
+  const start = args.start_on === undefined ? (current?.start_on ?? null) : args.start_on
+  const end =
+    due.due_date ??
+    (due.due_at ? new Date(due.due_at).toLocaleDateString('sv-SE', { timeZone: due.timezone }) : null)
+  if (start && end && start > end)
+    invalid(a, 'Choose a start on or before the due date.', 'Ngày bắt đầu phải trước hoặc trùng ngày đến hạn.')
   const next = await state(env, a, args, current)
   const title = args.title ?? current?.title
   const data = {
     ...next,
     ...due,
+    start_on: start,
     title,
     description: args.description,
     assignee_id: assignee,
@@ -103,12 +130,9 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     batch.push(env.DB.prepare('DELETE FROM task_dependencies WHERE org_id=? AND task_id=?').bind(a.orgId, id))
     for (const other of dependencies)
       batch.push(
-        env.DB.prepare('INSERT INTO task_dependencies(org_id,project_id,task_id,depends_on_id) VALUES(?,?,?,?)').bind(
-          a.orgId,
-          project.id,
-          id,
-          other,
-        ),
+        env.DB.prepare(
+          'INSERT INTO task_dependencies(org_id,project_id,task_id,depends_on_id) VALUES(?,?,?,?)',
+        ).bind(a.orgId, project.id, id, other),
       )
   }
   if (args.collaborator_refs !== undefined) {
@@ -116,7 +140,11 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     batch.push(env.DB.prepare('DELETE FROM task_collaborators WHERE org_id=? AND task_id=?').bind(a.orgId, id))
     for (const user of collaborators)
       batch.push(
-        env.DB.prepare('INSERT INTO task_collaborators(org_id,task_id,user_id) VALUES(?,?,?)').bind(a.orgId, id, user),
+        env.DB.prepare('INSERT INTO task_collaborators(org_id,task_id,user_id) VALUES(?,?,?)').bind(
+          a.orgId,
+          id,
+          user,
+        ),
       )
   }
   const version = current ? args.expected_version + 1 : 1
@@ -144,6 +172,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     version,
     ...next,
     ...due,
+    start_on: start,
     archived: !!data.archived,
     project_ref: project.id,
     project_name: project.name,
@@ -160,7 +189,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
 export const taskWrites = {
   tasks_create: tool(
     'tasks',
-    'Create a task. Use parent_ref for a subtask, assignee_ref=me for yourself or depends_on for prerequisites.',
+    'Create a task. Use start_on and due_date for a timeline, parent_ref for a subtask, assignee_ref=me for yourself or depends_on for prerequisites.',
     { ...management, ...progress, ...evidence, title: ref, project_ref: ref },
     true,
     (e, a, x) => save(e, a, x, 'create'),
@@ -199,5 +228,7 @@ export const taskWrites = {
   tasks_archive: tool('tasks', 'Archive a task without deleting its history or subtasks.', edit, true, (e, a, x) =>
     save(e, a, x, 'archive'),
   ),
-  tasks_restore: tool('tasks', 'Restore a task to its project.', edit, true, (e, a, x) => save(e, a, x, 'restore')),
+  tasks_restore: tool('tasks', 'Restore a task to its project.', edit, true, (e, a, x) =>
+    save(e, a, x, 'restore'),
+  ),
 }

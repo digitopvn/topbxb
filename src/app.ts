@@ -22,6 +22,7 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin')
   c.header('X-Frame-Options', 'DENY')
+  if (!['/llms.txt', '/skills/topbxb/SKILL.md'].includes(c.req.path)) c.header('X-Robots-Tag', 'noindex, nofollow')
   const path = c.req.path
   const route =
     path.startsWith('/v1/tools/') && /^\/v1\/tools\/[a-z_]{1,52}$/.test(path)
@@ -40,7 +41,27 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.1.0' })
+  return c.json({ status: 'ok', version: '0.2.0' })
+})
+app.get('/robots.txt', (c) =>
+  c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
+)
+app.get('/llms.txt', (c) => {
+  const base = new URL(c.env.PUBLIC_URL).origin
+  return c.text(
+    [
+      '# TOPBXB',
+      '',
+      '> Private team workspace. Authenticate individually before reading or changing organization data.',
+      '',
+      '## Getting started',
+      '- [Agent guide](' + base + '/skills/topbxb/SKILL.md)',
+      '- [MCP resource metadata](' + base + '/.well-known/oauth-protected-resource/mcp)',
+      '- [Client setup](https://github.com/digitopvn/topbxb/blob/main/docs/specs/agents.md)',
+      '',
+      'Use ' + base + '/mcp with Streamable HTTP. Call whoami and guide_find after login.',
+    ].join('\n'),
+  )
 })
 app.get('/skills/topbxb/SKILL.md', (c) => c.text(skill))
 app.route('/', authRoutes)

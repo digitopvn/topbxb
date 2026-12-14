@@ -32,18 +32,18 @@ addEventListener('message',e=>{
  if(!d||!Array.isArray(d.items))return
  document.querySelector('h2').textContent=d.summary||'TOPBXB';rows=d.items;draw()
  }})
-send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.1.0'},appCapabilities:{}}})
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.2.0'},appCapabilities:{}}})
 </script></html>`
 let skills: ReturnType<typeof SkillsExtension.load> | undefined
 export function mcp(req: Request, env: Env, actor: Actor) {
   return createMcpHandler(
     async () => {
       const server = new McpServer(
-        { name: 'topbxb', version: '0.1.0' },
+        { name: 'topbxb', version: '0.2.0' },
         {
           extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:
-            'Use whoami first. Work only in the authenticated organization. Read topbxb://guide before writes. Reply in the requester’s language.',
+            'Use whoami first. Work only in the authenticated organization. Use guide_find for a short workflow by intent. Read topbxb://guide before writes. Reply in the requester’s language.',
         },
       )
       skills ??= SkillsExtension.load(memorySkillFiles({ 'topbxb/SKILL.md': skill }), { strict: true })
@@ -65,7 +65,32 @@ export function mcp(req: Request, env: Env, actor: Actor) {
           },
         ],
       }))
-      for (const [name, t] of await available(env, actor)) {
+      const allowed = await available(env, actor)
+      for (const [prompt, desc, op, task] of [
+        [
+          'follow-up',
+          'Prioritize customer follow-up',
+          'crm_overview',
+          'Use crm_overview with needs_follow_up. Explain three priorities, dates and gaps privately. Do not contact customers.',
+        ],
+        [
+          'weekly-plan',
+          'Review appointments and deadlines',
+          'calendar_list',
+          'Use calendar_list for seven days. Group by day, name conflicts and suggest a next step. Keep private appointments private.',
+        ],
+        [
+          'month-close',
+          'Review internal balances before close',
+          'finance_report',
+          'Read finance_report and identify unpaid invoices or reconciliation gaps. Do not close the month or move money.',
+        ],
+      ])
+        if (allowed.some(([k]) => k === op))
+          server.registerPrompt(prompt, { description: desc }, async () => ({
+            messages: [{ role: 'user' as const, content: { type: 'text' as const, text: task } }],
+          }))
+      for (const [name, t] of allowed) {
         server.registerTool(
           name,
           {
@@ -73,7 +98,11 @@ export function mcp(req: Request, env: Env, actor: Actor) {
             inputSchema: schema(t),
             annotations: {
               readOnlyHint: !t.write,
-              destructiveHint: !!t.write && /deactivate|archive|revoke|cancel|reassign/.test(name),
+              destructiveHint:
+                !!t.write &&
+                /deactivate|archive|revoke|cancel|reassign|consolidate|void|advance|refund|decide|period_set|payroll_update/.test(
+                  name,
+                ),
               openWorldHint: name === 'members_invite',
             },
             ...(name === 'reports_render' ? { _meta: { ui: { resourceUri: uri } } } : {}),

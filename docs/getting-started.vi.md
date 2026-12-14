@@ -13,9 +13,26 @@ Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu ngh
 
 ## Nếu bạn nhận việc
 
-Mở **Công việc** hoặc hỏi “Hôm nay tôi cần làm gì?”. Báo kết quả bằng câu ngắn, chẳng hạn “Bản dựng đã xong 80%, đang chờ khách duyệt”. Khi chốt việc, đánh dấu hoàn thành. Phần trăm cập nhật cho một việc khác với tỷ lệ việc con đã hoàn thành.
+Mở **Hôm nay** hoặc hỏi “Hôm nay tôi cần làm gì?”. Báo kết quả bằng câu ngắn, chẳng hạn “Bản dựng đã xong 80%, đang chờ khách duyệt”. Khi chốt việc, đánh dấu hoàn thành. Phần trăm cập nhật cho một việc khác với tỷ lệ việc con đã hoàn thành.
 
 Trong **Cài đặt**, bật bản tin cá nhân nếu muốn. Mặc định gửi lúc 08:30 ngày làm việc theo giờ Việt Nam. Có thể tạm dừng bất kỳ lúc nào. Nếu đổi công ty ở tab khác, tải lại để thấy dữ liệu hiện hành.
+
+## Khi cần xem tiến độ hoặc chuyển dữ liệu
+
+Trong **Hôm nay**, lọc theo dự án rồi chọn **Bảng** để xem việc đang kẹt hoặc **Tiến độ** để xem lịch hai tuần. Chọn một công việc để đổi ngày bắt đầu, hạn chót hay người phụ trách. Mở **Tệp** để tải tài liệu lên, sau đó quay lại biểu mẫu đang viết.
+
+Ở **Khách hàng** hoặc **Chăm sóc khách hàng**, chủ công ty và quản trị viên có thể chọn **Nhập / xuất CSV**. Sao lưu trước khi nhập. Tải mẫu, giữ cùng tên nguồn qua các lần nhập, chọn tối đa 25 dòng dữ liệu rồi kiểm tra số hồ sơ mới và dòng bỏ qua. Chỉ bấm xác nhận khi đã đúng công ty và số lượng. Tệp xuất dành cho đối soát, có thêm cột so với mẫu nhập.
+
+## Bốn câu hỏi dùng ngay
+
+Bạn có thể hỏi agent trong phiên riêng, hoặc mở đúng mục trên thanh **Mở rộng**:
+
+- **Chăm sóc khách hàng:** “Khách hàng nào cần tôi liên hệ hôm nay?” hoặc “Thêm một khách tiềm năng, đặt bước tiếp theo là gọi lại tuần này.” Sau đó kiểm tra tên, người phụ trách và ngày hẹn trước khi lưu.
+- **Lịch:** “Lịch tuần này của tôi có gì?” hoặc “Tạo lịch hẹn nội bộ vào 14:00, giờ Việt Nam.” Lịch dự án chỉ hiện cho người có quyền xem dự án; TOPBXB không tự gửi thư mời.
+- **Brief nội dung:** “Tạo brief cho dự án này, giao cho người phụ trách, chờ quản lý duyệt trước khi thực hiện.” Hãy kiểm tra nơi nhận và nội dung trong trang duyệt riêng. TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài hay gửi ra ngoài.
+- **Mục tiêu:** “Tạo mục tiêu tháng này: hoàn tất 3 dự án” hoặc “Cập nhật mục tiêu lên 2, ghi chú căn cứ.” Số liệu nhập tay sẽ chờ quản trị viên duyệt; số việc tự động chỉ đếm việc hoàn tất mà người xem được phép thấy.
+
+Nếu thao tác báo bản ghi đã thay đổi, đọc lại mục hiện tại rồi gửi lại với phiên bản mới. Không gửi mã đăng nhập, token, nội dung khách hàng riêng tư hoặc thông tin thanh toán vào nhóm chat.
 
 ## Dùng Dewee
 

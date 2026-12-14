@@ -10,6 +10,7 @@ import { activeExportGrant } from './commit-policy.js'
 import { admin } from './work/access.js'
 import { type Actor, type Env, digest, mutate, isEnabled } from './shared.js'
 import { automationTools } from './automation/index.js'
+import { csvEnabled } from './automation/csv.js'
 import { schema, invoke } from './catalog.js'
 
 const extension = 'io.modelcontextprotocol/tasks'
@@ -52,8 +53,7 @@ export function exportExtensions(env: Env, a: Actor): ServerExtension[] {
       .prepare('SELECT * FROM export_tasks WHERE id=? AND org_id=? AND user_id=? AND grant_id=? AND expires_at>?')
       .bind(id, a.orgId, a.userId, grant, new Date().toISOString())
       .first<Row>()
-    if (!row || !(await isEnabled(env, a.orgId, 'exports')) || !(await isEnabled(env, a.orgId, row.kind)))
-      invalid()
+    if (!row || !(await isEnabled(env, a.orgId, 'exports')) || !(await csvEnabled(env, a, row.kind))) invalid()
     return row
   }
   return [
@@ -78,7 +78,7 @@ export function exportExtensions(env: Env, a: Actor): ServerExtension[] {
             offset,
             idempotency_key: key,
           } = input.data as { kind: string; offset: number; idempotency_key?: string }
-          if (!(await isEnabled(env, a.orgId, 'exports')) || !(await isEnabled(env, a.orgId, kind))) invalid()
+          if (!(await isEnabled(env, a.orgId, 'exports')) || !(await csvEnabled(env, a, kind))) invalid()
           const hash = key ? await digest(key) : null
           const prior = hash
             ? await db

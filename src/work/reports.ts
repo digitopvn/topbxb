@@ -17,6 +17,7 @@ type Task = {
   status: string
   progress: number
   blocker: string | null
+  start_on: string | null
   due_at: string | null
   due_date: string | null
   timezone: string
@@ -45,7 +46,7 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   const { results } = await env.DB.prepare(
     `SELECT t.id ref,t.title,t.project_id project_ref,p.name project_name,
     t.parent_id parent_ref,t.assignee_id assignee_ref,u.name assignee_name,am.active,t.status,t.progress,t.blocker,
-    t.due_at,t.due_date,t.timezone,t.version,t.archived FROM tasks t
+    t.start_on,t.due_at,t.due_date,t.timezone,t.version,t.archived FROM tasks t
     JOIN projects p ON p.org_id=t.org_id AND p.id=t.project_id
     LEFT JOIN memberships am ON am.org_id=t.org_id AND am.user_id=t.assignee_id LEFT JOIN users u ON u.id=am.user_id
     WHERE ${v.sql} AND t.archived=? ${range.archived ? '' : 'AND p.archived=0'} ${filters.join('')}

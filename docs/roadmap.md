@@ -12,6 +12,21 @@ The [pilot epic](https://github.com/digitopvn/topbxb/issues/1) targets **21 Dece
 | [Operations](https://github.com/digitopvn/topbxb/issues/14) | Cash, invoices, expenses, budgets, cost centers, financial planning, reporting, purchasing and vendors or partners. | 320–540 |
 | [People and insight](https://github.com/digitopvn/topbxb/issues/15) | Attendance, payroll, KPIs, OKRs, signals, classifications and forecasts. | 200–340 |
 
-Parallel work can reduce elapsed time. Delivery still depends on customer decisions, data quality, access to providers and observed results. Review financial and payroll rules with qualified local specialists before enabling operational use.
+## Operations release 0.2.0
 
-Favor configurable templates and authorized reports. A team should get a useful view from current data without commissioning a separate dashboard. Keep identifiers, grant checks, state transitions, money and audit history in the service. Only generate presentation and suggestions from the data the requester can see.
+[PR #19](https://github.com/digitopvn/topbxb/pull/19) groups the following changes behind the same tenant and feature checks. The estimates above are the original planning ranges. Release evidence, deployment and customer acceptance are recorded separately on the PR and issues.
+
+| Area | Available workflow | Remaining acceptance |
+| --- | --- | --- |
+| [Customer care and planning](specs/operations.md) | Import prospects, explain conversion and missing follow-ups, group records, plan on a board or timeline, block out meetings and approve a content brief. | Observe channel handoffs with two organizations and verify a provider receipt after an interrupted delivery. |
+| [Sales](specs/sales.md) | Price a quote, record a signed agreement and order, track delivery, discounts, service tickets and feedback. | Reconcile actual fulfillment, refunds and spending tiers against operator records. |
+| [Finance](specs/finance.md) | Compare budgets and actual spending, purchase from vendors, match invoices with collections or expenses, and close a reconciled month. | Reconcile an anonymized month to source documents and verify recovery before switching the business ledger. |
+| [People](specs/attendance.md) and [goals](specs/operations.md#goals-and-progress) | Correct and approve time, prepare private pay calculations, track objectives, review progress and estimate sales with explicit assumptions. | Compare to an approved pay period, review policy with the employer and backtest the forecast against real outcomes. |
+
+## Rollout sequence
+
+1. Verify sign-in, invitations, isolation and a write from a real member of each company. Exercise consent revocation and a private reply on each channel in the [pilot checklist](acceptance.vi.md).
+2. Let teams try Today, Customer care and Calendar with a small batch. Check task ownership, duplicate detection, files and alert delivery before moving larger lists.
+3. Reconcile a real order, a closed month and a payroll sample in parallel with existing records. Keep statutory invoicing, tax, payments, signatures and external publishing with their authorized providers.
+
+Use the [agent guide](specs/agents.md) to generate views from authorized records. Keep calculations, state transitions and repeat-delivery protection in the service. Track decisions in [the operations ADR](adr/0004-private-operations.md).

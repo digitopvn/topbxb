@@ -31,6 +31,7 @@ Access rules require `org:admin`. Pausing a feature hides its records from linke
 ## Task rules and reports
 
 - Set `parent_ref` for a subtask, `depends_on` for prerequisites, and `collaborator_refs` for additional participants. Lists replace existing values. Subtasks and dependencies stay within one project and cannot form cycles.
+- In **Today**, the list, board and 14-day timeline use the same filters. Use `start_on` for the first working day, or `null` to clear it. It cannot be later than the deadline in the task's timezone. A single date is a milestone. Undated work stays in the list and board.
 - Set `due_date` to a local calendar date for all-day work or use `due_at` with an explicit offset. Timed deadlines are stored in UTC. The default `timezone` is `Asia/Ho_Chi_Minh`.
 - Use `tasks_comment` with `note` and an optional stable `source` to avoid recording one contribution twice. `tasks_complete` leaves children unchanged.
 - `reports_project`, `reports_team`, `reports_member` and `reports_overview` count visible, unarchived, non-cancelled leaf tasks. Completion is the share marked done. With no eligible leaves, progress is null. Blocked and overdue counts may overlap. `reports_render` produces a private text briefing from live data.

@@ -170,7 +170,8 @@ export const fileTools: Record<string, Tool> = {
   },
   files_list: {
     ...read,
-    description: 'List accessible files for an item, including separate versions.',
+    description:
+      'List accessible files for an item, with versions, can_upload and per-file can_version for this record.',
     input: z.strictObject({
       ...context,
       limit: z.number().int().min(1).max(100).default(20),
@@ -199,12 +200,23 @@ export const fileTools: Record<string, Tool> = {
           a.limit + 1,
         )
       })
+      // Evaluate access once per list, independently of the number of file versions.
+      const writing = fileAccess(actor, a.kind, true)
+      statements.push(
+        env.DB.prepare(writing.cte + ' SELECT id FROM visible WHERE id=?').bind(...writing.params, entity.id),
+      )
       const pages = await env.DB.batch<StoredFile>(statements)
+      const permission = pages.pop()
+      const upload = !!permission?.results.length && actor.scopes.includes('work:write') && actor.role !== 'viewer'
       const results = pages
         .flatMap((r) => r.results)
         .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id.localeCompare(x.id))
       return {
-        files: results.slice(0, a.limit).map(metadata),
+        can_upload: upload,
+        files: results.slice(0, a.limit).map((f) => ({
+          ...metadata(f),
+          can_version: upload && f.kind === a.kind && f.entity_id === entity.id && f.uploader === actor.userId,
+        })),
         next: results.length > a.limit ? results[a.limit - 1].id : null,
       }
     },

@@ -35,6 +35,7 @@ export type Tool = {
   input: z.ZodObject<any>
   scope: string
   feature: string
+  roles?: readonly Actor['role'][]
   write?: boolean
   run: (env: Env, actor: Actor, args: any) => Promise<any>
 }
@@ -105,6 +106,14 @@ export async function mutate(
   try {
     await db.batch(batch)
   } catch (e) {
+    if (String(e).includes('customer_in_use'))
+      throw new AppError(
+        'CUSTOMER_IN_USE',
+        a.locale === 'vi'
+          ? 'Giữ hồ sơ này để đối soát giao dịch. Hãy chọn hồ sơ khác.'
+          : 'Keep this customer for reconciliation. Select another record.',
+        409,
+      )
     if (/CHECK constraint failed: ok|write_guard|UNIQUE constraint failed/i.test(String(e)))
       throw new AppError('VERSION_CONFLICT', 'Record changed or already exists. Refresh and retry.', 409)
     throw e

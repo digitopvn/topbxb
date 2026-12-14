@@ -1,0 +1,78 @@
+import { timeline, timelineStyles } from './timeline.js'
+import { csvView } from './business-csv.js'
+import { filesView } from './business-files.js'
+import { crmView } from './business-crm.js'
+import { calendarView } from './business-calendar.js'
+import { peopleView } from './business-people.js'
+import { timeView } from './business-time.js'
+import { financeView } from './business-finance.js'
+import { salesView } from './business-sales.js'
+import { businessStyles } from './business-styles.js'
+export const business =
+  String.raw`
+const vnZone='Asia/Ho_Chi_Minh'
+const bDay=(d=Date.now())=>new Date(d).toLocaleDateString('sv-SE',{timeZone:vnZone})
+const bStamp=d=>new Date(d).toLocaleString('sv-SE',{timeZone:vnZone}).replace(' ','T').slice(0,16)
+const bIso=s=>s?new Date(s+(s.length===16?':00':'')+'+07:00').toISOString():undefined
+const bDate=(s,showTime=false)=>s?new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{timeZone:vnZone,day:'numeric',month:'short',...(showTime?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})}).format(new Date(s)):''
+const cash=n=>new Intl.NumberFormat(vi?'vi-VN':'en-GB',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(n)
+function numeric(name,label,value='',required=true) {
+ const f=field(name,label,'number',value,required); f.lastChild.max=String(Number.MAX_SAFE_INTEGER);return f
+}
+function bText(name,label,value='',required=true){
+ const f=node('label',label+(required?'':optional)),area=node('textarea')
+ area.name=name;area.value=value;area.required=required;area.maxLength=4000;f.append(area);return f
+}
+function bParam(key,value) {
+ const p=params()
+ for(const [k,v] of Object.entries(typeof key==='string'?{[key]:value}:key))if(v!==null&&v!==undefined&&v!=='')p.set(k,v);else p.delete(k)
+ const hash='#'+page()+(p.size?'?'+p:'')
+ if(hash!==location.hash) location.hash=hash
+}
+function bTabs(options,active,change) {
+ return group('b-tabs',...options.map(([k,label])=>{
+ const b=button(label,()=>change(k));b.setAttribute('aria-pressed',String(k===active));return b
+ }))
+}
+function bStats(items){return group('b-stats',...items.map(([label,value,hint])=>group('b-stat',node('small',label),node('strong',value),hint&&node('small',hint))))}
+function bRow(title,subtitle,...elements){
+ return group('b-row',group('b-copy',title instanceof Node?title:node('strong',title),subtitle instanceof Node?subtitle:subtitle&&node('small',subtitle)),group('b-tail',...elements))
+}
+function bSection(title,...children){return group('b-section',title instanceof Node?title:title&&node('h2',title),...children)}
+function bEmpty(text,action){return group('b-empty',node('p',text),action)}
+function bPill(text,tone=''){return node('span',text,'b-pill '+tone)}
+function bConfirm(title,desc,action,op,args) {
+ openForm(title,[group('b-detail',node('p',desc))],(_,write)=>write(op,args),action)
+}
+async function businessView(view,top){
+ const root=group('biz'),loading=node('p',t('Đang tải…','Loading…'))
+ root.append(loading);root.setAttribute('aria-busy','true');main.append(root)
+ try{
+  const pages={calendar:calendarPage,crm:crmPage,people:peoplePage,sales:salesPage,finance:financePage}
+  await pages[view](root,top)
+ }catch(err){
+  root.replaceChildren(bEmpty(err.message,group('b-tools',button(t('Thử lại','Retry'),refresh),params().size&&link(t('Xóa bộ lọc','Reset filters'),'#'+page()))))
+ }finally{loading.remove();root.removeAttribute('aria-busy')}
+}
+` +
+  '\ndocument.head.append(node("style",' +
+  JSON.stringify(businessStyles + timelineStyles) +
+  '));\n' +
+  '\n' +
+  salesView +
+  '\n' +
+  financeView +
+  '\n' +
+  timeView +
+  '\n' +
+  peopleView +
+  '\n' +
+  calendarView +
+  '\n' +
+  crmView +
+  '\n' +
+  timeline +
+  '\n' +
+  filesView +
+  '\n' +
+  csvView

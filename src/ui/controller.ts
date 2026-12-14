@@ -14,7 +14,10 @@ const labels={
   tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
   members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
   files:t('Tệp riêng','Files'),imports:t('Nhập CSV','CSV imports'),exports:t('Xuất CSV','CSV exports'),
-  reports:t('Báo cáo','Reports'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections')
+  reports:t('Báo cáo','Reports'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections'),
+  campaigns:t('Chiến dịch','Campaigns'),insights:t('Phân tích','Insights'),payroll:t('Bảng lương','Payroll'),
+  goals:t('Mục tiêu','Goals'),attendance:t('Chấm công','Attendance'),crm:t('Chăm sóc khách hàng','Customer care'),
+  sales:t('Bán hàng','Sales'),finance:t('Tài chính','Finance'),people:t('Nhân sự','People'),calendar:t('Lịch','Calendar')
 }
 function node(tag,text,cls) {
   const el=document.createElement(tag)
@@ -43,7 +46,11 @@ async function call(name,args={}) {
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
   })
   if(response.status===401){location.assign('/login'); throw Error(t('Đăng nhập lại.','Sign in again.'))}
-  const result=await response.json()
+  let result
+  try{result=await response.json()}catch{
+    // A proxy can return an empty body after a commit. The caller retains its retry key.
+    throw new TypeError(t('Phản hồi bị gián đoạn. Hãy thử lại.','The response was interrupted. Try again.'))
+  }
   if(!response.ok || result.error){
     const e=result.error||{}
     if(e.code==='WORKSPACE_CHANGED'){location.reload();throw Error(t('Công ty đã thay đổi.','Organization changed.'))}
@@ -55,7 +62,11 @@ async function call(name,args={}) {
       NOT_FOUND:t('Không tìm thấy mục phù hợp. Kiểm tra nhóm và quyền truy cập.','Check the selected team and access.'),
       EMAIL_UNAVAILABLE:t('Chưa cấu hình gửi email. Hãy kiểm tra cài đặt thư.','Email delivery is unavailable. Check the sender settings.')
     }
-    throw Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.'))
+    const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
+    const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
+    if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code})
+    if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
+    throw Object.assign(Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code})
   }
   return result.data
 }
@@ -63,7 +74,7 @@ function params() { return new URLSearchParams(location.hash.split('?')[1]||'') 
 function page() { return location.hash.slice(1).split('?')[0]||'work' }
 function setFilter(key,value) {
   const p=params(); if(value) p.set(key,value); else p.delete(key)
-  history.replaceState(null,'','#work'+(p.size?'?'+p:''))
+  history.replaceState(null,'','#'+page()+(p.size?'?'+p:''))
 }
 function current() {
   const view=page()
@@ -102,6 +113,11 @@ async function refresh() {
     byId('nav-work').hidden=!active('tasks')
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
+    byId('nav-calendar').hidden=!active('calendar')&&(!active('campaigns')||!active('projects'))
+    byId('nav-crm').hidden=!active('crm')||!active('customers')
+    byId('nav-sales').hidden=!manager||!active('sales')
+    byId('nav-finance').hidden=!admin||!active('finance')
+    byId('nav-people').hidden=!(active('attendance')||active('payroll')||active('goals'))
     render()
   } catch(e) {
     if(stamp!==revision)return
@@ -118,6 +134,12 @@ function render() {
   }
   byId('lang').href='?lang='+(vi?'en':'vi')+location.hash
   document.title=byId('nav-'+view).textContent+' · TOPBXB'
+  const businessRoutes=['calendar','crm','sales','finance','people']
+  const more= document.querySelector('.nav-more')
+  if(more){
+    more.open=!compactNav.matches&&(businessRoutes.includes(view)||view==='settings')
+    more.classList.toggle('here',businessRoutes.includes(view)||view==='settings')
+  }
   main.replaceChildren()
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
   const title=node('h1',byId('nav-'+view).textContent)
@@ -125,9 +147,19 @@ function render() {
   main.append(top)
   if(view==='work')workView(top)
   else if(view==='settings')settingsView()
+  else if(businessRoutes.includes(view))businessView(view,top)
   else directory(view,top)
 }
+const compactNav=matchMedia('(max-width:880px)')
 function start() {
+  const menu=document.querySelector('.nav-more')
+  compactNav.addEventListener('change',()=>{menu.open=!compactNav.matches&&menu.classList.contains('here')})
+  document.addEventListener('click',e=>{
+    if(compactNav.matches&&(!menu.contains(e.target)||e.target.closest('a')))menu.open=false
+  })
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&menu.open&&!dialog.open&&compactNav.matches){menu.open=false;menu.querySelector('summary').focus()}
+  })
   window.addEventListener('hashchange',()=>{dialog.close();render();window.scrollTo(0,0)})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
   document.addEventListener('keydown',e=>{

@@ -41,6 +41,10 @@ test('Modern discovery, skills and resumable events stay within the approved com
   assert.ok((await rpc('server/discover')).capabilities.extensions[capability])
   assert.equal((await rpc('server/discover', {}, member)).capabilities.extensions[capability], undefined)
   assert.equal((await rpc('skills/list')).skills.length, 1)
+  const suggestions = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } })
+  assert.equal(suggestions.structuredContent.items[0].key, 'sales')
+  const restricted = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } }, member)
+  assert.ok(!JSON.stringify(restricted.structuredContent).includes('quotes_create'))
   const { name } = (await rpc('events/list')).events[0]
   const { cursor } = await rpc('events/poll', { name, cursor: null })
   await invoke(env, other, 'teams_create', { name: 'Hidden' })
