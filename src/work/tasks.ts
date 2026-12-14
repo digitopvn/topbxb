@@ -12,25 +12,22 @@ export const tasksGet = tool(
     const all = await taskRows(env, a, { project: task.project_id, archived: !!task.archived })
     const row = all.find((r) => r.ref === task.id)
     if (!row) missing(a)
-    const { results: edges } = await env.DB.prepare(
-      `SELECT task_id,depends_on_id FROM task_dependencies
+    // One snapshot and one round trip for all detail rows of the visible task.
+    const [{ results: edges }, { results: collaborators }, { results: history }] = await env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare(
+        `SELECT task_id,depends_on_id FROM task_dependencies
       WHERE org_id=? AND (task_id=? OR depends_on_id=?)`,
-    )
-      .bind(a.orgId, row.ref, row.ref)
-      .all()
-    const { results: collaborators } = await env.DB.prepare(
-      `SELECT u.id ref,u.name FROM task_collaborators tc
+      ).bind(a.orgId, row.ref, row.ref),
+      env.DB.prepare(
+        `SELECT u.id ref,u.name FROM task_collaborators tc
       JOIN users u ON u.id=tc.user_id WHERE tc.org_id=? AND tc.task_id=? ORDER BY u.name`,
-    )
-      .bind(a.orgId, row.ref)
-      .all()
-    const { results: history } = await env.DB.prepare(
-      `SELECT c.action,c.version,c.note,c.source,c.status,c.progress,c.created_at,u.name
+      ).bind(a.orgId, row.ref),
+      env.DB.prepare(
+        `SELECT c.action,c.version,c.note,c.source,c.status,c.progress,c.created_at,u.name
       FROM contributions c JOIN users u ON u.id=c.user_id
       WHERE c.org_id=? AND c.task_id=? ORDER BY c.version DESC LIMIT 50`,
-    )
-      .bind(a.orgId, row.ref)
-      .all()
+      ).bind(a.orgId, row.ref),
+    ])
     const item = (r: typeof row) => ({ ref: r.ref, title: r.title, status: r.status })
     const depends_on = all
       .filter((r) => edges.some((e) => e.depends_on_id === r.ref && e.task_id === row.ref))

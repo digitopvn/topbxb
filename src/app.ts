@@ -17,6 +17,7 @@ app.use('*', async (c, next) => {
   c.set('trace', trace)
   await next()
   c.header('X-Trace-Id', trace)
+  c.header('Server-Timing', 'app;dur=' + (Date.now() - start))
   c.header('Cache-Control', 'private, no-store')
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin')

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AppError, isEnabled, type Actor, type Env } from '../shared.js'
+import { AppError, type Actor, type Env } from '../shared.js'
 import { orderDeadlines } from './deadline-order.js'
 import { admin, denied, getVisibleEntity, local, member, team, visibility } from './access.js'
 import { normalize, page, paginate, ref, search, tool } from './core.js'
@@ -92,7 +92,10 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
       today.set(row.timezone, now.toLocaleDateString('sv-SE', { timeZone: row.timezone }))
     const overdue =
       open &&
-      !!((row.due_at && row.due_at < now.toISOString()) || (row.due_date && row.due_date < today.get(row.timezone)!))
+      !!(
+        (row.due_at && row.due_at < now.toISOString()) ||
+        (row.due_date && row.due_date < today.get(row.timezone)!)
+      )
     const { done, total } = rollup(row)
     const leaf = !children.has(row.ref)
     return {
@@ -140,7 +143,12 @@ export async function brief(
   a: Actor,
   args: { project_ref?: string; team_ref?: string; member_ref?: string; limit: number; cursor?: string },
 ) {
-  if (!(await isEnabled(env, a.orgId, 'tasks')) || !(await isEnabled(env, a.orgId, 'projects'))) {
+  const paused = await env.DB.prepare(
+    "SELECT 1 FROM feature_overrides WHERE org_id=? AND feature IN ('tasks','projects') AND enabled=0 LIMIT 1",
+  )
+    .bind(a.orgId)
+    .first()
+  if (paused) {
     throw new AppError(
       'FEATURE_DISABLED',
       local(a, 'Enable projects and tasks to run work reports.', 'Hãy bật dự án và công việc để xem báo cáo.'),
@@ -186,11 +194,17 @@ export const reportTools = {
       return { ...report, text: [report.summary, ...lines].join('\n') }
     },
   ),
-  my_day: tool('tasks', 'Show my open assignments, earliest deadlines first.', page, false, async (env, a, args) => {
-    const rows = (await taskRows(env, a)).filter((r) => r.open && r.assignee_ref === a.userId)
-    const summary = local(a, `You have ${rows.length} open tasks.`, `Bạn còn ${rows.length} việc đang mở.`)
-    return { ...paginate(rows, args), summary, total: rows.length, as_of: new Date().toISOString() }
-  }),
+  my_day: tool(
+    'tasks',
+    'Show my open assignments, earliest deadlines first.',
+    page,
+    false,
+    async (env, a, args) => {
+      const rows = (await taskRows(env, a)).filter((r) => r.open && r.assignee_ref === a.userId)
+      const summary = local(a, `You have ${rows.length} open tasks.`, `Bạn còn ${rows.length} việc đang mở.`)
+      return { ...paginate(rows, args), summary, total: rows.length, as_of: new Date().toISOString() }
+    },
+  ),
   tasks_find: tool(
     'tasks',
     'Find tasks by title, project, assignee, status or overdue state.',
