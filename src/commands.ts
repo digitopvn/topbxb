@@ -24,7 +24,22 @@ export async function execute(
       throw new AppError('IDEMPOTENCY_CONFLICT', 'Choose a new key for a different operation.', 409)
     if (!prior.done)
       throw new AppError('DELIVERY_UNKNOWN', 'Invitation recorded. Verify delivery before resending.', 409)
-    return { ...(prior.receipt ? JSON.parse(prior.receipt) : { ref: prior.ref }), replayed: true, applied: true }
+    const ref = prior.ref
+    const pointer =
+      prior.entity === 'file' ? { file_ref: ref } : prior.entity === 'csv_job' ? { job_ref: ref } : { ref }
+    const path =
+      name === 'files_prepare_upload'
+        ? { upload_path: '/v1/files/' + ref + '/content', method: 'PUT' }
+        : name === 'exports_create'
+          ? { download_path: '/v1/exports/' + ref + '/content' }
+          : {}
+    return {
+      ...pointer,
+      ...path,
+      ...(prior.receipt ? JSON.parse(prior.receipt) : {}),
+      replayed: true,
+      applied: true,
+    }
   }
   const prior = await lookup()
   if (prior) return replay(prior)
@@ -40,7 +55,18 @@ export async function execute(
   // Retain only stable pointers. Names, payloads and old private results are never replayed.
   const receipt = Object.fromEntries(
     Object.entries(data).filter(([field]) =>
-      ['ref', 'version', 'job_ref', 'file_ref', 'sent', 'expires_at', 'digest', 'valid'].includes(field),
+      [
+        'ref',
+        'version',
+        'job_ref',
+        'file_ref',
+        'sent',
+        'expires_at',
+        'digest',
+        'valid',
+        'next_offset',
+        'row_count',
+      ].includes(field),
     ),
   )
   await env.DB.prepare('UPDATE commands SET done=1,receipt=?' + condition)

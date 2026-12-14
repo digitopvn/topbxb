@@ -10,6 +10,7 @@ export type Actor = {
   traceId?: string
   sessionId?: string
   oauthId?: string
+  consentId?: string
   apiKeyId?: string
   feature?: string
   command?: { name: string; key: string; hash: string }

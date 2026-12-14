@@ -34,7 +34,7 @@ const actorTables = `FROM auth_members a JOIN memberships m ON m.user_id=a.user_
 async function bearer(env: Env, token: string, resource: string): Promise<Actor | null> {
   const row = await env.DB.prepare(
     `WITH permitted AS (
-    SELECT t.id, t.userId, t.referenceId, t.scopes FROM oauthAccessToken t
+    SELECT t.id, g.id AS consentId, t.userId, t.referenceId, t.scopes FROM oauthAccessToken t
     JOIN oauthClient c ON c.clientId=t.clientId AND COALESCE(c.disabled,0)=0
     JOIN oauthConsent g ON g.referenceId=t.referenceId AND g.userId=t.userId AND g.clientId=t.clientId
     LEFT JOIN oauthRefreshToken r ON r.id=t.refreshId
@@ -46,7 +46,7 @@ async function bearer(env: Env, token: string, resource: string): Promise<Actor 
       AND NOT EXISTS (SELECT value FROM json_each(t.scopes) EXCEPT SELECT value FROM json_each(g.scopes))
       AND ((t.refreshId IS NOT NULL AND r.id IS NOT NULL AND r.revoked IS NULL)
         OR (t.refreshId IS NULL AND julianday(s.expiresAt)>julianday('now')))
-  ) SELECT ${actorFields}, p.id AS oauthId, p.scopes ${actorTables}
+  ) SELECT ${actorFields}, p.id AS oauthId, p.consentId, p.scopes ${actorTables}
     JOIN permitted p ON p.referenceId=m.org_id AND p.userId=a.auth_id WHERE m.active=1`,
   )
     .bind(await digest(token), resource)

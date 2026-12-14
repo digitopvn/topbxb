@@ -43,7 +43,7 @@ function handle(r: Row) {
 }
 
 export function exportExtensions(env: Env, a: Actor): ServerExtension[] {
-  const grant = a.apiKeyId ?? a.oauthId
+  const grant = a.apiKeyId ?? a.consentId
   if (!grant || !a.scopes.includes('org:admin') || !admin(a)) return []
   const db = env.DB
   const load = async (id: string) => {
@@ -170,7 +170,7 @@ export async function runExports(env: Env) {
         .bind(r.org_id, r.user_id)
         .first<Actor>()
       if (!actor) invalid()
-      const grant = r.grant_kind === 'api' ? { apiKeyId: r.grant_id } : { oauthId: r.grant_id }
+      const grant = r.grant_kind === 'api' ? { apiKeyId: r.grant_id } : { consentId: r.grant_id }
       const data = await invoke(
         env,
         { ...actor, ...grant, traceId: r.id, scopes: ['org:admin'] },

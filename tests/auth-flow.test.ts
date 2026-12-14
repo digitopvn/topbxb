@@ -250,12 +250,61 @@ test('Replacing a consent retires older tokens and unredeemed codes for this cli
     return (await result.json()) as { access_token: string; refresh_token: string }
   }
   const resource = origin + '/mcp'
-  const full = 'work:read work:write offline_access'
+  const full = 'work:read work:write org:admin offline_access'
   const old = await exchange(await issue(full, resource))
-  const pending = await issue('offline_access work:read work:write', resource)
-  assert.ok((await actor('/mcp', old.access_token))?.scopes.includes('work:write'))
+  const previous = await actor('/mcp', old.access_token)
+  assert.ok(previous?.consentId)
+  const { mcp } = await import('../src/mcp.js')
+  const { runExports } = await import('../src/export-tasks.js')
+  async function task(
+    actorContext: NonNullable<typeof previous>,
+    method: string,
+    fields: Record<string, string | object>,
+  ) {
+    const version = '2026-07-28'
+    const params = {
+      ...fields,
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': version,
+        'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } },
+      },
+    }
+    const request = new Request(resource, {
+      method: 'POST',
+      headers: {
+        'Mcp-Name': String(fields.name || fields.taskId),
+        'Mcp-Method': method,
+        'MCP-Protocol-Version': version,
+        Accept: 'application/json, text/event-stream',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    })
+    return ((await (await mcp(request, env, actorContext)).json()) as any).result
+  }
+  const { taskId } = await task(previous, 'tools/call', {
+    name: 'exports_create',
+    arguments: { kind: 'customers' },
+  })
+  assert.ok(taskId)
+  const rotated = await exchange({
+    grant_type: 'refresh_token',
+    client_id,
+    resource,
+    refresh_token: old.refresh_token,
+  })
+  const renewed = await actor('/mcp', rotated.access_token)
+  assert.ok(renewed?.consentId)
+  assert.equal(renewed.consentId, previous.consentId)
+  assert.notEqual(renewed.oauthId, previous.oauthId)
+  await runExports(env)
+  assert.equal((await task(renewed, 'tasks/get', { taskId })).status, 'completed')
+  const pending = await issue('offline_access work:read org:admin work:write', resource)
+  assert.ok((await actor('/mcp', rotated.access_token))?.scopes.includes('work:write'))
   const restricted = await exchange(await issue('work:read offline_access', resource))
   assert.ok(await actor('/mcp', restricted.access_token))
+  assert.equal(await env.DB.prepare('SELECT 1 FROM export_tasks WHERE id=?').bind(taskId).first(), null)
+  assert.equal(await actor('/mcp', rotated.access_token), null)
   assert.equal(await actor('/mcp', old.access_token), null)
   assert.equal((await send(tokenPath, pending)).status, 400)
   assert.equal(

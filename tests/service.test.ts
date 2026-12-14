@@ -79,3 +79,16 @@ test('HTTP MCP handshake, discovery, live calls and application resource', async
   assert.equal(response.structuredContent.organization, owner.orgId)
   assert.match((await rpc('resources/read', { uri: 'ui://topbxb/brief.html' })).contents[0].text, /ui\/initialize/)
 })
+
+test('An interrupted CSV response can be recovered from the same command key', async () => {
+  const { env, owner } = await setup()
+  const admin = await client(env, owner)
+  const args = { kind: 'customers', idempotency_key: 'download' }
+  const send = async () => (await admin('/v1/tools/exports_create', args)).body.data
+  const first = await send()
+  assert.match(first.download_path, /^\/v1\/exports\//)
+  const retry = await send()
+  assert.equal(retry.replayed, true)
+  assert.equal(retry.download_path, first.download_path)
+  assert.equal(retry.job_ref, first.job_ref)
+})
