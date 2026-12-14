@@ -3,6 +3,8 @@ import { AppError, mutate, type Tool } from '../shared.js'
 import { getVisibleEntity } from '../work/access.js'
 import { unavailable } from './common.js'
 import { destinationStatus } from './destinations.js'
+import { selectDestination } from './destination-tools.js'
+import { privateChannels } from './private-gateway.js'
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
 const read = { scope: 'work:read', feature: 'schedules' }
@@ -25,8 +27,10 @@ export const scheduleTools: Record<string, Tool> = {
   },
   schedules_set: {
     ...write,
-    description: 'Activate or replace your personal brief and deadline reminders. Use local 24-hour times.',
+    description:
+      'Start or replace your personal schedule using local 24-hour times. Set private_channel only to enable reminders on one confirmed personal chat in the same step. Omit it to keep your current destination.',
     input: z.strictObject({
+      private_channel: z.enum(privateChannels).optional(),
       timezone: z.string().max(64).default('Asia/Ho_Chi_Minh'),
       brief_at: time.default('08:30'),
       weekends: z.boolean().default(false),
@@ -45,11 +49,15 @@ export const scheduleTools: Record<string, Tool> = {
           'Choose the morning and evening limits, then a brief time within working hours.',
         )
       }
-      const destination = await destinationStatus(env, actor)
+      const preference = a.private_channel
+        ? await selectDestination(env, actor, a.private_channel, true)
+        : undefined
+      const destination = preference ? undefined : await destinationStatus(env, actor)
       await mutate(
         env,
         actor,
         [
+          ...(preference ? [preference] : []),
           env.DB.prepare(
             `INSERT INTO schedules
         (org_id,user_id,timezone,brief_at,weekends,quiet_start,quiet_end) VALUES(?,?,?,?,?,?,?)
@@ -69,7 +77,12 @@ export const scheduleTools: Record<string, Tool> = {
         actor.userId,
         'schedules_set',
       )
-      return { active: true, brief_at: a.brief_at, timezone: a.timezone, destination }
+      return {
+        active: true,
+        brief_at: a.brief_at,
+        timezone: a.timezone,
+        destination: destination ?? (await destinationStatus(env, actor)),
+      }
     },
   },
   schedules_pause: {
