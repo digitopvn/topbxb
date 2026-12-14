@@ -4,6 +4,8 @@ Manage customer relationships and team projects in a conversation, in English or
 
 **Pilot.** [Sign in](https://topbxb.digitop.vn/login) with an invited email address. Connect a remote MCP client at [the MCP endpoint](https://topbxb.digitop.vn/mcp). Use the [Vietnamese quick start](docs/getting-started.vi.md) or [English agent guide](docs/specs/agents.md).
 
+For a two-company rollout, use the [Vietnamese setup and acceptance checklist](docs/acceptance.vi.md) and [Dewee configuration guide](docs/configuration.vi.md).
+
 ## Start a workday
 
 1. Choose your organization after sign-in. Under **Team**, create a team, invite members and add them after they sign in.
