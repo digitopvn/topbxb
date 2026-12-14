@@ -61,3 +61,11 @@ For [personal chat delivery](specs/automation.md), configure the HTTPS origin of
 Pause the affected feature with `features_set` or pause an individual schedule. Stop the scheduler and block writes before restoring data. Record the version, restore point and outstanding delivery IDs. Roll back the Worker version or run the prior image only with a compatible schema. Keep the latest snapshot available.
 
 Restore a backup to an isolated copy first. Disable external delivery there. Verify foreign keys, memberships, sample reports, file digests and access from each company. Reconcile post-backup writes and external sends before switching back. A D1 restore does not restore R2 objects. Restore matching object versions from private backups. On Docker restore the volume while the service is stopped. Resume one scheduler only after checking for pending duplicates. Record the recovery time and last recovered write on the release issue.
+
+From the repository root, rehearse the Docker storage recovery on disposable SQLite and files fixtures with Node 24 after installing dependencies.
+
+```sh
+pnpm exec tsx --test tests/restore-drill.ts
+```
+
+The drill upgrades an older database with the current migration files, snapshots and restores both stores, then checks task dates, private attachment bytes, access from both companies, paused reminders, delivery receipts and a new write. It cleans up its temporary copy and runs without a scheduler or delivery credentials. Rehearse D1 and R2 recovery separately.

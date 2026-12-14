@@ -100,16 +100,32 @@ export async function personalMcp(env: Env, member: Actor) {
 
 // Exercise actual TLS and the deployed request/receipt shapes against a local recipient.
 export async function privateReceiver(t: TestContext, env: Env) {
-  type Offer = { ref: string; state: string; channel: string; binding?: string; company?: string }
+  type Offer = {
+    ref: string
+    state: string
+    channel: string
+    binding?: string
+    company?: string
+  }
   const offers = new Map<string, Offer>()
   function offer(channel = 'discord') {
     const token = 'dpr_' + randomBytes(32).toString('base64url')
-    const route: Offer = { ref: crypto.randomUUID(), state: 'pending', channel }
+    const route: Offer = {
+      ref: crypto.randomUUID(),
+      state: 'pending',
+      channel,
+    }
     offers.set('Bearer ' + token, route)
     return { token, route }
   }
   const calls: { content: string; id: string; ref: string; receipt: string }[] = []
-  const behavior = { delivery: 'sent', unlink: true, requests: 0 }
+  const behavior = {
+    delivery: 'sent',
+    unlink: true,
+    requests: 0,
+    wrongWorker: false,
+    refusedId: '',
+  }
   env.DEWEE_REMINDER_KEY = randomBytes(32).toString('base64url')
   env.DEWEE_REMINDER_ORIGIN = await listenHTTPS(t, async (req, res) => {
     behavior.requests++
@@ -137,10 +153,22 @@ export async function privateReceiver(t: TestContext, env: Env) {
     }
     if (path === 'deliver') {
       const id = String(req.headers['idempotency-key'])
+      if (behavior.wrongWorker) {
+        behavior.wrongWorker = false
+        behavior.refusedId = id
+        res
+          .writeHead(503, {
+            'Dewee-Delivery-State': 'not-attempted',
+            'Retry-After': '1',
+          })
+          .end()
+        return
+      }
       const receipt = crypto.randomUUID()
       calls.push({ id, content, ref: route.ref, receipt })
       if (route.state !== 'active' || behavior.delivery === 'denied') res.writeHead(403).end()
       else if (behavior.delivery === 'interrupted') res.destroy()
+      else if (behavior.delivery === 'unavailable') res.writeHead(503).end()
       else if (behavior.delivery === 'busy') res.writeHead(429).end()
       else
         res.end(

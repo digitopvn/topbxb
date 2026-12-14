@@ -16,7 +16,9 @@ export type Route = {
   state: 'pending' | 'active' | 'paused'
   unlinking: number
 }
-const offer = z.strictObject({ token: z.string().regex(/^dpr_[A-Za-z0-9_-]{43}$/) })
+const offer = z.strictObject({
+  token: z.string().regex(/^dpr_[A-Za-z0-9_-]{43}$/),
+})
 const utf8 = new TextEncoder()
 
 // The Gateway validates the human label separately from the immutable binding.
@@ -57,18 +59,37 @@ export async function privateGateway(env: Env, actor: Actor) {
     const plain = await crypto.subtle.decrypt(cipher(bytes.slice(0, 12), route), key, bytes.slice(12))
     return new TextDecoder().decode(plain)
   }
-  function post(path: 'register' | 'status' | 'unlink' | 'deliver', token: string, data = {}, id?: string) {
-    return fetch(origin + '/v1/private-reminders/' + path, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
-        ...(id && { 'Idempotency-Key': id }),
-      },
-      body: JSON.stringify({ ...data, binding }),
-    })
+  async function post(
+    path: 'register' | 'status' | 'unlink' | 'deliver',
+    token: string,
+    data = {},
+    id?: string,
+  ) {
+    const signal = AbortSignal.timeout(10_000)
+    const send = () =>
+      fetch(origin + '/v1/private-reminders/' + path, {
+        method: 'POST',
+        redirect: 'error',
+        signal,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          ...(id && { 'Idempotency-Key': id }),
+        },
+        body: JSON.stringify({ ...data, binding }),
+      })
+    // A scheduled retry must reload the task, membership and destination.
+    // Only control operations can safely repeat their original body here.
+    if (path === 'deliver') return send()
+    for (let attempt = 1; ; attempt++) {
+      const response = await send()
+      if (response.status !== 503 || response.headers.get('Dewee-Delivery-State') !== 'not-attempted')
+        return response
+      if (attempt === 3) return response
+      await response.body?.cancel()
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      if (signal.aborted) return response
+    }
   }
   return {
     async register(company: string) {
@@ -91,11 +112,22 @@ export async function privateGateway(env: Env, actor: Actor) {
     },
     async deliver(route: Route, id: string, content: string) {
       const response = await post('deliver', await open(route), { content: bounded(content, 1800) }, id)
-      if (response.status === 429) return { status: 'retry' as const }
+      if (
+        response.status === 429 ||
+        (response.status === 503 && response.headers.get('Dewee-Delivery-State') === 'not-attempted')
+      )
+        return { status: 'retry' as const }
       if ([400, 403, 409].includes(response.status)) return { status: 'failed' as const }
       if (!response.ok) return { status: 'unknown' as const }
-      const receipt = z.object({ status: z.literal('sent'), call_id: z.uuid(), ref: z.literal(route.ref) })
-      return { status: 'accepted' as const, receipt: receipt.parse(await response.json()).call_id }
+      const receipt = z.object({
+        status: z.literal('sent'),
+        call_id: z.uuid(),
+        ref: z.literal(route.ref),
+      })
+      return {
+        status: 'accepted' as const,
+        receipt: receipt.parse(await response.json()).call_id,
+      }
     },
   }
 }
