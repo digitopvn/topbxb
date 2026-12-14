@@ -160,7 +160,13 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   assert.ok(secondaryActor)
   const { connections } = await connectionTools.connections_list.run(env, secondaryActor, {})
   assert.equal(connections.length, 1)
-  const { connection_ref } = connections[0]
+  const { connection_ref, is_current } = connections[0]
+  assert.equal(is_current, true)
+  assert.equal(
+    (await connectionTools.connections_list.run(env, { ...secondaryActor, consentId: undefined }, {}))
+      .connections[0].is_current,
+    false,
+  )
   assert.deepEqual((await connectionTools.connections_list.run(env, other, {})).connections, [])
   for (const wrong of [owner, other]) {
     await assert.rejects(connectionTools.connections_revoke.run(env, wrong, { connection_ref }))

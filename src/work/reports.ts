@@ -22,17 +22,22 @@ type Task = {
   due_date: string | null
   timezone: string
   version: number
+  editable: number
+  manageable: number
   archived: number
 }
-type Range = { project?: string; team?: string; customer?: string; archived?: boolean }
+type Range = { actions?: boolean; project?: string; team?: string; customer?: string; archived?: boolean }
 type Rollup = { done: number; total: number }
 
 // Compute leaf counts after applying visibility. A hidden child must not change
 // either the displayed count or the parent's contribution to the progress bar.
 export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   const v = visibility(a, 'task', 't')
+  const actions = range.actions && !range.archived && a.role !== 'viewer' && a.scopes.includes('work:write')
+  const edit = actions ? visibility(a, 'task', 't', true) : { sql: '0', params: [] }
+  const manage = actions ? visibility(a, 'project', 'p', true) : { sql: '0', params: [] }
   const filters = []
-  const args: unknown[] = [...v.params, +(range.archived ?? false)]
+  const args: unknown[] = [...edit.params, ...manage.params, ...v.params, +(range.archived ?? false)]
   for (const [column, value] of [
     ['p.id', range.project],
     ['p.team_id', range.team],
@@ -46,7 +51,8 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   const { results } = await env.DB.prepare(
     `SELECT t.id ref,t.title,t.project_id project_ref,p.name project_name,
     t.parent_id parent_ref,t.assignee_id assignee_ref,u.name assignee_name,am.active,t.status,t.progress,t.blocker,
-    t.start_on,t.due_at,t.due_date,t.timezone,t.version,t.archived FROM tasks t
+    t.start_on,t.due_at,t.due_date,t.timezone,t.version,t.archived,
+    ${edit.sql} editable,${manage.sql} manageable FROM tasks t
     JOIN projects p ON p.org_id=t.org_id AND p.id=t.project_id
     LEFT JOIN memberships am ON am.org_id=t.org_id AND am.user_id=t.assignee_id LEFT JOIN users u ON u.id=am.user_id
     WHERE ${v.sql} AND t.archived=? ${range.archived ? '' : 'AND p.archived=0'} ${filters.join('')}
@@ -87,7 +93,7 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   const now = new Date()
   const today = new Map<string, string>()
   return orderDeadlines(results).map((row) => {
-    const { active, ...fields } = row
+    const { active, editable, manageable, ...fields } = row
     const open = !['done', 'cancelled'].includes(row.status)
     if (row.due_date && !today.has(row.timezone))
       today.set(row.timezone, now.toLocaleDateString('sv-SE', { timeZone: row.timezone }))
@@ -101,6 +107,7 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
     const leaf = !children.has(row.ref)
     return {
       ...fields,
+      ...(range.actions ? { can_update: !!editable, can_manage: !!editable && !!manageable } : {}),
       open,
       overdue,
       leaf,
@@ -222,7 +229,7 @@ export const reportTools = {
         ? (await getVisibleEntity(env, a, 'project', args.project_ref, false, args.archived)).id
         : undefined
       const user = args.assignee_ref ? (await member(env, a, args.assignee_ref)).id : undefined
-      const rows = (await taskRows(env, a, { project, archived: args.archived })).filter(
+      const rows = (await taskRows(env, a, { project, archived: args.archived, actions: true })).filter(
         (r) =>
           (!args.q || normalize(r.title).includes(normalize(args.q))) &&
           (!args.status || r.status === args.status) &&

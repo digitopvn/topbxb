@@ -23,6 +23,28 @@ async function workspace() {
   return { env, owner, other, member, call, customer, project }
 }
 
+test('Task actions distinguish direct read access, assignment, project management and read-only grants', async () => {
+  const { owner, member, call } = await workspace()
+  const row = await call(owner, 'tasks_create', { project_ref: 'Gala', title: 'Soundcheck' })
+  const actions = async (actor: Actor) => {
+    const [task] = (await call(actor, 'tasks_find')).items
+    return [task.can_update, task.can_manage]
+  }
+  await call(owner, 'access_grant', {
+    kind: 'task',
+    ref: row.ref,
+    subject_type: 'user',
+    subject_ref: 'member',
+    effect: 'allow',
+    expected_version: 1,
+  })
+  assert.deepEqual(await actions(member), [false, false])
+  assert.deepEqual(await actions(owner), [true, true])
+  assert.deepEqual(await actions({ ...owner, scopes: ['work:read'] }), [false, false])
+  await call(owner, 'tasks_assign', { task_ref: row.ref, assignee_ref: 'member', expected_version: 2 })
+  assert.deepEqual(await actions(member), [true, false])
+})
+
 test('Only visible tasks enter rollups, relations, my day and activity. Project denial takes effect immediately.', async () => {
   const { owner, member, other, call, customer, project } = await workspace()
   const parent = await call(owner, 'tasks_create', { project_ref: 'Gala', title: 'Venue' })
@@ -42,7 +64,10 @@ test('Only visible tasks enter rollups, relations, my day and activity. Project 
     to_ref: customer.ref,
     expected_version: 1,
   })
-  assert.equal((await call(owner, 'relations_list', { kind: 'customer', ref: customer.ref })).items[0].ref, project.ref)
+  assert.equal(
+    (await call(owner, 'relations_list', { kind: 'customer', ref: customer.ref })).items[0].ref,
+    project.ref,
+  )
   assert.equal((await call(member, 'relations_list', { kind: 'project', ref: project.ref })).items.length, 0)
   assert.equal((await call(member, 'projects_get', { project_ref: 'Gala' })).customer_ref, null)
   assert.equal((await call(member, 'my_day')).items[0].parent_ref, null)
@@ -99,7 +124,9 @@ test('Concurrent edits emit one event. Invalid graph changes and duplicate contr
   await assert.rejects(call(owner, 'tasks_update', { ...update, depends_on: [second.ref] }), {
     code: 'DEPENDENCY_CYCLE',
   })
-  await assert.rejects(call(owner, 'tasks_update', { ...update, parent_ref: first.ref }), { code: 'DEPENDENCY_CYCLE' })
+  await assert.rejects(call(owner, 'tasks_update', { ...update, parent_ref: first.ref }), {
+    code: 'DEPENDENCY_CYCLE',
+  })
   const results = await Promise.allSettled(
     [20, 60].map((progress) => call(owner, 'tasks_update', { ...update, progress })),
   )
@@ -108,7 +135,9 @@ test('Concurrent edits emit one event. Invalid graph changes and duplicate contr
   assert.equal(await env.DB.prepare("SELECT count(*) c FROM outbox WHERE event='tasks_update'").first('c'), 1)
   const comment = { task_ref: first.ref, note: 'Clip uploaded', source: 'clip-1' }
   await call(owner, 'tasks_comment', { ...comment, expected_version: 2 })
-  await assert.rejects(call(owner, 'tasks_comment', { ...comment, expected_version: 3 }), { code: 'DUPLICATE_SOURCE' })
+  await assert.rejects(call(owner, 'tasks_comment', { ...comment, expected_version: 3 }), {
+    code: 'DUPLICATE_SOURCE',
+  })
   assert.equal((await call(owner, 'tasks_get', { task_ref: first.ref })).history.length, 3)
 })
 

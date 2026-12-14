@@ -55,7 +55,9 @@ export async function dispatch(
   // Never forward a stale webhook payload after waiting for a refusal.
   const mail = target ? await load() : message
   if (!mail || mail.actor.email !== actor.email) return { channel: 'none', status: 'cancelled' }
-  if (!resolved.status.email_connected) return { channel: 'email', status: 'not_connected' }
+  const current = target ? await resolveDestination(env, mail.actor, true) : resolved
+  if (!current) return { channel: 'none', status: 'cancelled' }
+  if (!current.status.email_connected) return { channel: 'email', status: 'not_connected' }
   try {
     await sendEmail(
       env,

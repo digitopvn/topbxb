@@ -12,6 +12,7 @@ const help = `TOPBXB · manage your team's work
 Set TOPBXB_URL to your server origin. Run login to open a browser, or set
 TOPBXB_TOKEN for a non-interactive client. Request org:admin explicitly
 with --scope for administrative tools. Logout revokes only the saved login.
+If you decline offline access, run topbxb login again when your session expires.
 Use --dry-run to validate inputs on the server without applying a change.`
 
 const flags = ['help', 'json', 'dry-run']
@@ -82,6 +83,7 @@ async function main() {
   if (!response.ok || body?.error) {
     process.exitCode = response.status === 401 ? 3 : 1
     const result = body?.error ? body : { error: { code: 'HTTP_ERROR', message: `HTTP ${response.status}` } }
+    if (response.status === 401 && !process.env.TOPBXB_TOKEN) result.error.message += ' Run topbxb login again.'
     console.error(asJSON ? JSON.stringify(result) : result.error.message)
     return
   }

@@ -84,3 +84,11 @@ Sao chép bảng vào nơi lưu nội bộ. Ghi **Đạt**, **Chưa đạt** ho�
 - **Dừng ngay luồng liên quan** nếu sai công ty, sai người nhận hoặc lộ dữ liệu. Ngắt kết nối thử, tạm dừng nhắc việc, giữ bằng chứng đã che thông tin riêng. Không gửi lại khi chưa rõ kết quả lần trước.
 - **Thử giới hạn** nếu đăng nhập, phân quyền và giao việc đã đạt nhưng kênh chat còn thiếu bằng chứng. Chỉ dùng các kênh đã kiểm chứng. Giữ một nguồn nhắc việc duy nhất.
 - **Mở cho cả đội** khi từng công ty xác nhận số liệu, các luồng dự kiến sử dụng đã đạt, người vận hành đã thử khôi phục và đã thống nhất thời điểm chuyển dữ liệu. Thu dọn dữ liệu thử theo quyền hiện có. Tránh xóa hàng loạt hoặc khôi phục đè môi trường thật.
+
+## Kiểm tra nhanh trong Discord
+
+1. Trong nhóm thử, nhờ agent hướng dẫn kết nối qua tin riêng. Nhóm chỉ nhận lời hướng dẫn. Duyệt ghép nối mới cho phép nhắn tin. Hãy xác minh tài khoản riêng với Dewee trước khi dùng quyền của thành viên.
+2. Nhắn riêng “Kết nối TOPBXB cho tôi. Sau khi đăng nhập, cho biết công ty, vai trò và số việc đang mở.” Kiểm tra tên ứng dụng, công ty và quyền. Để cập nhật việc, giữ quyền tạo và sửa. Bỏ chọn quyền bổ sung không cần thiết.
+3. Với công ty thứ hai, yêu cầu một kết nối cá nhân khác và giữ công ty đầu tiên. Nhờ agent kiểm tra từng công ty trước khi ghi. Mỗi người thử phải tự xác minh tài khoản của mình.
+4. Tạo một việc thử chỉ giao cho mình. Cập nhật lên 60%, kiểm tra trong **Hôm nay**, rồi hoàn tất và lưu trữ. Tìm theo tên không dấu bằng **Tìm nhanh**. Kiểm tra lại ở công ty còn lại.
+5. Trong **Cài đặt**, kiểm tra kênh nhận trước khi bật nhắc. Chỉ chọn Discord khi đã có kênh riêng được duyệt. Lịch đã bật chưa chứng minh tin đã đến. Đối chiếu tin riêng thật rồi thử tạm dừng.

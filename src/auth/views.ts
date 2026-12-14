@@ -87,15 +87,20 @@ const permissions: Record<string, [string, string]> = {
 // The same signed request determines both the visible choices and the grant.
 export function requestedAccess(grant: URLSearchParams) {
   const scopes = [...new Set((grant.get('scope') || '').split(' ').filter(Boolean))]
-  return scopes.includes('work:read')
-    ? { required: ['work:read'], optional: scopes.filter((s) => s !== 'work:read') }
+  const base = ['work:read', 'events:read', 'work:write', 'org:admin'].find((s) => scopes.includes(s))
+  return base
+    ? { required: [base], optional: scopes.filter((s) => s !== base) }
     : { required: scopes, optional: [] }
+}
+
+export function permissionName(c: AuthContext, scope: string) {
+  return Object.hasOwn(permissions, scope) ? translate(c)(...permissions[scope]) : scope
 }
 
 function permissionList(c: AuthContext, grant: URLSearchParams) {
   const t = translate(c)
   const { required, optional } = requestedAccess(grant)
-  const describe = (s: string) => (Object.hasOwn(permissions, s) ? t(...permissions[s]) : s)
+  const describe = (s: string) => permissionName(c, s)
   return html`<section class="request">
     <p>
       <bdi>${new URL(grant.get('redirect_uri')!).origin}</bdi>
@@ -140,6 +145,7 @@ export function choose(c: AuthContext, email: string, orgs: Organization[], gran
                   <legend>
                     ${grant ? t('Chọn công ty để kết nối', 'Choose a company to connect') : t('Công ty của bạn', 'Your company')}
                   </legend>
+                  ${grant && orgs.length > 1 && html`<p class="choice-hint">${t('Mỗi kết nối chỉ dùng được cho một công ty. Hãy chọn đúng công ty bạn vừa yêu cầu trong cuộc trò chuyện.', 'Each connection works with one company. Select the company you requested in chat.')}</p>`}
                   ${orgs.map(
                     (o) =>
                       html`<label class="choice">
@@ -151,6 +157,7 @@ export function choose(c: AuthContext, email: string, orgs: Organization[], gran
                           ${orgs.length === 1 ? 'checked' : ''}
                         />
                         <bdi>${o.name}</bdi>
+                        ${grant && html`<span class="selected-org">${t('Đã chọn', 'Selected')}</span>`}
                       </label>`,
                   )}
                 </fieldset>

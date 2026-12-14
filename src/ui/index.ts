@@ -3,6 +3,7 @@ import { controller } from './controller.js'
 import { views } from './views.js'
 import { forms } from './forms.js'
 import { business } from './business.js'
+import { quickFinder } from './search.js'
 
 const symbols = {
   work: 'M3 6h2m5 0h11M3 12l2 2 3-4m2 2h11M3 19h2m5 0h11',
@@ -57,6 +58,9 @@ export function workspace(locale: 'vi' | 'en'): string {
     .map(([key, path]) => navLink(key as keyof typeof pages, path))
     .join('')
   const moreLabel = vi ? 'Điều hướng thêm' : 'More navigation'
+  const finderLabel = vi ? 'Tìm nhanh' : 'Quick find'
+  const workspaceLabel = vi ? 'Không gian làm việc' : 'Workspace'
+  const manageLabel = vi ? 'Quản lý' : 'Manage'
   return `<!doctype html><html lang="${vi ? 'vi' : 'en'}"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,10 +70,11 @@ export function workspace(locale: 'vi' | 'en'): string {
     <meta name="color-scheme" content="light dark"><title>TOPBXB</title><style>${styles}</style>
     </head><body>
     <aside>
-      <a class="brand" href="#work" aria-label="TOPBXB"><svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true"><path fill="currentColor" d="M1 1h28v7H18v21h-7V8H1zM1 12h6v12H1zm22 0h6v12h-6z"/></svg>TOPBXB</a>
-      <a class="org" href="/organizations?manage=1" title="${vi ? 'Đổi công ty' : 'Switch organization'}"><span id="company">${vi ? 'Công ty' : 'Organization'}</span><span aria-hidden="true">⇅</span></a>
-      <nav aria-label="${vi ? 'Điều hướng' : 'Navigation'}">${nav}<details class="nav-more"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>${pages.more}</summary><div class="nav-more-list" aria-label="${moreLabel}">${extraNav}</div></details></nav>
-      <footer><span id="account"></span><a id="lang" href="?lang=${vi ? 'en' : 'vi'}">${vi ? 'English' : 'Tiếng Việt'}</a></footer>
+      <a class="brand" href="#work" aria-label="TOPBXB"><span class="brand-mark"><svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h28v7H18v21h-7V8H1zM1 12h6v12H1zm22 0h6v12h-6z"/></svg></span><span class="brand-copy"><strong>TOPBXB</strong><small>${workspaceLabel}</small></span></a>
+      <a class="org" href="/organizations?manage=1" title="${vi ? 'Đổi công ty' : 'Switch organization'}"><span class="org-icon" aria-hidden="true">⌂</span><span id="company">${vi ? 'Công ty' : 'Organization'}</span><span class="org-switch" aria-hidden="true">⇅</span></a>
+      <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.5 4.5"/></svg><span>${finderLabel}</span><kbd>⌘K</kbd></button>
+      <nav aria-label="${vi ? 'Điều hướng' : 'Navigation'}"><div class="nav-group nav-primary"><p class="nav-label">${workspaceLabel}</p>${nav}</div><div class="nav-group nav-secondary"><p class="nav-label">${manageLabel}</p><details class="nav-more"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>${pages.more}</summary><div class="nav-more-list" aria-label="${moreLabel}">${extraNav}</div></details></div></nav>
+      <footer class="account-footer"><a class="account-card" id="account-link" href="#settings" aria-label="${vi ? 'Mở cài đặt tài khoản' : 'Open account settings'}"><span class="avatar account-avatar" id="account-avatar" aria-hidden="true">?</span><span class="account-copy"><strong id="account"></strong><small id="account-role">${vi ? 'Tài khoản' : 'Account'}</small></span><span class="account-chevron" aria-hidden="true">›</span></a><a id="lang" class="language-switch" href="?lang=${vi ? 'en' : 'vi'}" aria-label="${vi ? 'English' : 'Tiếng Việt'}"><span>${vi ? 'English' : 'Tiếng Việt'}</span><span class="short-lang" aria-hidden="true">${vi ? 'EN' : 'VI'}</span></a></footer>
     </aside>
     <main id="main"><div class="busy" role="status">${vi ? 'Đang tải…' : 'Loading…'}</div></main>
     <noscript>${vi ? 'Hãy bật JavaScript để quản lý công việc.' : 'Enable JavaScript to manage your work.'}</noscript>
@@ -77,6 +82,7 @@ export function workspace(locale: 'vi' | 'en'): string {
       <div id="fields"></div><p id="problem" role="alert"></p>
       <div class="actions"><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
     </form></dialog><div role="status" id="notice" hidden></div>
-    <script>(()=>{'use strict';\n${controller}\n${forms}\n${views}\n${business}\nstart()})()</script>
+    <dialog id="finder" aria-labelledby="finder-title"><form id="finder-form"><div class="finder-heading"><div><small>${vi ? 'Điều hướng nhanh' : 'Quick navigation'}</small><h2 id="finder-title">${finderLabel}</h2></div><button type="button" id="finder-close" aria-label="${vi ? 'Đóng tìm nhanh' : 'Close quick finder'}">×</button></div><label class="finder-input-wrap"><span class="sr-only">${finderLabel}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.5 4.5"/></svg><input id="finder-input" type="search" role="combobox" autocomplete="off" placeholder="${vi ? 'Tìm trang, công việc hoặc người…' : 'Find a page, task or person…'}" aria-controls="finder-results" aria-autocomplete="list" aria-expanded="false"></label><div id="finder-results" role="listbox" aria-label="${vi ? 'Kết quả tìm nhanh' : 'Quick finder results'}"></div><p id="finder-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><p class="finder-hint"><kbd>↑</kbd><kbd>↓</kbd> ${vi ? 'di chuyển' : 'move'} <kbd>Enter</kbd> ${vi ? 'mở' : 'open'} <kbd>Esc</kbd> ${vi ? 'đóng' : 'close'}</p></form></dialog>
+    <script>(()=>{'use strict';\n${controller}\n${forms}\n${views}\n${business}\n${quickFinder}\nstart()})()</script>
     </body></html>`
 }

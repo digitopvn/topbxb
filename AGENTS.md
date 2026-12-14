@@ -21,3 +21,7 @@ Use the [workspace design](docs/DESIGN.md) and [journey checks](docs/REVIEW.md).
 - Every shipped feature defaults ON. Store overrides in the database. Owners and admins can restore a feature through the same contract even while it is disabled. Environment variables configure deployment resources and secrets only.
 - Support idempotent retries, explicit versions on concurrent edits, private downloads, redacted traces and recoverable archives. Keep group replies neutral if disclosure is uncertain. Use hosted consent for private linking. Protect credentials, external sends, money and other people’s data.
 - Keep implementations small and real. Update the owning spec and setup guidance for changed behavior. Record durable choices under `docs/adr`. The live catalog owns operation schemas. Never declare a channel or integration verified from a source inspection alone.
+
+## Chat-first checks
+
+Keep private results and sign-in in the requester's conversation. Pairing, a verified member, a company grant and a personal reminder destination are separate checks. Preserve existing connections when adding another company. Never treat configuration, a passing test or a saved preference as proof that a person received a message.
