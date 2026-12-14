@@ -41,7 +41,7 @@ Người nhận vào **Cài đặt**, mục **Nhắc việc**, chọn **Bật nh
 
 ## 4. Nghiệm thu cùng Dewee
 
-Sau khi người quản trị cấu hình kết nối, mở **tin nhắn riêng** với agent. Mỗi người tự chọn đúng công ty trên màn hình **Cho phép kết nối?**. Đọc tên ứng dụng và quyền yêu cầu trước khi bấm **Cho phép**. Nếu công ty hiển thị sai, dừng trước khi sửa dữ liệu.
+Sau khi quản trị viên [cấu hình Dewee và đường gửi nhắc](configuration.vi.md), mở **tin nhắn riêng** với agent. Mỗi người tự chọn đúng công ty trên màn hình **Cho phép kết nối?**. Đọc tên ứng dụng và quyền yêu cầu trước khi bấm **Cho phép**. Nếu công ty hiển thị sai, dừng trước khi sửa dữ liệu.
 
 Thử lần lượt các câu sau. Thay tên mẫu bằng tên vừa tạo.
 
@@ -74,6 +74,8 @@ Sao chép bảng vào nơi lưu nội bộ. Ghi **Đạt**, **Chưa đạt** ho�
 | Nhắc việc | Đúng người thực nhận, đúng kênh, không trùng khi kết nối lại. Tạm dừng có hiệu lực. Kiểm tra riêng email và tin nhắn Dewee. | □ | □ |
 | Tệp và chuyển dữ liệu | Tệp thử chỉ mở được khi có quyền. Xem trước CSV, nhập lại cùng nguồn không tạo bản ghi trùng. [Quy trình](specs/automation.md). | □ | □ |
 | Vận hành | Quản trị viên ghi nhận tải thực tế, sao lưu cả dữ liệu và tệp, thử phục hồi ở môi trường tách biệt theo [hướng dẫn vận hành](deployment.md). | □ | □ |
+
+**Mốc đề xuất cho lần mở rộng.** Ghi số người tự hoàn tất đăng nhập, tìm và cập nhật việc trong 10 phút chia cho tổng số người thử. Mục tiêu từ 90% ở từng công ty. Đo riêng với 50 phiên trong 10 phút trên môi trường thử tương đương, gồm 80% lượt đọc và 20% lượt ghi. Mục tiêu là 95% lượt đọc trong một giây, 95% lượt ghi trong hai giây và lỗi hệ thống dưới 1%. Ghi riêng thời gian chờ mô hình và bên thứ ba. Không suy rộng từ 50 lệnh chạy bằng một tài khoản.
 
 ## Quyết định mở dùng
 
