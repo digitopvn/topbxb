@@ -6,6 +6,7 @@ import {
   ProtocolErrorCode,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { activeExportGrant } from './commit-policy.js'
 import { admin } from './work/access.js'
 import { type Actor, type Env, digest, mutate, isEnabled } from './shared.js'
 import { automationTools } from './automation/index.js'
@@ -153,7 +154,12 @@ export async function runExports(env: Env) {
     .run()
   await db.prepare('DELETE FROM export_tasks WHERE expires_at<=?').bind(now).run()
   const rows = await db
-    .prepare("SELECT * FROM export_tasks WHERE state='working' ORDER BY created_at LIMIT 4")
+    .prepare(
+      `SELECT * FROM export_tasks job WHERE job.state='working'
+       AND (job.grant_kind='api' OR ${activeExportGrant('queue')})
+       ORDER BY job.created_at LIMIT 4`,
+    )
+    .bind(env.PUBLIC_URL + '/mcp')
     .all<Row>()
   for (const r of rows.results) {
     const claim = await db

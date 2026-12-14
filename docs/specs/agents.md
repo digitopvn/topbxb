@@ -22,7 +22,7 @@ Use the negotiated protocol. The [classic client example](../../tests/service.te
 | [Events](https://modelcontextprotocol.io/extensions/events/overview) | An administrator subscribes by polling `organization.changed`. Start with `events/list`, then `events/poll`. Save the returned cursor per company. Re-read visible state after a truncated stream. | Use the `events_poll` tool with its own numeric sequence. Do not interchange cursors. |
 | [Tasks](https://modelcontextprotocol.io/extensions/tasks/overview) | For a negotiated `exports_create` task, retain `taskId`. Poll `tasks/get` at the advised interval or cancel via `tasks/cancel`. A minute scheduler picks up jobs. The task expires after one hour. | Without this extension the export tool returns a private path synchronously. |
 
-A protocol task tracks background work. A project task is a business record with an owner, deadline and progress. Use `tasks_get` to look up the latter. An export remains bound to the same approved connection across token refresh. Revoking or narrowing access may invalidate a pending result.
+A protocol task tracks background work. A project task is a business record with an owner, deadline and progress. Use `tasks_get` to look up the latter. An export remains bound to the same approved connection across token refresh. While the client has no valid access token, a queued export waits for the client to refresh within the one-hour lifetime. The scheduler never refreshes a personal token. Revoking or narrowing access may invalidate a pending result.
 
 ## REST and CLI
 

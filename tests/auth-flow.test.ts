@@ -287,6 +287,14 @@ test('Replacing a consent retires older tokens and unredeemed codes for this cli
     arguments: { kind: 'customers' },
   })
   assert.ok(taskId)
+  await env.DB.prepare("UPDATE oauthAccessToken SET expiresAt=datetime('now','-1 minute') WHERE id=?")
+    .bind(previous.oauthId!)
+    .run()
+  await runExports(env)
+  assert.equal(
+    await env.DB.prepare('SELECT state FROM export_tasks WHERE id=?').bind(taskId).first('state'),
+    'working',
+  )
   const rotated = await exchange({
     grant_type: 'refresh_token',
     client_id,
