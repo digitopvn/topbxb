@@ -1,0 +1,18 @@
+import type { Tool } from '../shared.js'
+import { customerTools } from './customers.js'
+import { projectTools } from './projects.js'
+import { taskWrites } from './task-write.js'
+import { tasksGet } from './tasks.js'
+import { reportTools } from './reports.js'
+import { sharingTools } from './sharing.js'
+
+export { getVisibleEntity, validateAssignee, visibility } from './access.js'
+export { deadline } from './core.js'
+export const workTools: Record<string, Tool> = {
+  ...customerTools,
+  ...projectTools,
+  ...taskWrites,
+  tasks_get: tasksGet,
+  ...reportTools,
+  ...sharingTools,
+}
