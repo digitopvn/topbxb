@@ -95,31 +95,50 @@ function directory(view,top) {
   }
 }
 const channelLabel={
-  email:'Email',discord:'Discord',zalo_personal:t('Zalo cá nhân','Zalo Personal'),
+  email:'Email',discord:'Discord',telegram:'Telegram',zalo_personal:t('Zalo cá nhân','Zalo Personal'),
   dewee:t('Tin riêng Dewee','Dewee DM'),unavailable:t('Chưa có kênh sẵn sàng','No channel available')
 }
 function reminderCard(){
   const {active,schedule:current,destination:d}=schedule
   const state=active?t('Bản tin lúc ','Brief at ')+current.brief_at:current?t('Đã tạm dừng','Paused'):t('Chưa bật','Off')
   const options=d.available.filter(k=>k!=='email'||d.email_connected)
+  const routes=d.private_routes||[]
+  const status={
+    pending:t('Xác nhận trong tin riêng Dewee','Confirm in your Dewee chat'),
+    active:t('Đã kết nối','Connected'),paused:t('Đã tạm dừng trên Dewee','Paused in Dewee'),
+    unavailable:t('Chưa kiểm tra được. Hãy thử lại.','Could not check. Try again.'),
+    unlinking:t('Thử ngắt lại để hoàn tất','Retry disconnecting to finish')
+  }
+  const linked=[...new Set(routes.map(r=>r.channel))].map(channel=>{
+    const label=channelLabel[channel]
+    const action=t('Ngắt kết nối','Disconnect')
+    const details=routes.filter(r=>r.channel===channel).map(r=>status[r.state]).join(' · ')
+    const disconnect=button(action,()=>openForm(action+' · '+label,[
+      node('p',t('Ngừng gửi qua tin riêng và hủy yêu cầu kết nối đang chờ tại ','Stop private messages and cancel any pending connection at ')+me.organization+'?'),
+      node('small',t('Bạn có thể kết nối lại trong tin riêng Dewee.','You can reconnect in a private Dewee chat.'))
+    ],(_,write)=>write('reminders_unlink',{channel}),action))
+    disconnect.setAttribute('aria-label',action+' '+label)
+    return group('entry',group('name',node('strong',label),node('small',details)),disconnect)
+  })
   const missing=d.effective==='unavailable'
   const fallback=d.preferred!==d.effective
-  const info=missing?t('Chưa thể gửi. Kết nối email hoặc xác minh kênh riêng trước.','Delivery is unavailable. Connect email or verify a private chat first.'):
+  const info=missing&&d.private_only?t('Không gửi qua email. Kiểm tra tin riêng Dewee hoặc chọn lại kênh nhận.','Email is off for this route. Check your Dewee chat or choose a channel again.'):
+    missing?t('Chưa thể gửi. Kết nối email hoặc xác minh kênh riêng trước.','Delivery is unavailable. Connect email or verify a private chat first.'):
     fallback?t('Kênh đã chọn là ','You chose ')+channelLabel[d.preferred]+t('. Tạm dùng email đến khi bạn có thể chọn lại.','. Email is the fallback until the route is ready.'):
     t('Kênh nhận riêng · ','Private delivery · ')+channelLabel[d.effective]
   function choose(){
     const values=options.map(k=>[k,channelLabel[k]])
     if(!d.email_connected)values.push(['email',t('Chỉ email · chưa kết nối','Email only · not connected')])
-    if(fallback)values.unshift(['',t('Chọn một kênh','Choose a channel')])
+    if(fallback||!options.includes(d.preferred))values.unshift(['',t('Chọn một kênh','Choose a channel')])
     openForm(t('Nơi nhận nhắc việc','Reminder destination'),[
       field('channel',t('Kênh riêng','Private channel'),values,fallback?'':d.preferred),
       node('small',t('Áp dụng cho bạn tại ','Only for you at ')+me.organization+t('. Lịch nhắc không thay đổi.','. Your schedule stays the same.')),
-      node('small',t('Nếu kênh từ chối tin, TOPBXB sẽ thử gửi qua email khi có thể.','If the channel declines delivery, TOPBXB will try email when available.'))
+      node('small',t('Kênh bạn tự kết nối không tự chuyển sang email. Kênh do quản trị viên thiết lập có thể dùng email dự phòng.','Personal connections never switch to email. Channels set up by an administrator may use email as a fallback.'))
     ],(v,write)=>write('delivery_targets_choose',v))
   }
   return group('panel',group('spread',node('h2',labels.schedules),node('strong',state,active?'done':'todo')),
-    node('p',info,missing?'amber':''),!options.some(x=>x!=='email')&&d.preferred==='email'&&node('small',
-      t('Muốn nhận qua Discord hoặc Zalo? Mở tin riêng với Dewee để xác minh tài khoản. Kênh đã được duyệt sẽ hiện ở đây.','For Discord or Zalo, verify your account in a private chat with Dewee. Approved channels appear here.')),
+    node('p',info,missing?'amber':''),...linked,!routes.length&&node('small',
+      t('Để thêm Discord, Telegram hoặc Zalo, nhắn riêng cho Dewee “Kết nối nhắc việc TOPBXB tại đây” rồi xác nhận.','To add Discord, Telegram or Zalo, send Dewee “Connect TOPBXB reminders here” in a direct message and confirm.')),
     group('tools',button(active?t('Chỉnh lịch','Edit schedule'):t('Bật nhắc việc','Enable reminders'),chooseSchedule,active?'':'primary'),
       (options.some(x=>x!=='email')||d.preferred!=='email')&&button(t('Đổi kênh nhận','Change channel'),choose),
       active&&button(t('Tạm dừng','Pause'),e=>change(e.currentTarget,'schedules_pause',{paused:true}))))

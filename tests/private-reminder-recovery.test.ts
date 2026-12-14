@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { dispatch } from '../src/automation/dispatch.js'
+import { invoke } from '../src/catalog.js'
+import { digest } from '../src/shared.js'
+import { setup } from './fixtures.js'
+import { personalMcp, privateReceiver } from './private-reminder-gateway.js'
+
+test('a repeated connect directs the member to recover the original offer in the same private chat', async (t) => {
+  const { env, member } = await setup()
+  const { offer, behavior } = await privateReceiver(t, env)
+  const connect = await personalMcp(env, member)
+  const { token, route } = offer('telegram')
+  const args = { idempotency_key: 'same-offer' }
+  assert.equal((await connect(token, args)).structuredContent.state, 'pending')
+  for (const [lang, phrase] of [['vi', 'nhắc việc danh sách'], ['en', 'reminders list']]) {
+    const result = await connect(token, args, lang)
+    assert.equal(result.structuredContent.replayed, true)
+    assert.equal(result.structuredContent.channel, 'telegram')
+    assert.ok(result.content[0].text.includes(phrase))
+    assert.ok(!JSON.stringify(result).includes(route.ref.slice(0, 8)))
+  }
+  assert.equal(behavior.requests, 1)
+})
+
+test('registration normalizes the display label at Unicode boundaries while preserving company identity', async (t) => {
+  const { env, member } = await setup()
+  const { offer } = await privateReceiver(t, env)
+  const connect = await personalMcp(env, member)
+  const prefix = 'Công ty DPR Studio (R&D) + L’An '
+  const tail = 'A'.repeat(79 - Array.from(prefix).length) + '𠮷'
+  const name = 'Công ty 🔔/#DPR_Studio\n (R&D) + L’An ' + tail + ' extra'
+  for (const [raw, label] of [[name, prefix + tail], ['✨🚀', 'TOPBXB']]) {
+    await env.DB.prepare('UPDATE organizations SET name=? WHERE id=?').bind(raw, member.orgId).run()
+    const { token, route } = offer()
+    const result = await connect(token)
+    assert.equal(result.structuredContent.company, label)
+    assert.equal(route.company, label)
+    assert.equal(route.binding, await digest(JSON.stringify([env.PUBLIC_URL, member.orgId, member.userId])))
+  }
+})
+
+test('status denial keeps encrypted routes available for retrying unlink without forwarding to email', async (t) => {
+  const { env, member } = await setup()
+  const { offer, behavior } = await privateReceiver(t, env)
+  const connect = await personalMcp(env, member)
+  const run = (name: string, args = {}) => invoke(env, member, name, args)
+  let emails = 0
+  env.EMAIL_TRANSPORT = async () => {
+    emails++
+  }
+  for (const [channel, state] of [['discord', 'active'], ['telegram', 'paused'], ['zalo_personal', 'pending']]) {
+    const { token, route } = offer(channel)
+    await connect(token)
+    if (state !== 'pending') {
+      route.state = 'active'
+      await run('delivery_targets_choose', { channel })
+      await run('schedules_set')
+    }
+    route.state = state
+    assert.equal((await run('delivery_targets_list')).private_routes[0].state, state)
+    route.state = state === 'pending' ? 'expired' : 'revoked'
+    const status = await run('delivery_targets_list')
+    assert.equal(status.private_routes[0].state, 'unavailable')
+    assert.equal(status.effective, 'unavailable')
+    const sent = await dispatch(env, crypto.randomUUID(), async () => ({ actor: member, content: 'Test' }))
+    assert.equal(sent.status, 'failed')
+    assert.equal(emails, 0)
+    behavior.unlink = false
+    await assert.rejects(run('reminders_unlink', { channel }), { code: 'UNLINK_PENDING' })
+    behavior.unlink = true
+    assert.equal((await run('reminders_unlink', { channel })).state, 'revoked')
+    assert.equal((await run('delivery_targets_list')).private_routes, undefined)
+  }
+})

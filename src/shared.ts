@@ -13,6 +13,8 @@ export type Actor = {
   consentId?: string
   apiKeyId?: string
   feature?: string
+  // Only the authenticated MCP callback supplies this request-scoped, non-serializable offer.
+  privateReminder?: () => unknown
   command?: { name: string; key: string; hash: string }
 }
 export interface Env {
@@ -29,6 +31,8 @@ export interface Env {
   EMAIL?: { send(message: { to: string; from: string; subject: string; text: string }): Promise<unknown> }
   EMAIL_TRANSPORT?: (to: string, subject: string, body: string) => Promise<void>
   DEWEE_DESTINATIONS?: string
+  DEWEE_REMINDER_ORIGIN?: string
+  DEWEE_REMINDER_KEY?: string
 }
 export type Tool = {
   description: string

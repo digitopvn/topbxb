@@ -1,8 +1,12 @@
 import { type Actor, type Env, isEnabled } from '../shared.js'
 import { visibility } from '../work/access.js'
 import { dispatch } from './dispatch.js'
+import { reconcilePrivate } from './private-routes.js'
+import { reminderCompany } from './private-gateway.js'
 
 interface Schedule extends Actor {
+  company: string
+  pausedRef: string | null
   timezone: string
   quiet_start: string
   quiet_end: string
@@ -41,9 +45,12 @@ function local(now: Date, timeZone: string) {
   }
 }
 
-const subscribers = `SELECT s.*,s.org_id AS orgId,s.user_id AS userId,u.email,u.locale,m.role
+const subscribers = `SELECT s.*,s.org_id AS orgId,s.user_id AS userId,u.email,u.locale,m.role,o.name AS company,
+  (SELECT r.ref FROM reminder_preferences p JOIN private_reminder_routes r
+   ON r.org_id=p.org_id AND r.user_id=p.user_id AND r.channel=p.channel AND p.binding_digest='private:'||r.ref
+   WHERE p.org_id=s.org_id AND p.user_id=s.user_id AND r.state='paused' AND r.unlinking=0) AS pausedRef
   FROM schedules s JOIN memberships m ON s.org_id=m.org_id AND s.user_id=m.user_id
-  JOIN users u ON m.user_id=u.id WHERE m.active=1 AND s.paused=0`
+  JOIN organizations o ON o.id=s.org_id JOIN users u ON m.user_id=u.id WHERE m.active=1 AND s.paused=0`
 
 async function messages(env: Env, s: Schedule, now: Date): Promise<Message[]> {
   const { day, clock, weekend } = local(now, s.timezone)
@@ -113,7 +120,7 @@ async function deliver(env: Env, s: Schedule, msg: Message, clock: () => Date) {
     const fresh = (await messages(env, current, clock())).find(
       (m) => m.kind === msg.kind && m.occurrence === msg.occurrence,
     )
-    if (fresh) return { actor: current, content: fresh.text }
+    if (fresh) return { actor: current, content: reminderCompany(current.company) + '\n' + fresh.text }
   })
   const status = result.status === 'retry' && reserved.attempts >= 3 ? 'failed' : result.status
   const delay = status === 'not_connected' ? 30 : status === 'retry' ? reserved.attempts * 5 : 1
@@ -148,7 +155,12 @@ export async function runScheduled(env: Env, at?: Date): Promise<void> {
       .bind(schedule.orgId, schedule.userId, now.toISOString())
       .all<{ kind: string; occurrence: string }>()
     const seen = new Set(history.results.map((r) => r.kind + r.occurrence))
-    for (const message of candidates.filter((m) => !seen.has(m.kind + m.occurrence)).slice(0, 5)) {
+    const due = candidates.filter((m) => !seen.has(m.kind + m.occurrence)).slice(0, 5)
+    // A member can resume in Dewee without reopening TOPBXB. Refresh only
+    // their paused pin before claiming work and rechecking task visibility.
+    if (due.length && schedule.pausedRef)
+      await reconcilePrivate(env, { ...schedule, feature: 'schedules' }, schedule.pausedRef)
+    for (const message of due) {
       await deliver(env, schedule, message, clock)
     }
   }

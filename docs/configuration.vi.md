@@ -56,9 +56,20 @@ Kiểm tra `personal_sign_in.available`. Nếu chưa sẵn sàng, xử lý lý d
 
 ## 3. Nhắc việc qua email hoặc tin nhắn riêng
 
-Người dùng không cần mở bảng quản trị để bắt đầu hoặc dừng nhắc việc. Trong **chat riêng**, họ có thể yêu cầu agent đọc cài đặt, chọn **email** hoặc một kênh riêng đã được duyệt, rồi bật lịch. `schedules_set` là bước đồng ý nhận nhắc việc; `schedules_pause` là cách dừng nhắc việc của chính người đó. `delivery_targets_choose` chỉ cho chọn những nơi đã có sẵn và được duyệt. OAuth cho trợ lý không tự tạo đường gửi tin nhắc.
+### Tự kết nối trong tin riêng
 
-Email cần mail transport đã cấu hình. Để thêm Dewee, cần cả đường gửi riêng đã xác minh và phê duyệt cho người nhận. Nếu không có đường gửi hiện tại, hoặc webhook bị từ chối dứt khoát, TOPBXB dùng email khi email đang kết nối. Timeout hoặc mất kết nối là `unknown`, không tự chuyển kênh và không tự gửi lại.
+1. Trong tin riêng Discord, Telegram hoặc Zalo cá nhân đã xác minh với Dewee, đăng nhập bằng tài khoản của mình và kiểm tra đúng công ty. Nhắn “Kết nối nhắc việc TOPBXB tại đây”. Agent gọi `reminders_connect` mà không cần bạn nhập thông tin kỹ thuật.
+2. Kiểm tra tên công ty và kênh nhận. Tự gõ **nhắc việc xác nhận** kèm mã được hiển thị trong chính cuộc trò chuyện đó, hoặc xác nhận trên Dewee. Nếu mất tin xác nhận, gõ **nhắc việc danh sách** trong cùng cuộc trò chuyện để xem lại mã. Yêu cầu đang chờ giữ nguyên kênh hiện tại.
+3. Nhắn “Chọn kênh này và bật bản tin lúc 8 giờ 30 các ngày trong tuần”. Agent kiểm tra `schedules_list` hoặc `delivery_targets_list`, chọn kênh đã xác nhận bằng `delivery_targets_choose`, rồi gọi `schedules_set`. Nếu đổi tài khoản trên cùng kênh, chọn lại sau khi xác nhận. Mỗi tin nhắc ghi tên công ty. Kiểm tra tin đầu tiên trong đúng cuộc trò chuyện.
+4. Muốn dừng, nhắn “Tạm dừng nhắc việc” để gọi `schedules_pause`. Để ngắt riêng một kênh và hủy yêu cầu đang chờ, dùng **Cài đặt** rồi chọn **Ngắt kết nối** bên cạnh tên kênh hoặc yêu cầu agent gọi `reminders_unlink`. Nếu Dewee chưa phản hồi, TOPBXB ngừng gửi ngay. Thử ngắt lại để hoàn tất.
+
+Khi bạn bật lại kênh trên Dewee, TOPBXB tự kiểm tra trạng thái vào lần nhắc kế tiếp. Kênh bạn tự kết nối **không chuyển sang email** khi bị từ chối, tạm dừng hay mất kết nối. Khi kết quả là `unknown`, đối chiếu với Dewee trước khi gửi lại. Nếu muốn nhận qua email, chọn email và kiểm tra dịch vụ gửi thư.
+
+**Cấu hình một lần cho bản triển khai.** Sao lưu cơ sở dữ liệu trước khi áp dụng [migration cho tin riêng](../migrations/0017-private-reminder-routes.sql). Đặt `DEWEE_REMINDER_ORIGIN` là địa chỉ gốc HTTPS của Gateway, không thêm đường dẫn hoặc tham số. Lưu `DEWEE_REMINDER_KEY` là chuỗi ngẫu nhiên riêng dài ít nhất 32 ký tự trong kho bí mật. Giữ nguyên khóa, địa chỉ Gateway và `PUBLIC_URL` để đọc được các kết nối đã mã hóa. Không đưa khóa vào chat, tham số công cụ hay nhật ký. Với luồng này, quản trị viên không phải tạo webhook cho từng người.
+
+### Webhook đã được quản trị viên thiết lập
+
+Giữ cách này cho những kết nối cũ. Nếu webhook chưa sẵn sàng hoặc từ chối dứt khoát, TOPBXB có thể dùng email đã kết nối. Khi không nhận được phản hồi, TOPBXB ghi `unknown` và không tự chuyển kênh hay gửi lại.
 
 1. Xác minh kênh trong đúng workspace Dewee. Người nhận chủ động nhắn riêng với bot. Nếu dùng CLI, chạy `dewee channels list`, `dewee channels test <id>` và `dewee channels verify-inbound <id> start`. Gửi mã thử theo chỉ dẫn trong tin riêng rồi chạy `dewee channels verify-inbound <id> check`. Kiểm tra cả chiều nhận và trả lời.
 2. Trên Dewee Standard, tạo webhook riêng loại `message` qua `POST /v1/webhooks`. Đặt `name` riêng và ghim `channel_id` đúng kênh. TOPBXB dùng HTTPS và Bearer, nên cần webhook cho phép phương thức này và nhận yêu cầu từ Worker bên ngoài. Nếu chính sách chỉ cho phép HMAC hoặc kết nối nội bộ, giữ email và không nới chính sách hiện có.
@@ -127,6 +138,7 @@ Trong tài khoản Cloudflare sở hữu bản triển khai, chọn đúng Worke
 | --- | --- |
 | Không thấy thẻ đăng nhập Dewee | Kiểm tra agent được cấp đúng máy chủ, chế độ từng thành viên và ba công tắc. Đăng nhập lại đúng tài khoản Dewee trước khi mở thẻ mới. |
 | Agent không thấy việc mà web thấy | So sánh công ty qua `whoami`, quyền đã cấp, nhóm của người nhận và tính năng đang bật. Không cấp thêm quyền quản trị chỉ để thử. |
+| `CONNECT_REQUIRED` khi tự kết nối | Đăng nhập OAuth cá nhân với quyền cập nhật, xác minh tin riêng và kiểm tra cấu hình Gateway ở mục 3. |
 | `CONNECT_REQUIRED` khi duyệt người nhận | Đối chiếu cặp ID nội bộ, cấu trúc đích gửi và địa chỉ webhook trên đúng bản triển khai. |
 | Không có tin nhắc | Kiểm tra lịch cá nhân, việc mở, ngày làm việc, giờ yên lặng, bản tin đã gửi hôm nay và `deliveries_status`. Kiểm tra lịch chạy ở Worker nếu không thấy lần xử lý nào. |
 | Nghi lỗi kết nối MCP | Kiểm tra [trạng thái dịch vụ](https://topbxb.digitop.vn/health) và [thông tin OAuth](https://topbxb.digitop.vn/.well-known/oauth-protected-resource/mcp). Mở `/mcp` mà chưa đăng nhập có thể trả 401. Để kiểm tra dữ liệu, dùng [CLI đã đăng nhập](specs/agents.md#rest-and-cli) với đúng công ty. |

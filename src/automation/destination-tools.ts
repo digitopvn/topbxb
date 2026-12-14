@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AppError, mutate, type Actor, type Tool } from '../shared.js'
 import { admin, unavailable } from './common.js'
+import { privateChannels } from './private-gateway.js'
 import { chatChannels, configuredRoutes, destinationStatus, resolveDestination } from './destinations.js'
 
 const read = { scope: 'work:read', feature: 'schedules' }
@@ -9,10 +10,10 @@ const write = { ...read, scope: 'work:write', write: true }
 function connectionRequired(actor: Actor, forAdmin = false) {
   const en = forAdmin
     ? 'Configure the verified private channel for this member first.'
-    : 'Choose email or ask your administrator to approve this private channel first.'
+    : 'Connect and confirm in a private Dewee chat, then choose the channel again or select email.'
   const vi = forAdmin
     ? 'Hãy cấu hình kênh riêng đã xác minh của thành viên này trước.'
-    : 'Chọn email hoặc nhờ quản trị viên duyệt kênh riêng này trước.'
+    : 'Kết nối và xác nhận trong tin riêng Dewee rồi chọn lại kênh, hoặc chọn email.'
   return new AppError('CONNECT_REQUIRED', actor.locale === 'vi' ? vi : en, 409)
 }
 
@@ -28,7 +29,7 @@ export const destinationTools: Record<string, Tool> = {
     ...write,
     description:
       'Choose email or one of your approved private reminder channels. Your schedule is unchanged.',
-    input: z.strictObject({ channel: z.enum(['email', ...chatChannels]) }),
+    input: z.strictObject({ channel: z.enum(['email', 'dewee', ...privateChannels]) }),
     async run(env, actor, { channel }) {
       const { orgId, userId } = actor
       let digest = null
@@ -49,9 +50,25 @@ export const destinationTools: Record<string, Tool> = {
              SELECT ?,?,?,? WHERE ?='email' OR EXISTS (
                SELECT 1 FROM approved_reminder_routes
                WHERE org_id=? AND user_id=? AND channel=? AND binding_digest=?)
+             OR EXISTS (SELECT 1 FROM private_reminder_routes WHERE org_id=? AND user_id=?
+               AND channel=? AND 'private:'||ref=? AND state='active' AND unlinking=0)
              ON CONFLICT(org_id,user_id) DO UPDATE SET
                channel=excluded.channel,binding_digest=excluded.binding_digest`,
-          ).bind(orgId, userId, channel, digest, channel, orgId, userId, channel, digest),
+          ).bind(
+            orgId,
+            userId,
+            channel,
+            digest,
+            channel,
+            orgId,
+            userId,
+            channel,
+            digest,
+            orgId,
+            userId,
+            channel,
+            digest,
+          ),
         ],
         'notification_target',
         userId,
@@ -64,7 +81,7 @@ export const destinationTools: Record<string, Tool> = {
     ...write,
     scope: 'org:admin',
     description:
-      'Approve or revoke a verified private reminder route. Omit channel to approve the legacy DM or revoke all routes.',
+      'Approve or revoke a configured webhook. Omit channel to approve the legacy DM or revoke all webhooks. Personal links are managed by the recipient.',
     input: z.strictObject({
       member_email: z.email(),
       enabled: z.boolean(),
@@ -135,7 +152,7 @@ export const destinationTools: Record<string, Tool> = {
         db
           .prepare(
             `UPDATE reminder_preferences SET channel='email',binding_digest=NULL
-           WHERE org_id=? AND user_id=? AND channel<>'email' AND (? IS NULL OR channel=?)
+           WHERE org_id=? AND user_id=? AND channel<>'email' AND binding_digest NOT LIKE 'private:%' AND (? IS NULL OR channel=?)
            AND (? IS NULL OR binding_digest<>?)`,
           )
           .bind(orgId, user, channel, channel, digest, digest),

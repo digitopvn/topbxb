@@ -25,6 +25,15 @@ export async function execute(
     if (!prior.done)
       throw new AppError('DELIVERY_UNKNOWN', 'Invitation recorded. Verify delivery before resending.', 409)
     const ref = prior.ref
+    // Never replay stale confirmation codes. The original private chat can
+    // recover the live state without issuing or replacing another offer.
+    if (name === 'reminders_connect') {
+      const text =
+        a.locale === 'vi'
+          ? 'Gõ “nhắc việc danh sách” trong cùng tin riêng Dewee để xem trạng thái và mã nếu còn chờ xác nhận.'
+          : 'Type “reminders list” in the same Dewee direct chat to see the status and any pending confirmation code.'
+      return { ref, channel: ref, replayed: true, applied: true, text }
+    }
     const pointer =
       prior.entity === 'file' ? { file_ref: ref } : prior.entity === 'csv_job' ? { job_ref: ref } : { ref }
     const path =

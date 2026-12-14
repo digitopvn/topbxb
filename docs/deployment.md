@@ -43,9 +43,11 @@ Terminate HTTPS at a reverse proxy for the configured origin. Preserve authoriza
 
 ## Upgrade from 0.1
 
-Apply the additive migrations through `0016-reminder-destinations.sql` in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+Apply the additive migrations through [0017](../migrations/0017-private-reminder-routes.sql) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
 
-Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. If rolling back to a pre-0016 runtime, pause its cron or otherwise prevent legacy chat dispatch before restoring it; that runtime cannot see a member's explicit email choice and could use an older chat route. Keep the 0016 preference tables and reconcile delivery records before enabling the new runtime again. Leave additive schema in place. Restoring an old database can discard intervening work.
+Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. Pause the scheduler **before** rolling back to any version older than 0.2.2. Older runtimes cannot see a private channel selection and may send an email or use an outdated destination. Keep the destination and private route tables. Reconcile receipts before resuming a compatible release. Leave additive schema in place. Restoring an old database can discard intervening work.
+
+For [personal chat delivery](specs/automation.md), configure the HTTPS origin of the Gateway that runs the channel worker as `DEWEE_REMINDER_ORIGIN`. Use a dedicated deployment secret named `DEWEE_REMINDER_KEY`. Keep the same key across restarts and restores. Configure the Gateway first, then confirm each company from the original private conversation. A public health check alone does not establish a usable route.
 
 ## Verify and operate
 
