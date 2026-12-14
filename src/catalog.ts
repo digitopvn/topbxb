@@ -1,3 +1,4 @@
+import { guide, guideInput } from './guide.js'
 import { goalsTools } from './goals/index.js'
 import { attendanceTools } from './attendance/index.js'
 import { calendarTools } from './calendar/index.js'
@@ -43,6 +44,13 @@ const history = {
 }
 const catalog: Record<string, Tool> = {
   ...domain,
+  guide_find: tool(
+    '',
+    'Discover short authorized workflows by English or Vietnamese keyword, e.g. báo giá, payroll, content. Suggestions never execute work.',
+    guideInput,
+    false,
+    async (e, a, p) => guide(a, p, await available(e, a)),
+  ),
   features_list: tool('', 'List feature switches. Missing overrides are enabled.', {}, false, async (e, a) => {
     const disabled = await disabledFeatures(e, a)
     return { items: features.map((feature) => ({ feature, enabled: !disabled.has(feature) })) }
@@ -122,7 +130,14 @@ function permitted(t: Tool, a: Actor) {
 }
 export async function available(e: Env, a: Actor) {
   const disabled = await disabledFeatures(e, a)
-  return Object.entries(catalog).filter(([, t]) => permitted(t, a) && !disabled.has(t.feature))
+  return Object.entries(catalog).filter(
+    ([name, t]) =>
+      permitted(t, a) &&
+      !disabled.has(t.feature) &&
+      !(name === 'sales_forecast' && disabled.has('sales')) &&
+      !(t.feature === 'crm' && disabled.has('customers')) &&
+      !(t.feature === 'campaigns' && disabled.has('projects')),
+  )
 }
 export function schema(t: Tool) {
   return t.write ? t.input.extend({ idempotency_key: z.string().min(1).max(160).optional() }) : t.input
@@ -139,16 +154,29 @@ export function definition([name, t]: [string, Tool]) {
 }
 export async function invoke(env: Env, a: Actor, name: string, body: unknown, key?: string, dry = false) {
   const t = Object.hasOwn(catalog, name) ? catalog[name] : null
-  if (!t) throw new AppError('NOT_FOUND', 'Unknown tool. Refresh the catalog.', 404)
+  const lang = (en: string, vi: string) => (a.locale === 'vi' ? vi : en)
+  if (!t)
+    throw new AppError(
+      'NOT_FOUND',
+      lang('Unknown tool. Refresh the catalog.', 'Chưa có công cụ này. Hãy tải lại danh mục.'),
+      404,
+    )
   if (!permitted(t, a))
-    throw new AppError('FORBIDDEN', 'Check your role or reconnect with the required scope.', 403)
+    throw new AppError(
+      'FORBIDDEN',
+      lang(
+        'Check your role or reconnect with the required scope.',
+        'Kiểm tra vai trò và quyền đã cấp cho kết nối của bạn.',
+      ),
+      403,
+    )
   if (t.feature && !(await isEnabled(env, a.orgId, t.feature)))
-    throw new AppError('FEATURE_DISABLED', 'This feature is paused.', 403)
+    throw new AppError('FEATURE_DISABLED', lang('This feature is paused.', 'Tính năng đang tạm dừng.'), 403)
   const parsed = schema(t).safeParse(body)
   if (!parsed.success)
     throw new AppError(
       'INVALID_INPUT',
-      'Check the request fields.',
+      lang('Check the request fields.', 'Kiểm tra các thông tin đã nhập.'),
       400,
       parsed.error.issues.map((i) => ({ field: i.path.join('.'), code: i.code, message: i.message })),
     )

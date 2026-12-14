@@ -1,0 +1,73 @@
+# Team operations quick reference
+
+This guide is the internal, English-language map for the business workspace added in the
+operations rollout. The executable owners are the catalog in [`src/catalog.ts`](../../src/catalog.ts),
+the CRM/calendar/goals modules, and the bilingual views in [`src/ui/business.ts`](../../src/ui/business.ts).
+Use names in the UI or tool responses; keep returned references and versions inside the
+authenticated request flow.
+
+## Customer care (CRM)
+
+Open **Customer care** or use the `crm_*` tools. A manager can add a prospect once with
+`leads_create`, then keep the same customer record while moving it through **New → Contacted
+→ Qualified → Customer → Returning** (or **Lost**, with a reason). Always leave a next step
+and follow-up date when there is one. `crm_overview` shows the visible records, follow-up
+signals, conversion summary, readiness score and the reasons behind that score.
+
+Use saved segments and organization-defined typed fields to narrow a list. Check
+`customers_duplicates` before consolidating; consolidation archives the duplicate and keeps
+its original history, and `customers_restore` can undo that archive. It does not move linked
+projects, sales or vendor history. `customers_tree` reads visible company relationships;
+subsidiary links cannot form a cycle. The server rechecks customer visibility and feature
+state for every operation.
+
+## Content briefs and handoffs
+
+Open **Calendar → Content calendar** or use `briefs_create` and `briefs_list`. A brief names
+the project, provider, destination, accountable person and content to review. Its safe path is
+**draft → review → approved → claimed → recorded**. The manager approves the exact version in
+a private hosted review; the assignee confirms before claiming it. Record only the provider's
+receipt after completion. A lost claim is **unknown delivery**: check the provider using the
+delivery key before retrying, then record an existing receipt if it was delivered.
+
+Editing destination or release copy requires returning the brief to draft and reviewing it
+again. Reassignment returns open unclaimed work to draft; a claimed handoff stays claimed.
+This feature records a plan and receipt. It does not post, publish, contact a provider or send
+an external message.
+
+## Calendar
+
+Open **Calendar → Week** or call `calendar_list`. The week combines visible project deadlines
+with appointments. Personal appointments remain private; a project appointment is visible to
+people who can see that project. Create a one-off or weekly recurring meeting with a local
+timezone, then move, complete or cancel it using the current version. A conflicting meeting is
+refused rather than duplicated. The UI can export an `.ics` file for a personal calendar.
+
+The calendar is a record and planning surface. It does not send invitations or external
+notifications. The UI labels dates and entry forms in Vietnam time by default; retain the
+explicit timezone when a meeting is created elsewhere.
+
+## Goals and progress
+
+Open **People → Goals** or use `goals_create` and `goals_list`. Create a monthly KPI or
+objective, then add a key result under an objective. A goal can be measured manually or by
+visible completed tasks due in that Vietnam month. Choose a target, unit and weekly/monthly
+check-in cadence.
+
+Manual check-ins submit an absolute value plus a short reason or evidence note. The previous
+approved value remains visible while the new value waits for an administrator's approval or
+rejection. Re-read the goal and send its current version on each change. Members see their own
+goals; administrators can review an allowed member or the organization. Automatic task counts
+use only tasks the requester is allowed to see and are not a payroll or compliance measure.
+
+## Boundaries and release status
+
+- These features do not post externally, move money, issue official invoices, calculate or
+  submit statutory employment records, or make employment/compliance claims. See the finance
+  and attendance specifications for their internal-record boundaries.
+- A successful local source/test check is implementation evidence, not a production release or
+  live channel sign-off. Provider authorization, receipts, deployment, restore rehearsal and
+  two-company acceptance remain separate evidence states.
+- Every write still goes through the authenticated catalog and its feature, role, visibility,
+  version and idempotency checks. If the current state changed, refresh instead of replaying a
+  stale write.

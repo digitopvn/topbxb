@@ -50,7 +50,7 @@ function openForm(title,controls,submit,action=saveText) {
     }
   }
   if(!dialog.open)dialog.showModal()
-  requestAnimationFrame(()=>fields.querySelector('input,select')?.focus())
+  requestAnimationFrame(()=>fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')?.focus())
 }
 dialog.addEventListener('cancel',e=>{if(save.disabled)e.preventDefault()})
 function organization(create) {
