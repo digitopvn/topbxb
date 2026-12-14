@@ -1,0 +1,27 @@
+# Private reminders, attachments and CSV
+
+[Sign in](auth.md) to the right organization first. The [tool registry](../../src/automation/index.ts) owns input schemas. Metadata operations use the same tools as the CLI and MCP. Binary transfers need an authenticated session or a token for the REST resource, even if an assistant obtained the path.
+
+## Reminders
+
+Configure a [mail transport](../../src/email.ts) and run [the scheduler](../../src/automation/scheduler.ts) every minute. Keep a single active installation when moving data between machines. A user opts in with `schedules_set` using `work:write`. Empty arguments select the Vietnam workweek with a morning brief at 08:30 and quiet hours from 18:30 to 08:00. Use `schedules_workday` to include a weekend event. Timed tasks qualify in the two hours before the deadline and once overdue. An all-day task becomes overdue on the next calendar day in its own time zone.
+
+Use `reminders_snooze` for one task, `schedules_pause` for one person or the organization's `schedules` feature switch for everyone. Inspect your own `deliveries_status` with `work:read`. An accepted message has a gateway or email transport receipt. Actual reading is unconfirmed. Reconcile unknown outcomes with the provider before sending again.
+
+**Optional Dewee delivery.** Use a dedicated Standard message webhook in the correct Dewee workspace. The operator must verify the channel instance and private conversation for each person, including after restart. Leave ambiguous destinations and group conversations unconfigured. The [dispatcher](../../src/automation/dispatch.ts) expects a secret named `DEWEE_DESTINATIONS` holding JSON keyed first by organization ID and then by user ID. Each entry has `kind` set to `dm`, the HTTPS `url` ending in `/v1/webhooks/message`, `channel`, `chatId` and a bearer `token`. Configure the secret in the deployment secret store. Keep credentials out of tool arguments, URLs and logs.
+
+An organization administrator with `org:admin` must then approve the binding with `delivery_targets_set` using `member_email` and `enabled`. Reapprove after any endpoint or peer change. A missing or unapproved route uses the member's verified email. The same fallback applies to definitive webhook refusals. A timeout never triggers a second send. Check a real private receipt before relying on any channel.
+
+## Files
+
+Keep the `FILES` bucket private. Use `work:write` and call `files_prepare_upload` with the source `kind`, its `ref`, file `name`, `mime`, byte `size` and hexadecimal `sha256`. PUT the raw bytes to the returned `upload_path` with the matching Content-Type, then call `files_finalize` with `file_ref` before expiry. Uploads have a 25 MiB limit. Use `version_of` to keep a previous version. See [allowed content types](../../src/automation/files.ts).
+
+With `work:read`, use `files_list`, then `files_open` and GET the returned `download_path`. A second link helps discovery for people who already have source access. Losing that access also blocks old paths. A downloaded copy remains outside TOPBXB's control.
+
+## Import and reconcile
+
+Only owners or admins with `org:admin` can import or export. Back up live data before a batch. Use `imports_template` for each [CSV format](../../src/automation/csv-rows.ts) in order. Members become pending member invitations without outgoing email. Invitees must sign in before receiving assignments. Create teams separately.
+
+Pass `kind`, a stable `source` and UTF-8 `csv` to `imports_preview` privately, up to 25 data rows per batch. Keep each `external_id` unique within the source and kind. A reference such as `@p1` selects a previously imported project from that source. Put parents above subtasks. Check row errors and counts before passing the returned `job_ref` and `digest` to `imports_apply` within one hour. Replaying identical rows skips them. Changed source rows need reconciliation. Use `jobs_get` to inspect counts and `jobs_cancel` for an unapplied preview. Applied batches retain their source mapping for reconciliation. There is no automatic rollback.
+
+Call `exports_create` with `kind`, then GET the private `download_path` within one hour. Follow `next_offset` as the next `offset` for larger exports. Keep records stable while reconciling pages. Changed rows or permissions can invalidate the download. Generate a fresh export in that case. The [export columns](../../src/automation/csv-export.ts) include reporting fields and protect spreadsheet cells from formula interpretation. Use the import template for a new import.
