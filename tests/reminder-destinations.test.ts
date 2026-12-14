@@ -29,6 +29,13 @@ test('upgrading keeps legacy opt-in, the approved digest and the existing schedu
       INSERT INTO schedules(org_id,user_id,brief_at) VALUES('first','member','09:40')`)
     db.prepare("INSERT INTO notification_targets VALUES('first','member',1,'owner',?)").run(hash)
     db.exec(readFileSync('migrations/0016-reminder-destinations.sql', 'utf8'))
+    db.prepare("INSERT INTO reminder_preferences VALUES('first','member','dewee',?)").run(hash)
+    db.exec(readFileSync('migrations/0017-private-reminder-routes.sql', 'utf8'))
+    assert.equal(
+      db.prepare("SELECT binding_digest FROM reminder_preferences WHERE user_id='member'").get()
+        ?.binding_digest,
+      hash,
+    )
     assert.equal(
       db.prepare("SELECT binding_digest FROM approved_reminder_routes WHERE channel='dewee'").get()
         ?.binding_digest,

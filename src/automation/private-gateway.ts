@@ -1,0 +1,101 @@
+import { z } from 'zod'
+import { digest, type Actor, type Env } from '../shared.js'
+
+export const privateChannels = ['discord', 'telegram', 'zalo_personal'] as const
+const view = z.object({
+  ref: z.uuid(),
+  channel: z.enum(privateChannels),
+  company: z.string(),
+  state: z.enum(['pending', 'active', 'paused', 'revoked']),
+})
+export type PrivateChannel = (typeof privateChannels)[number]
+export type Route = {
+  ref: string
+  channel: PrivateChannel
+  credential: string
+  state: 'pending' | 'active' | 'paused'
+  unlinking: number
+}
+const offer = z.strictObject({ token: z.string().regex(/^dpr_[A-Za-z0-9_-]{43}$/) })
+const utf8 = new TextEncoder()
+
+// The Gateway validates the human label separately from the immutable binding.
+// Keep Unicode names, remove unsupported punctuation and never echo a credential.
+export function reminderCompany(name: string) {
+  const label = name
+    .normalize('NFC')
+    .replace(/dpr_[a-z0-9_-]{43}/gi, ' ')
+    .replace(/dpr_/gi, 'DPR ')
+    .replace(/[^\p{L}\p{N}\p{M}.,_()&'’+\-]+/gu, ' ')
+    .trim()
+  return Array.from(label).slice(0, 80).join('').trimEnd() || 'TOPBXB'
+}
+
+function bounded(value: string, max: number) {
+  const chars = Array.from(value)
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : value
+}
+
+export async function privateGateway(env: Env, actor: Actor) {
+  const configured = env.DEWEE_REMINDER_ORIGIN
+  const secret = env.DEWEE_REMINDER_KEY
+  if (!configured || !secret || secret.trim().length < 32) throw new Error('Private reminders unavailable')
+  const { origin, protocol } = new URL(configured)
+  if (protocol !== 'https:' || (configured !== origin && configured !== origin + '/'))
+    throw new Error('Expected a private reminder origin')
+  const binding = await digest(JSON.stringify([env.PUBLIC_URL, actor.orgId, actor.userId]))
+  const material = await crypto.subtle.digest('SHA-256', utf8.encode(secret))
+  const key = await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt'])
+  // Moving ciphertext between deployments, members, channels or refs invalidates it.
+  const cipher = (iv: Uint8Array<ArrayBuffer>, route: Pick<Route, 'channel' | 'ref'>) => ({
+    name: 'AES-GCM',
+    iv,
+    additionalData: utf8.encode(JSON.stringify([origin, binding, route.channel, route.ref])),
+  })
+  async function open(route: Route) {
+    const bytes = Uint8Array.from(atob(route.credential), (c) => c.charCodeAt(0))
+    const plain = await crypto.subtle.decrypt(cipher(bytes.slice(0, 12), route), key, bytes.slice(12))
+    return new TextDecoder().decode(plain)
+  }
+  function post(path: 'register' | 'status' | 'unlink' | 'deliver', token: string, data = {}, id?: string) {
+    return fetch(origin + '/v1/private-reminders/' + path, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        ...(id && { 'Idempotency-Key': id }),
+      },
+      body: JSON.stringify({ ...data, binding }),
+    })
+  }
+  return {
+    async register(company: string) {
+      const token = offer.safeParse(actor.privateReminder?.()).data?.token
+      if (!token) return
+      const response = await post('register', token, { company })
+      if (!response.ok) return
+      const route = view.parse(await response.json())
+      if (route.company !== company || (route.state !== 'pending' && route.state !== 'active')) return
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const encrypted = await crypto.subtle.encrypt(cipher(iv, route), key, utf8.encode(token))
+      const credential = btoa(String.fromCharCode(...iv, ...new Uint8Array(encrypted)))
+      return { ...route, credential }
+    },
+    async inspect(route: Route, path: 'status' | 'unlink') {
+      const response = await post(path, await open(route))
+      if (!response.ok) return
+      const current = view.parse(await response.json())
+      if (current.ref === route.ref && current.channel === route.channel) return current.state
+    },
+    async deliver(route: Route, id: string, content: string) {
+      const response = await post('deliver', await open(route), { content: bounded(content, 1800) }, id)
+      if (response.status === 429) return { status: 'retry' as const }
+      if ([400, 403, 409].includes(response.status)) return { status: 'failed' as const }
+      if (!response.ok) return { status: 'unknown' as const }
+      const receipt = z.object({ status: z.literal('sent'), call_id: z.uuid(), ref: z.literal(route.ref) })
+      return { status: 'accepted' as const, receipt: receipt.parse(await response.json()).call_id }
+    },
+  }
+}

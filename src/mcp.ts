@@ -1,6 +1,6 @@
 import { exportExtensions } from './export-tasks.js'
 import { eventExtensions } from './events.js'
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
+import { McpServer, createMcpHandler, type ServerContext } from '@modelcontextprotocol/server'
 import { SkillsExtension, memorySkillFiles } from '@modelcontextprotocol/server/ext/skills'
 import { available, invoke, problem, schema } from './catalog.js'
 import type { Actor, Env } from './shared.js'
@@ -32,14 +32,14 @@ addEventListener('message',e=>{
  if(!d||!Array.isArray(d.items))return
  document.querySelector('h2').textContent=d.summary||'TOPBXB';rows=d.items;draw()
  }})
-send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.2.1'},appCapabilities:{}}})
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.2.2'},appCapabilities:{}}})
 </script></html>`
 let skills: ReturnType<typeof SkillsExtension.load> | undefined
 export function mcp(req: Request, env: Env, actor: Actor) {
   return createMcpHandler(
     async () => {
       const server = new McpServer(
-        { name: 'topbxb', version: '0.2.1' },
+        { name: 'topbxb', version: '0.2.2' },
         {
           extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:
@@ -100,16 +100,20 @@ export function mcp(req: Request, env: Env, actor: Actor) {
               readOnlyHint: !t.write,
               destructiveHint:
                 !!t.write &&
-                /deactivate|archive|revoke|cancel|reassign|consolidate|void|advance|refund|decide|period_set|payroll_update/.test(
+                /deactivate|archive|revoke|cancel|reassign|consolidate|void|advance|refund|decide|unlink|period_set|payroll_update/.test(
                   name,
                 ),
-              openWorldHint: name === 'members_invite',
+              openWorldHint: ['members_invite', 'reminders_connect', 'reminders_unlink'].includes(name),
             },
             ...(name === 'reports_render' ? { _meta: { ui: { resourceUri: uri } } } : {}),
           },
-          async (args: unknown) => {
+          async (args: unknown, context: ServerContext) => {
             try {
-              const data = await invoke(env, actor, name, args)
+              const caller =
+                name === 'reminders_connect' && actor.oauthId
+                  ? { ...actor, privateReminder: () => context.mcpReq._meta?.['sh.dewee/privateReminder'] }
+                  : actor
+              const data = await invoke(env, caller, name, args)
               return {
                 structuredContent: { ...data, trace_id: actor.traceId },
                 content: [{ type: 'text' as const, text: data.text || JSON.stringify(data) }],

@@ -45,6 +45,7 @@ export const scheduleTools: Record<string, Tool> = {
           'Choose the morning and evening limits, then a brief time within working hours.',
         )
       }
+      const destination = await destinationStatus(env, actor)
       await mutate(
         env,
         actor,
@@ -68,7 +69,7 @@ export const scheduleTools: Record<string, Tool> = {
         actor.userId,
         'schedules_set',
       )
-      return { active: true, brief_at: a.brief_at, timezone: a.timezone }
+      return { active: true, brief_at: a.brief_at, timezone: a.timezone, destination }
     },
   },
   schedules_pause: {

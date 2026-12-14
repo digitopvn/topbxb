@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:https'
+import type { RequestListener } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TestContext } from 'node:test'
@@ -10,7 +11,7 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 
 // Exercise real HTTPS, idempotency headers, receipt parsing and disconnects
 // without sending reminder contents to a third party.
-export async function receiver(t: TestContext) {
+export async function listenHTTPS(t: TestContext, handler: RequestListener) {
   const dir = mkdtempSync(join(tmpdir(), 'topbxb-receiver-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const key = join(dir, 'key.pem')
@@ -41,10 +42,23 @@ export async function receiver(t: TestContext) {
   const original = getCACertificates()
   setDefaultCACertificates([...original, readFileSync(cert)])
   t.after(() => setDefaultCACertificates(original))
+  const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, handler)
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  return 'https://127.0.0.1:' + address.port
+}
+
+export async function receiver(t: TestContext) {
   const token = crypto.randomUUID()
   const calls: { channel: string; peer: string; id: string; receipt: string }[] = []
   const behavior: { reply: string; beforeRefusal?: () => Promise<unknown> } = { reply: 'sent' }
-  const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, async (req, res) => {
+  const origin = await listenHTTPS(t, async (req, res) => {
     if (
       req.url !== '/v1/webhooks/message' ||
       req.method !== 'POST' ||
@@ -73,15 +87,7 @@ export async function receiver(t: TestContext) {
         }),
       )
   })
-  t.after(() => {
-    server.closeAllConnections()
-    server.close()
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  const url = 'https://127.0.0.1:' + address.port + '/v1/webhooks/message'
+  const url = origin + '/v1/webhooks/message'
   const route = (channel: string) => ({ kind: 'dm', channel, chatId: crypto.randomUUID(), url, token })
   return { calls, behavior, route }
 }

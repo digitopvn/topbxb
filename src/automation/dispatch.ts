@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { sendEmail } from '../email.js'
 import { type Actor, type Env } from '../shared.js'
+import { privateGateway } from './private-gateway.js'
 import { type Channel, resolveDestination } from './destinations.js'
 
 interface Result {
@@ -20,7 +21,16 @@ export async function dispatch(
   const resolved = await resolveDestination(env, actor, true)
   if (!resolved) return { channel: 'none', status: 'cancelled' }
   const { target } = resolved
-  if (target) {
+  if (resolved.privateSelected) {
+    if (target?.kind !== 'private') return { channel: resolved.status.preferred, status: 'failed' }
+    try {
+      const gateway = await privateGateway(env, actor)
+      return { channel: target.label, ...(await gateway.deliver(target.route, id, content)) }
+    } catch {
+      return { channel: target.label, status: 'unknown' }
+    }
+  }
+  if (target?.kind === 'dm') {
     try {
       const response = await fetch(target.url, {
         method: 'POST',
@@ -56,7 +66,7 @@ export async function dispatch(
   const mail = target ? await load() : message
   if (!mail || mail.actor.email !== actor.email) return { channel: 'none', status: 'cancelled' }
   const current = target ? await resolveDestination(env, mail.actor, true) : resolved
-  if (!current) return { channel: 'none', status: 'cancelled' }
+  if (!current || current.privateSelected) return { channel: 'none', status: 'cancelled' }
   if (!current.status.email_connected) return { channel: 'email', status: 'not_connected' }
   try {
     await sendEmail(
