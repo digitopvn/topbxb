@@ -28,7 +28,7 @@ export const scheduleTools: Record<string, Tool> = {
   schedules_set: {
     ...write,
     description:
-      'Start or replace your personal schedule using local 24-hour times. Set private_channel only to enable reminders on one confirmed personal chat in the same step. Omit it to keep your current destination.',
+      'Start or replace your personal schedule using local 24-hour times. Set private_channel only to enable reminders on one confirmed personal chat in the same step. Omit it to keep your current destination. Confirm the returned hours, weekend setting and effective channel in chat. On a replay receipt, use schedules_list to check the current settings.',
     input: z.strictObject({
       private_channel: z.enum(privateChannels).optional(),
       timezone: z.string().max(64).default('Asia/Ho_Chi_Minh'),
@@ -80,6 +80,9 @@ export const scheduleTools: Record<string, Tool> = {
       return {
         active: true,
         brief_at: a.brief_at,
+        weekends: a.weekends,
+        quiet_start: a.quiet_start,
+        quiet_end: a.quiet_end,
         timezone: a.timezone,
         destination: destination ?? (await destinationStatus(env, actor)),
       }
