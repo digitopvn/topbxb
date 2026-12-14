@@ -17,7 +17,7 @@ Open `/login` with the invited address. If you already use a different sign-in m
 
 ## Connect Dewee or another OAuth client
 
-Point the client at `/mcp`. Discover the issuer through `/.well-known/oauth-protected-resource/mcp`, then load `/.well-known/oauth-authorization-server/api/auth`. Use its advertised registration, authorization, token and revocation URLs. The [client flow test](../../tests/auth-flow.test.ts) is an executable example of the public-client request and callback.
+Point the client at `/mcp`. A first POST without an Origin header or a bearer token returns HTTP 401. Follow the `resource_metadata` URL from `WWW-Authenticate`. The MCP endpoint ignores browser cookies and rejects a foreign Origin. Discover the issuer through `/.well-known/oauth-protected-resource/mcp`, then load `/.well-known/oauth-authorization-server/api/auth`. Use its advertised registration, authorization, token and revocation URLs. The [client flow test](../../tests/auth-flow.test.ts) is an executable example of the public-client request and callback.
 
 Register the exact HTTPS callback with `token_endpoint_auth_method=none`. A local CLI can register a loopback callback with `application_type=native`. Use authorization code with PKCE S256 and fresh state. Keep the same resource URL at authorization, code exchange and refresh. Choose `PUBLIC_URL` plus `/mcp` for an assistant or `/v1` for the REST API. Check the returned issuer and state before redeeming the code.
 

@@ -38,6 +38,30 @@ async function client(env: Env, a: Actor, audience = 'v1') {
     }
   }
 }
+test('MCP advertises OAuth on the first native POST and rejects foreign browser origins', async () => {
+  const { env } = await setup()
+  const origin = env.PUBLIC_URL
+  env.PUBLIC_URL = origin + '/'
+  const post = (path: string, headers: Record<string, string> = {}) =>
+    app.request(
+      origin + path,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+      },
+      env,
+    )
+  const response = await post('/mcp')
+  assert.equal(response.status, 401)
+  assert.equal(
+    response.headers.get('www-authenticate'),
+    `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+  )
+  assert.equal((await post('/mcp', { origin: 'https://other.example.org' })).status, 403)
+  assert.equal((await post('/v1/tools/teams_create')).status, 403)
+})
+
 test('One scope, tenant and idempotency claim per operation', async () => {
   const { env, owner, member, other } = await setup()
   const admin = await client(env, owner),

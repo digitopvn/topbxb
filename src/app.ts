@@ -48,19 +48,22 @@ for (const path of ['/v1/*', '/mcp', '/app'])
   app.use(path, async (c, next) => {
     const req = c.req.raw,
       origin = req.headers.get('origin')
+    const publicOrigin = new URL(c.env.PUBLIC_URL).origin
     const interactive = c.req.path === '/app'
+    // MCP never authenticates cookies. Native clients need a bearer challenge on their first POST.
+    const isMcp = c.req.path === '/mcp'
     if (
-      (origin && origin !== new URL(c.env.PUBLIC_URL).origin) ||
-      (req.method !== 'GET' && !req.headers.has('authorization') && !origin)
+      (origin !== null && origin !== publicOrigin) ||
+      (!isMcp && req.method !== 'GET' && !req.headers.has('authorization') && !origin)
     )
       return c.body(null, 403)
     const actor = await identify(req, c.env)
     if (!actor) {
       if (interactive) return c.redirect('/organizations')
-      const audience = c.req.path === '/mcp' ? '/mcp' : '/v1'
+      const audience = isMcp ? '/mcp' : '/v1'
       c.header(
         'WWW-Authenticate',
-        'Bearer resource_metadata="' + c.env.PUBLIC_URL + '/.well-known/oauth-protected-resource' + audience + '"',
+        'Bearer resource_metadata="' + publicOrigin + '/.well-known/oauth-protected-resource' + audience + '"',
       )
       return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
     }
