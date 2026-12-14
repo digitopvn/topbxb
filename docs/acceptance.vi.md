@@ -43,6 +43,8 @@ Người nhận vào **Cài đặt**, mục **Nhắc việc**, chọn **Bật nh
 
 Sau khi quản trị viên [cấu hình Dewee và đường gửi nhắc](configuration.vi.md), mở **tin nhắn riêng** với agent. Mỗi người tự chọn đúng công ty trên màn hình **Cho phép kết nối?**. Đọc tên ứng dụng và quyền yêu cầu trước khi bấm **Cho phép**. Nếu công ty hiển thị sai, dừng trước khi sửa dữ liệu.
 
+**Thử với một tài khoản Telegram chưa liên kết.** Nhắn riêng “Dùng kết nối topbxb có sẵn, cho tôi đăng nhập tài khoản của mình”. Agent phải hướng dẫn xác minh người gửi, không yêu cầu tạo máy chủ trùng, không tiết lộ dữ liệu công ty. [Liên kết đúng thành viên](configuration.vi.md#2-từng-người-đăng-nhập-và-xác-minh-tài-khoản-chat), rồi gửi lại câu trên cho cùng agent. Mở thẻ **Đăng nhập**, hoàn tất cấp quyền trong trình duyệt. Chỉ đánh dấu đạt sau khi đối chiếu công ty, vai trò và việc trong ngày với tài khoản đó.
+
 Thử lần lượt các câu sau. Thay tên mẫu bằng tên vừa tạo.
 
 > Tôi đang làm việc trong công ty nào, với vai trò gì? Hãy kiểm tra trực tiếp bằng TOPBXB.

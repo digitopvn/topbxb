@@ -12,17 +12,19 @@ Dành cho quản trị viên. Nếu chỉ cần giao việc và nhận bản tin
 
 Chọn đúng không gian làm việc Dewee và một agent chỉ dùng cho người thử. Kiểm tra trước xem đã có máy chủ tên `topbxb` hay chưa. Dùng một kết nối riêng cho mỗi công ty nếu cùng một người làm ở cả hai bên. Có thể đặt tên `topbxb-events` và `topbxb-media` trong cùng không gian nếu bản Dewee đang dùng cho phép. Tên gọi giúp phân biệt, quyền thực tế do người dùng chọn khi đăng nhập.
 
-**Cách nhanh qua tin nhắn riêng** nếu agent có công cụ cài MCP. Gửi yêu cầu sau cho agent đích.
+**Nếu đã có máy chủ**, bỏ qua cả hai cách thêm bên dưới. Kiểm tra địa chỉ và chế độ đăng nhập cá nhân, rồi mở **Quản lý quyền** trên máy chủ đó. Quyền của một agent khác không áp dụng cho agent đang trả lời trên Telegram. Nếu đã gửi yêu cầu cấp quyền cho đúng agent, chủ không gian làm việc duyệt yêu cầu trong Hộp thư phê duyệt.
+
+**Cách nhanh qua tin nhắn riêng** khi chưa có máy chủ và agent có công cụ cài MCP. Gửi yêu cầu sau cho agent đích.
 
 > Thêm máy chủ MCP tên topbxb, URL https://topbxb.digitop.vn/mcp, giao thức Streamable HTTP. Chia sẻ cấu hình máy chủ trong workspace và yêu cầu từng thành viên đăng nhập OAuth riêng. Không sử dụng tài khoản dùng chung.
 
 Chủ hoặc quản trị viên kiểm tra địa chỉ, chế độ đăng nhập cá nhân và agent được cấp quyền trước khi phê duyệt. Nếu dùng `mcp_install`, kiểm tra `private=false` và `user_credentials=true`.
 
-**Cách thủ công** nếu không có yêu cầu cài đặt trong chat. Trong bảng quản trị Gateway của Dewee (RGD), mở **MCP Servers**, chọn **Thêm máy chủ**. Chọn `streamable-http`, điền tên và URL như trên, bật **Yêu cầu Credentials riêng** (`require_user_credentials=true`). Để trống API key và header xác thực dùng chung. Chế độ `identity.scope=principal` có hợp đồng xác thực khác. Không chọn nó cho luồng OAuth này.
+**Cách thủ công** khi chưa có máy chủ và không thể cài từ chat. Trong bảng quản trị Gateway của Dewee (RGD), mở **MCP Servers**, chọn **Thêm máy chủ**. Chọn `streamable-http`, điền tên và URL như trên, bật **Yêu cầu Credentials riêng** (`require_user_credentials=true`). Để trống API key và header xác thực dùng chung. Chế độ `identity.scope=principal` có hợp đồng xác thực khác. Không chọn nó cho luồng OAuth này.
 
 Sau khi lưu, mở lại máy chủ trong RGD. Ở **OAuth 2.1**, chọn **Đăng ký động**, điền **Scopes yêu cầu** là `work:read work:write` cho bài thử cập nhật rồi lưu. Nếu cần duy trì kết nối qua lần đăng xuất, thêm `offline_access`. Không đăng nhập tài khoản chủ công ty ở chế độ dùng chung. Trong **Quản lý quyền**, kiểm tra **Quyền hiện tại**. Nếu thiếu agent thử, chọn **Thêm quyền agent**, chọn đúng agent rồi **Cấp quyền**.
 
-**Quyền của agent.** Trong ứng dụng Dewee, mở **Agent**, chọn đúng agent, vào **Tổng quan**. Bật lần lượt **Xin thông tin xác thực từ mọi người**, **Xin key riêng của từng người** và **Mời từng người đăng nhập**. Nút thứ hai là điều kiện để bật nút thứ ba. Chỉ dùng thẻ **Đăng nhập** của Dewee, không yêu cầu thành viên gửi khóa bí mật qua chat.
+**Quyền của agent.** Trong ứng dụng Dewee, mở **Agent**, chọn đúng agent, vào **Kỹ năng & ứng dụng** rồi **Phân quyền**. Trong bảng quản trị Gateway, các lựa chọn này nằm ở **Tổng quan** của agent. Bật lần lượt **Xin thông tin xác thực từ mọi người**, **Xin key riêng của từng người** và **Mời từng người đăng nhập**. Nút thứ hai là điều kiện để bật nút thứ ba. Chỉ dùng thẻ **Đăng nhập** của Dewee, không yêu cầu thành viên gửi khóa bí mật qua chat.
 
 Nếu dùng CLI thay cho bước cấu hình OAuth và cấp quyền trong RGD, dùng phiên Dewee đã đăng nhập đúng Gateway và workspace. Ví dụ sau có duy trì kết nối. Thay `agent-thu` bằng tên định danh của agent. Nếu agent đã có quyền, bỏ qua lệnh cấp quyền. Đặt phạm vi trước khi người đầu tiên đăng nhập.
 
@@ -35,6 +37,12 @@ dewee agent credential-policy mcp-chat-readiness agent-thu -o json
 Kiểm tra `personal_sign_in.available`. Nếu chưa sẵn sàng, xử lý lý do Dewee trả về. Với trợ lý chỉ xem báo cáo, chỉ chọn `work:read`. Thêm `work:write` cho cập nhật. Chỉ thêm `offline_access` khi muốn duy trì kết nối sau đăng xuất. Khai báo rõ từng quyền vì một số bản Dewee tự lấy mọi quyền máy chủ công bố nếu danh sách trống. Tách quyền quản trị khỏi agent dùng chung.
 
 ## 2. Từng người đăng nhập và xác minh tài khoản chat
+
+**Nếu Telegram báo `mcp_requester_not_linked`**, Dewee chưa xác định được thành viên đang nhắn. Đừng thêm lại máy chủ hay gửi lại yêu cầu duyệt cài đặt.
+
+- Nếu nhận được liên kết xác minh riêng từ Dewee, mở liên kết và làm theo hướng dẫn. Nếu đã xác minh và Dewee yêu cầu ghép thành viên, mở **Tài khoản tôi đã liên kết** trong đúng không gian làm việc.
+- Nếu kênh chưa hỗ trợ xác minh riêng, quản trị viên cần xác minh người nhắn qua một kênh tin cậy. Trong bảng quản trị Gateway, mở **Hội thoại** rồi **Liên hệ**, lọc Telegram và **Trực tiếp**. Chọn riêng liên hệ đã xác minh, bấm **Gộp**, chọn **Liên kết với người dùng có sẵn**, chọn đúng thành viên rồi bấm **Gộp**. Không dựa vào tên hiển thị và không tạo tài khoản mới.
+- Sau khi liên kết, gửi tin mới trong cùng cuộc trò chuyện. Nếu chưa có thẻ **Đăng nhập**, kiểm tra quyền của đúng agent và ba tùy chọn ở mục 1. Để làm việc trong lúc chờ liên kết Telegram, có thể nhắn cho agent trong ứng dụng Dewee đã đăng nhập. Quyền của agent và sự đồng ý của từng người vẫn cần thiết.
 
 1. Người dùng đăng nhập ứng dụng Dewee bằng tài khoản của mình. Trong chat riêng, nhắn “Kết nối tài khoản TOPBXB của tôi bằng OAuth”. Mở thẻ **Đăng nhập** trong trình duyệt có đúng phiên Dewee. Trình duyệt cần quay lại ứng dụng Dewee bằng phiên của chính người đã mở yêu cầu.
 2. Trên TOPBXB, kiểm tra ứng dụng xin quyền, danh sách quyền và tên công ty. Bấm **Cho phép**. Trở lại tin riêng và hỏi “Dùng `whoami` để cho tôi biết công ty và vai trò của tôi, sau đó dùng `my_day` để liệt kê việc đang mở”.
