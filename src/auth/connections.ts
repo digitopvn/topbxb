@@ -2,7 +2,7 @@ import { html } from 'hono/html'
 import { z } from 'zod'
 import { AppError, mutate, type Actor, type Env, type Tool } from '../shared.js'
 import { authenticate } from './identity.js'
-import { page, translate, type AuthContext } from './views.js'
+import { page, translate, type AuthContext } from './page.js'
 
 type Grant = { connection_ref: string; client: string; scopes: string; callbacks: string; granted_at: string }
 

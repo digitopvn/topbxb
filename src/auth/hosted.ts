@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { digest } from '../shared.js'
 import { account } from './identity.js'
 import { provider, origin, providers } from './provider.js'
-import { choose, login, translate, type AuthContext } from './views.js'
+import { choose, login } from './views.js'
+import { translate, type AuthContext } from './page.js'
 
 // Only the hosted forms can request a session or approve an OAuth grant. Forward cookies,
 // never the provider's JSON session token or raw errors, to the browser.

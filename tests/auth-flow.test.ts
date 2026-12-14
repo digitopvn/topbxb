@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { authenticate, authRoutes } from '../src/auth/index.js'
+import { authenticate, authRoutes, connectionTools } from '../src/auth/index.js'
 import { setup } from './fixtures.js'
 import type { Env } from '../src/shared.js'
 
@@ -159,4 +159,41 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
     400,
   )
   assert.equal((await send(metadata.token_endpoint, exchange)).status, 400)
+
+  async function authorizeCompany(org:string) {
+    const approval=await send(consent,{org,decision:'allow'})
+    const code=new URL(approval.headers.get('location')!).searchParams.get('code')!
+    assert.ok(code)
+    return { ...exchange, code }
+  }
+  const repeated = await authorizeCompany(owner.orgId)
+  const pair = await Promise.all([send(metadata.token_endpoint,repeated),send(metadata.token_endpoint,repeated)])
+  assert.deepEqual(pair.map(r=>r.status).sort(), [200,400])
+  const grantFor = async (org:string) => (await (await send(metadata.token_endpoint,await authorizeCompany(org))).json()) as {access_token:string}
+  const primary=await grantFor(owner.orgId)
+  const secondary=await grantFor(other.orgId)
+  assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
+  const secondaryActor=await actor('/mcp',secondary.access_token)
+  assert.ok(secondaryActor)
+  const {connections}=await connectionTools.connections_list.run(env,secondaryActor,{})
+  assert.equal(connections.length,1)
+  const {connection_ref}=connections[0]
+  assert.deepEqual((await connectionTools.connections_list.run(env,other,{})).connections,[])
+  for(const wrong of [owner, other]) {
+    await assert.rejects(connectionTools.connections_revoke.run(env,wrong,{connection_ref}))
+  }
+  assert.equal((await actor('/mcp',secondary.access_token))?.orgId,other.orgId)
+  assert.equal((await send('/organizations',{org:other.orgId})).status,303)
+  assert.equal((await actor('/app'))?.orgId,other.orgId)
+  assert.equal((await send('/connections',{connection_ref})).status,303)
+  assert.equal(await actor('/mcp',secondary.access_token),null)
+  assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
+  const reactivate=await grantFor(other.orgId)
+  assert.equal((await actor('/mcp',reactivate.access_token))?.role,'member')
+  const update = env.DB.prepare("UPDATE memberships SET active=? WHERE org_id=? AND user_id=?")
+  for (const active of [0,1]) {
+    await update.bind(active,other.orgId,owner.userId).run()
+    assert.equal(await actor('/mcp',reactivate.access_token),null)
+    assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
+  }
 })

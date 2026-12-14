@@ -72,7 +72,7 @@ function openBrowser(url, fail) {
   })
 }
 
-export async function login(origin, scope = 'work:read work:write events:read') {
+export async function login(origin, scope = 'work:read work:write events:read', navigate = openBrowser) {
   const config = await discover(origin)
   const state = random()
   const code_verifier = random()
@@ -126,7 +126,7 @@ export async function login(origin, scope = 'work:read work:write events:read') 
         res.end('Return to your terminal to check the result. You may close this window.')
         resolve(p.get('code'))
       })
-      openBrowser(url.href, reject)
+      navigate(url.href, reject)
     })
     await save(
       origin,
