@@ -13,7 +13,10 @@ test('a repeated connect directs the member to recover the original offer in the
   const { token, route } = offer('telegram')
   const args = { idempotency_key: 'same-offer' }
   assert.equal((await connect(token, args)).structuredContent.state, 'pending')
-  for (const [lang, phrase] of [['vi', 'nhắc việc danh sách'], ['en', 'reminders list']]) {
+  for (const [lang, phrase] of [
+    ['vi', 'nhắc việc danh sách'],
+    ['en', 'reminders list'],
+  ]) {
     const result = await connect(token, args, lang)
     assert.equal(result.structuredContent.replayed, true)
     assert.equal(result.structuredContent.channel, 'telegram')
@@ -30,7 +33,10 @@ test('registration normalizes the display label at Unicode boundaries while pres
   const prefix = 'Công ty DPR Studio (R&D) + L’An '
   const tail = 'A'.repeat(79 - Array.from(prefix).length) + '𠮷'
   const name = 'Công ty 🔔/#DPR_Studio\n (R&D) + L’An ' + tail + ' extra'
-  for (const [raw, label] of [[name, prefix + tail], ['✨🚀', 'TOPBXB']]) {
+  for (const [raw, label] of [
+    [name, prefix + tail],
+    ['✨🚀', 'TOPBXB'],
+  ]) {
     await env.DB.prepare('UPDATE organizations SET name=? WHERE id=?').bind(raw, member.orgId).run()
     const { token, route } = offer()
     const result = await connect(token)
@@ -49,7 +55,11 @@ test('status denial keeps encrypted routes available for retrying unlink without
   env.EMAIL_TRANSPORT = async () => {
     emails++
   }
-  for (const [channel, state] of [['discord', 'active'], ['telegram', 'paused'], ['zalo_personal', 'pending']]) {
+  for (const [channel, state] of [
+    ['discord', 'active'],
+    ['telegram', 'paused'],
+    ['zalo_personal', 'pending'],
+  ]) {
     const { token, route } = offer(channel)
     await connect(token)
     if (state !== 'pending') {
@@ -63,13 +73,52 @@ test('status denial keeps encrypted routes available for retrying unlink without
     const status = await run('delivery_targets_list')
     assert.equal(status.private_routes[0].state, 'unavailable')
     assert.equal(status.effective, 'unavailable')
-    const sent = await dispatch(env, crypto.randomUUID(), async () => ({ actor: member, content: 'Test' }))
+    const sent = await dispatch(env, crypto.randomUUID(), async () => ({
+      actor: member,
+      content: 'Test',
+    }))
     assert.equal(sent.status, 'failed')
     assert.equal(emails, 0)
     behavior.unlink = false
-    await assert.rejects(run('reminders_unlink', { channel }), { code: 'UNLINK_PENDING' })
+    await assert.rejects(run('reminders_unlink', { channel }), {
+      code: 'UNLINK_PENDING',
+    })
     behavior.unlink = true
     assert.equal((await run('reminders_unlink', { channel })).state, 'revoked')
     assert.equal((await run('delivery_targets_list')).private_routes, undefined)
   }
+})
+
+test('only an explicit refusal before dispatch retries the same delivery on another worker', async (t) => {
+  const { env, member } = await setup()
+  const { offer, behavior, calls } = await privateReceiver(t, env)
+  const connect = await personalMcp(env, member)
+  const { token, route } = offer()
+  await connect(token)
+  route.state = 'active'
+  await invoke(env, member, 'delivery_targets_list', {})
+  await invoke(env, member, 'delivery_targets_choose', { channel: 'discord' })
+  await invoke(env, member, 'schedules_set', {})
+  const send = async (id: string) => dispatch(env, id, async () => ({ actor: member, content: 'Private' }))
+  behavior.wrongWorker = true
+  const id = crypto.randomUUID()
+  assert.equal((await send(id)).status, 'retry')
+  assert.equal(behavior.refusedId, id)
+  assert.equal(calls.length, 0)
+  await invoke(env, member, 'schedules_pause', {})
+  assert.equal((await send(id)).status, 'cancelled')
+  assert.equal(calls.length, 0)
+  await invoke(env, member, 'schedules_set', {})
+  assert.equal((await send(id)).status, 'accepted')
+  assert.deepEqual(
+    calls.map((call) => call.id),
+    [id],
+  )
+  behavior.delivery = 'unavailable'
+  const next = crypto.randomUUID()
+  assert.equal((await send(next)).status, 'unknown')
+  assert.deepEqual(
+    calls.map((call) => call.id),
+    [id, next],
+  )
 })
