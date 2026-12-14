@@ -101,7 +101,7 @@ const paths = [
     'Tệp và dữ liệu',
     'Files and data',
     'tài liệu file excel csv tải lên xuất nhập',
-    'files_list files_prepare_upload imports_preview exports_create',
+    'files_list files_open files_prepare_upload files_finalize imports_template imports_preview imports_apply jobs_get exports_create',
   ],
 ]
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(14).default(6) }

@@ -46,7 +46,11 @@ async function call(name,args={}) {
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
   })
   if(response.status===401){location.assign('/login'); throw Error(t('Đăng nhập lại.','Sign in again.'))}
-  const result=await response.json()
+  let result
+  try{result=await response.json()}catch{
+    // A proxy can return an empty body after a commit. The caller retains its retry key.
+    throw new TypeError(t('Phản hồi bị gián đoạn. Hãy thử lại.','The response was interrupted. Try again.'))
+  }
   if(!response.ok || result.error){
     const e=result.error||{}
     if(e.code==='WORKSPACE_CHANGED'){location.reload();throw Error(t('Công ty đã thay đổi.','Organization changed.'))}

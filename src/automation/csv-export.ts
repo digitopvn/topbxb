@@ -87,9 +87,23 @@ function cell(value: unknown) {
 
 export async function snapshot(env: Env, actor: Actor, kind: CsvKind, offset: number) {
   const query = exportQuery(actor, kind)
-  const { results } = await env.DB.prepare(query.sql + ' LIMIT 501 OFFSET ?')
-    .bind(...query.params, offset)
-    .all()
+  const page = env.DB.prepare(query.sql + ' LIMIT 501 OFFSET ?').bind(...query.params, offset)
+  const customers = kind === 'leads' || kind === 'customers'
+  // Read the page and its change marker from one transaction. Export jobs must
+  // not advance the marker and invalidate their own following page.
+  const [data, changes] = customers
+    ? await env.DB.batch<Record<string, unknown>>([
+        page,
+        env.DB.prepare(
+          `SELECT MAX(seq) revision FROM audit_events WHERE org_id=?
+          AND (entity IN ('customer','team','member') OR action='imports_apply'
+            OR action GLOB 'members_*' OR action='features_set')`,
+        ).bind(actor.orgId),
+      ])
+    : [await page.all()]
+  const results = data.results
+  const revision =
+    changes && (await sha256(JSON.stringify([actor.orgId, actor.userId, kind, changes.results[0].revision])))
   const rows = results.slice(0, 500)
   const fields = query.columns.split(',')
   const csv =
@@ -99,6 +113,7 @@ export async function snapshot(env: Env, actor: Actor, kind: CsvKind, offset: nu
   return {
     csv,
     digest: await sha256(csv),
+    revision,
     row_count: rows.length,
     next_offset: results.length > rows.length ? offset + rows.length : null,
   }

@@ -121,3 +121,48 @@ test('private lead exports recheck tenant, current lifecycle, customer ACL and C
   assert.equal((await download(download_path)).status, 409)
   assert.equal((await run('exports_create', { kind: 'leads' })).row_count, 0)
 })
+
+test('A conversion between export pages changes the revision even when the next page is now empty', async () => {
+  const { env, run, other } = await workspace()
+  await env.DB.exec(`
+    WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM ids WHERE n<501)
+    INSERT INTO customers(org_id,id,name,owner_id) SELECT 'first',printf('c%03d',n),'Lead '||n,'owner' FROM ids;
+    INSERT INTO crm_profiles(org_id,customer_id,stage,source) SELECT org_id,id,'new','sheet' FROM customers;
+  `)
+  const first = await run('exports_create', { kind: 'leads' })
+  assert.equal(first.next_offset, 500)
+  assert.ok(first.revision)
+  await run('leads_create', { name: 'Different business' }, other)
+  const more = { kind: 'leads', offset: first.next_offset }
+  const second = await run('exports_create', more)
+  assert.equal(second.row_count, 1)
+  assert.equal(first.revision, second.revision)
+  await run('crm_update', { customer_ref: 'c001', stage: 'customer', expected_version: 1 })
+  const changed = await run('exports_create', more)
+  assert.equal(changed.row_count, 0)
+  assert.notEqual(changed.revision, first.revision)
+})
+
+test('A team denial changes the private export revision when the requester joins or the team is archived', async () => {
+  const { run } = await workspace()
+  const group = await run('teams_create', { name: 'Review' })
+  const lead = await run('leads_create', { name: 'Private review' })
+  await run('access_grant', {
+    kind: 'customer',
+    ref: lead.ref,
+    subject_type: 'team',
+    subject_ref: group.ref,
+    effect: 'deny',
+    expected_version: 1,
+  })
+  const visible = await run('exports_create', { kind: 'leads' })
+  assert.equal(visible.row_count, 1)
+  await run('teams_set_member', { team_ref: group.ref, member_ref: 'owner' })
+  const hidden = await run('exports_create', { kind: 'leads' })
+  assert.equal(hidden.row_count, 0)
+  assert.notEqual(visible.revision, hidden.revision)
+  await run('teams_archive', { team_ref: group.ref })
+  const restored = await run('exports_create', { kind: 'leads' })
+  assert.equal(restored.row_count, 1)
+  assert.notEqual(restored.revision, hidden.revision)
+})

@@ -9,7 +9,20 @@ Use `https://topbxb.digitop.vn/mcp` as a remote [Streamable HTTP](https://modelc
 3. Before a change, read the current record. Include `expected_version` where advertised and a new `idempotency_key` per intent. Reuse it for an identical retry. If the version changed, fetch the current record and resolve the conflict with the requester.
 4. Confirm the outcome with one sentence. On failure, keep the trace ID privately for support. Never put bearer tokens, consent codes or raw customer records into diagnostics.
 
-The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. An administrator with all scopes can see 74 tools in this release. Other users see fewer. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
+The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. Discover available tools at connection time. The count depends on the active organization and user. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
+
+## Start from a request
+
+Ask `whoami` for the active organization and use `guide_find` with a short phrase such as `{"query":"báo giá"}` or `{"query":"expenses"}`. It ranks workflows available to this user, with a write indicator for each step. Only perform the action the person requested. Read current values before changing a record and ask which record they mean if names collide.
+
+| Private prompt | Useful first answer |
+| --- | --- |
+| `daily-brief` | The next deadline, a blocker and the next action. |
+| `follow-up` | Up to three customer follow-ups, why they matter and what is missing. |
+| `weekly-plan` | Seven days of appointments and deadlines with conflicts highlighted. |
+| `month-close` | Unpaid items and discrepancies to reconcile. This prompt never closes the month. |
+
+Discover prompts in the current session. When a client lacks prompts, request the matching read operation from `guide_find`. The public [discovery file](https://topbxb.digitop.vn/llms.txt) and the [packaged skill](../agents/topbxb/SKILL.md) describe connection steps only. Keep every private result in a verified private thread.
 
 ## Protocol and fallbacks
 

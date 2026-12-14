@@ -118,10 +118,14 @@ function csvButton(kind){
     review.append(node('small',t('Hãy sao lưu trước khi nhập. Không thể tự động hoàn tác. Xác nhận trước ','Back up first. Imports cannot be undone automatically. Confirm before ')+bDate(info.expires_at,true)),apply)
    })
   }
-  function exportPage(offset){
+  function exportPage(offset,revision){
    run(t('Đang chuẩn bị tệp…','Preparing file…'),async()=>{
     const page=await call('exports_create',{kind,offset,idempotency_key:crypto.randomUUID()})
     if(!active())return
+    if(offset&&(!page.row_count||!revision||revision!==page.revision)){
+     pages.replaceChildren(node('p',t('Danh sách đã thay đổi. Bỏ các trang vừa tải và xuất lại từ đầu.','Records changed. Discard the previous pages and start the export again.'),'red'),button(t('Tải lại từ đầu','Restart export'),()=>exportPage(0)))
+     return
+    }
     if(!page.row_count){pages.replaceChildren(node('small',t('Không có hồ sơ để xuất.','No records to export.')));return}
     const headers={'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
     const res=await fetch(page.download_path,{headers,mode:'same-origin',redirect:'error',cache:'no-store'})
@@ -131,7 +135,7 @@ function csvButton(kind){
     const range=(offset+1)+'–'+(offset+page.row_count)
     download(await res.blob(),kind+'-'+range+'.csv')
     pages.replaceChildren(node('small',t('Đã bắt đầu tải dòng ','Download started for rows ')+range))
-    if(page.next_offset!=null)pages.append(button(t('Tải trang tiếp theo','Download next page'),()=>exportPage(page.next_offset)))
+    if(page.next_offset!=null)pages.append(node('small',t('Giữ nguyên danh sách trong khi tải các trang còn lại.','Keep records unchanged until all pages finish downloading.')),button(t('Tải trang tiếp theo','Download next page'),()=>exportPage(page.next_offset,page.revision)))
    })
   }
  }

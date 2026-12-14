@@ -176,14 +176,14 @@ export const csvTools: Record<string, Tool> = {
     ...write,
     feature: 'exports',
     description:
-      'Prepare up to 500 current authorized rows. Download privately within an hour. Use next_offset to continue.',
+      'Prepare up to 500 current authorized rows. Download privately within an hour. Use next_offset to continue. For leads and customers restart if revision changes between pages.',
     input: z.strictObject({ kind: csvKind, offset: z.number().int().min(0).max(1000000).default(0) }),
     async run(env, actor, a) {
       admin(actor)
       await checkKind(env, actor, a.kind)
       const id = crypto.randomUUID(),
         expires = expiration()
-      const { digest, row_count, next_offset } = await snapshot(env, actor, a.kind, a.offset)
+      const { digest, row_count, next_offset, revision } = await snapshot(env, actor, a.kind, a.offset)
       await mutate(
         env,
         actor,
@@ -215,6 +215,7 @@ export const csvTools: Record<string, Tool> = {
         digest,
         row_count,
         next_offset,
+        revision,
       }
     },
   },

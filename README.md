@@ -12,6 +12,10 @@ For a two-company rollout, use the [Vietnamese setup and acceptance checklist](d
 2. Create a customer, open a project with the event or social template and give a task an owner and a deadline.
 3. Ask “What needs my attention today?” or “Dự án nào đang bị kẹt?”. Use **Settings** to start a private daily briefing or pause a feature. Switch languages below your account name.
 
+## Continue in the workspace
+
+Switch **Today** between list, board and timeline. Open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Visibility follows the active user's permissions. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
+
 ## Use the CLI
 
 Use Node 24 and pnpm 10.27.0. The CLI is included in the repository.
@@ -34,6 +38,7 @@ node scripts/topbxb.mjs tasks_create --help
 - [Product scope and release criteria](docs/specs/product.md) and [roadmap](docs/roadmap.md)
 - [Identity, consent and CLI](docs/specs/auth.md) and [operations, MCP, Events and Tasks](docs/specs/agents.md)
 - [Work, projects and visibility](docs/specs/work.md) and [reminders, transfers and attachments](docs/specs/automation.md)
+- [Design](docs/DESIGN.md), [review checklist](docs/REVIEW.md) and [private operations decisions](docs/adr/0004-private-operations.md)
 - [Agent skill](docs/agents/topbxb/SKILL.md) and [development rules](AGENTS.md)
 - Architecture decisions for [the runtime](docs/adr/0001-agent-first-runtime.md), [Dewee and chat](docs/adr/0002-dewee.md) and [delivery guarantees](docs/adr/0003-consistency.md)
 

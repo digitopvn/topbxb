@@ -65,6 +65,7 @@ export async function execute(
         'digest',
         'valid',
         'next_offset',
+        'revision',
         'row_count',
       ].includes(field),
     ),

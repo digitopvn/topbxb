@@ -41,6 +41,12 @@ curl --fail http://127.0.0.1:8787/health
 
 Terminate HTTPS at a reverse proxy for the configured origin. Preserve authorization, origin and MCP headers. Replace untrusted client address headers with the verified client address. Allow streaming and 25 MiB file transfers. Enforce limits there too. The Node process applies migrations at startup and runs scheduled work. Use one replica. Preserve `/data/topbxb.sqlite`, its sidecars and `/data/files` together. Stop writes and take a consistent snapshot of the volume before upgrades. Do not remove the volume on restart.
 
+## Upgrade from 0.1
+
+Apply the additive migrations through `0015-task-timeline.sql` in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+
+Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. If rolling back to the old runtime, pause writes to the new features and reconcile records before resuming. Leave additive schema in place. Restoring an old database can discard intervening work.
+
 ## Verify and operate
 
 1. Check `/health`, `/login`, `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server/api/auth`. A call without credentials to `/mcp` should request authorization. Sign in using a real invited mailbox. Confirm the sender, code receipt and selected company.

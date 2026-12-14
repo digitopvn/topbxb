@@ -11,6 +11,10 @@ Help a small team get real work done in a conversation. Own the complexity. One 
 - Independently review changed public contracts, authorization and migrations. Integrate the reviewed batch after resolving findings. Use squash merges, preserve history, never bypass hooks. Distinguish merged, deployed and verified. On failure pause affected delivery, restore the previous version, reconcile writes, and log the result.
 - Back up real data before migrations or bulk edits. Track servers started for verification and stop them. When available use `ak host gate --` for heavy work and check `ak host status` before parallel builds.
 
+## Experience
+
+Use the [workspace design](docs/DESIGN.md) and [journey checks](docs/REVIEW.md). For changed workflows verify the private conversation and the smallest useful screen together. Preserve drafts on recoverable errors and show the next permitted action. Keep the catalog, skill and guide aligned without hard-coding tool counts.
+
 ## One contract
 
 - Use typed operations for MCP, HTTP, CLI, skills and UI. Authorize in the server. Check authenticated membership, token scopes, role, feature, team and entity rights at execution. Filter both sides of relationships and reports. Deny unknown identities. Never select a tenant or requester from model text.
