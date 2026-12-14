@@ -1,0 +1,47 @@
+# Connect an agent
+
+Use `https://topbxb.digitop.vn/mcp` as a remote [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) server. Complete [OAuth in a private window](auth.md). Make a separate connection per person and organization. A team lead's connection must never be shared in a room.
+
+## First useful call
+
+1. Discover tools, call `whoami` and check the company with the person before making changes. Use `my_day` or the `daily-brief` prompt. Reply in the person's language. Clients can send `Accept-Language: vi` or `en`.
+2. Find a customer, project or teammate by name. When several match, show a short choice with context the person can see. Use the returned references internally.
+3. Before a change, read the current record. Include `expected_version` where advertised and a new `idempotency_key` per intent. Reuse it for an identical retry. If the version changed, fetch the current record and resolve the conflict with the requester.
+4. Confirm the outcome with one sentence. On failure, keep the trace ID privately for support. Never put bearer tokens, consent codes or raw customer records into diagnostics.
+
+The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. An administrator with all scopes can see 74 tools in this release. Other users see fewer. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
+
+## Protocol and fallbacks
+
+Use the negotiated protocol. The [classic client example](../../tests/service.test.ts) uses `initialize` with `2025-11-25` and stateless HTTP. The [extension example](../../tests/extensions.test.ts) uses `server/discover` with `2026-07-28` and per-call capabilities. Let a compatible SDK construct matching protocol, method, name and metadata fields. Advertise only extensions the client understands.
+
+| Capability | Client behavior | Fallback |
+| --- | --- | --- |
+| [Skills](https://modelcontextprotocol.io/extensions/skills/overview) | Discover `topbxb` via `skills/list`. | Read `topbxb://guide` or the [hosted skill](https://topbxb.digitop.vn/skills/topbxb/SKILL.md). |
+| [Apps](https://modelcontextprotocol.io/extensions/apps/overview) | Call `reports_render` with a project reference. Render `ui://topbxb/brief.html` in the host sandbox and toggle blocked tasks. | Use the text result or open a private workspace. |
+| [Events](https://modelcontextprotocol.io/extensions/events/overview) | An administrator subscribes by polling `organization.changed`. Start with `events/list`, then `events/poll`. Save the returned cursor per company. Re-read visible state after a truncated stream. | Use the `events_poll` tool with its own numeric sequence. Do not interchange cursors. |
+| [Tasks](https://modelcontextprotocol.io/extensions/tasks/overview) | For a negotiated `exports_create` task, retain `taskId`. Poll `tasks/get` at the advised interval or cancel via `tasks/cancel`. A minute scheduler picks up jobs. The task expires after one hour. | Without this extension the export tool returns a private path synchronously. |
+
+A protocol task tracks background work. A project task is a business record with an owner, deadline and progress. Use `tasks_get` to look up the latter. An export remains bound to the same approved connection across token refresh. Revoking or narrowing access may invalidate a pending result.
+
+## REST and CLI
+
+The API uses a separate OAuth resource at `/v1`. Get `/v1/tools` to discover JSON schemas, then POST a JSON object to `/v1/tools/{name}`. For a workday summary, POST `{}` to `/v1/tools/my_day`. Success returns `data` and `trace_id`. Errors include `error.code`, `error.message`, optional `error.details` and `trace_id`. MCP returns structured content and text. Check `isError` even on HTTP 200.
+
+Use `?dry_run=true` to check basic permission, feature availability and input shape. Final record visibility, versions and side effects are checked at execution. REST accepts the `Idempotency-Key` header. A repeated request may return just stable identifiers and `replayed`. Re-read the record with current permissions. On an uncertain external delivery, check status before any resend. [Private files](automation.md) require a browser session or REST grant on transfer. Keep the path on the trusted origin.
+
+```sh
+node scripts/topbxb.mjs login
+node scripts/topbxb.mjs tools --json
+node scripts/topbxb.mjs my_day --json
+node scripts/topbxb.mjs tasks_update --help
+node scripts/topbxb.mjs logout
+```
+
+## Dewee and other hosts
+
+In Dewee, connect the remote server for the individual principal in a direct conversation. Have each person verify their own Zalo and Discord accounts in Dewee. Complete TOPBXB consent for the same person and company on each private path. Confirm the returned account before using it. Apply the [group rules](../adr/0002-dewee.md). Until a host proves the speaker and limits the response audience, direct group requests to private sign-in.
+
+Use one Zalo Personal spokesperson. Other specialists can prepare suggestions privately. A Discord room can have several speakers, each limited to their own approved work. Give scheduled delivery only a [verified private destination](automation.md). Changing the destination requires fresh approval. Never forward an owner's grant or raw data to a renderer.
+
+For ChatGPT, Claude, Gemini or another host, use the remote endpoint only where that client supports its transport and hosted authorization. Validate discovery, a private read, a denied operation and disconnect in each client. Record the host and version. A successful SDK call does not establish client or group compatibility.
