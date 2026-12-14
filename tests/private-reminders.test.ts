@@ -164,6 +164,40 @@ test('a denied, paused or ambiguous private send never falls back, only a pre-se
   assert.deepEqual(email, [])
 })
 
+test('starting a private schedule pins a confirmed chat and rolls back both writes on failure', async (t) => {
+  const { env, run, choose, connect, offer, tick, calls, email } = await workspace(t)
+  const { token, route } = offer()
+  await connect(token)
+  const start = () => run('schedules_set', { private_channel: 'discord', brief_at: '09:00' })
+  await assert.rejects(start(), { code: 'CONNECT_REQUIRED' })
+  assert.equal((await run('schedules_list')).active, false)
+  await choose('email')
+  await run('schedules_set', { brief_at: '10:00' })
+  await run('schedules_pause')
+  route.state = 'active'
+  await env.DB.exec(
+    "CREATE TRIGGER block_start BEFORE UPDATE ON schedules BEGIN SELECT RAISE(ABORT, 'reject schedule'); END;",
+  )
+  await assert.rejects(start())
+  await env.DB.exec('DROP TRIGGER block_start')
+  const original = await run('schedules_list')
+  assert.equal(original.active, false)
+  assert.equal(original.schedule.brief_at, '10:00')
+  assert.equal(original.destination.preferred, 'email')
+  const started = await start()
+  assert.equal(started.destination.effective, 'discord')
+  assert.equal(started.destination.private_only, true)
+  await tick(17, '02:00')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].ref, route.ref)
+  assert.deepEqual(email, [])
+  await run('schedules_pause')
+  const pending = offer()
+  await connect(pending.token)
+  await assert.rejects(start(), { code: 'CONNECT_REQUIRED' })
+  assert.equal((await run('schedules_list')).active, false)
+})
+
 test('the same member receives distinct company briefs and ciphertext cannot cross bindings', async (t) => {
   const { env, member, run, choose, connect, offer, tick, calls, email, behavior } = await workspace(t)
   const second = { ...member, orgId: 'second' }

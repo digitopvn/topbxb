@@ -1,8 +1,14 @@
 import { z } from 'zod'
-import { AppError, mutate, type Actor, type Tool } from '../shared.js'
+import { AppError, mutate, type Actor, type Env, type Tool } from '../shared.js'
 import { admin, unavailable } from './common.js'
 import { privateChannels } from './private-gateway.js'
-import { chatChannels, configuredRoutes, destinationStatus, resolveDestination } from './destinations.js'
+import {
+  type Channel,
+  chatChannels,
+  configuredRoutes,
+  destinationStatus,
+  resolveDestination,
+} from './destinations.js'
 
 const read = { scope: 'work:read', feature: 'schedules' }
 const write = { ...read, scope: 'work:write', write: true }
@@ -17,6 +23,38 @@ function connectionRequired(actor: Actor, forAdmin = false) {
   return new AppError('CONNECT_REQUIRED', actor.locale === 'vi' ? vi : en, 409)
 }
 
+// Pin the route we actually verified. If confirmation or unlink races the
+// write, changes() is zero and the enclosing mutation rolls back the schedule.
+export async function selectDestination(env: Env, actor: Actor, channel: Channel, personalOnly = false) {
+  const { orgId, userId } = actor
+  let digest = null
+  if (channel !== 'email') {
+    const resolved = await resolveDestination(env, actor)
+    if (!resolved) throw unavailable()
+    const route = resolved.approved.get(channel)
+    if (!route || (personalOnly && route.kind !== 'private')) throw connectionRequired(actor)
+    if (
+      personalOnly &&
+      resolved.status.private_routes?.some((r) => r.channel === channel && r.state !== 'active')
+    )
+      throw connectionRequired(actor)
+    digest = route.digest
+  }
+  return env.DB.prepare(
+    `INSERT INTO reminder_preferences(org_id,user_id,channel,binding_digest)
+     SELECT ?1,?2,?3,?4 WHERE
+       (?5=0 AND (?3='email' OR EXISTS (
+         SELECT 1 FROM approved_reminder_routes
+         WHERE org_id=?1 AND user_id=?2 AND channel=?3 AND binding_digest=?4)))
+       OR (EXISTS (SELECT 1 FROM private_reminder_routes WHERE org_id=?1 AND user_id=?2
+         AND channel=?3 AND 'private:'||ref=?4 AND state='active' AND unlinking=0)
+         AND (?5=0 OR NOT EXISTS (SELECT 1 FROM private_reminder_routes
+           WHERE org_id=?1 AND user_id=?2 AND channel=?3 AND state='pending')))
+     ON CONFLICT(org_id,user_id) DO UPDATE SET
+       channel=excluded.channel,binding_digest=excluded.binding_digest`,
+  ).bind(orgId, userId, channel, digest, Number(personalOnly))
+}
+
 export const destinationTools: Record<string, Tool> = {
   delivery_targets_list: {
     ...read,
@@ -29,51 +67,12 @@ export const destinationTools: Record<string, Tool> = {
     ...write,
     description:
       'Choose email or one of your approved private reminder channels. Your schedule is unchanged.',
-    input: z.strictObject({ channel: z.enum(['email', 'dewee', ...privateChannels]) }),
+    input: z.strictObject({
+      channel: z.enum(['email', 'dewee', ...privateChannels]),
+    }),
     async run(env, actor, { channel }) {
-      const { orgId, userId } = actor
-      let digest = null
-      if (channel !== 'email') {
-        const resolved = await resolveDestination(env, actor)
-        if (!resolved) throw unavailable()
-        const route = resolved.approved.get(channel)
-        if (!route) throw connectionRequired(actor)
-        digest = route.digest
-      }
-      // A concurrent revocation must also win inside the write transaction.
-      await mutate(
-        env,
-        actor,
-        [
-          env.DB.prepare(
-            `INSERT INTO reminder_preferences(org_id,user_id,channel,binding_digest)
-             SELECT ?,?,?,? WHERE ?='email' OR EXISTS (
-               SELECT 1 FROM approved_reminder_routes
-               WHERE org_id=? AND user_id=? AND channel=? AND binding_digest=?)
-             OR EXISTS (SELECT 1 FROM private_reminder_routes WHERE org_id=? AND user_id=?
-               AND channel=? AND 'private:'||ref=? AND state='active' AND unlinking=0)
-             ON CONFLICT(org_id,user_id) DO UPDATE SET
-               channel=excluded.channel,binding_digest=excluded.binding_digest`,
-          ).bind(
-            orgId,
-            userId,
-            channel,
-            digest,
-            channel,
-            orgId,
-            userId,
-            channel,
-            digest,
-            orgId,
-            userId,
-            channel,
-            digest,
-          ),
-        ],
-        'notification_target',
-        userId,
-        'delivery_targets_choose',
-      )
+      const preference = await selectDestination(env, actor, channel)
+      await mutate(env, actor, [preference], 'notification_target', actor.userId, 'delivery_targets_choose')
       return destinationStatus(env, actor)
     },
   },
