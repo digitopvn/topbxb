@@ -173,7 +173,8 @@ test('starting a private schedule pins a confirmed chat and rolls back both writ
   const { env, run, choose, connect, offer, tick, calls, email } = await workspace(t)
   const { token, route } = offer()
   await connect(token)
-  const start = () => run('schedules_set', { private_channel: 'discord', brief_at: '09:00' })
+  const hours = { brief_at: '09:00', weekends: true, quiet_start: '19:15', quiet_end: '07:30' }
+  const start = () => run('schedules_set', { private_channel: 'discord', ...hours })
   await assert.rejects(start(), { code: 'CONNECT_REQUIRED' })
   assert.equal((await run('schedules_list')).active, false)
   await choose('email')
@@ -190,6 +191,11 @@ test('starting a private schedule pins a confirmed chat and rolls back both writ
   assert.equal(original.schedule.brief_at, '10:00')
   assert.equal(original.destination.preferred, 'email')
   const started = await start()
+  const stored = (await run('schedules_list')).schedule
+  for (const [field, value] of Object.entries(hours)) {
+    assert.equal(started[field], value)
+    assert.equal(started[field], field === 'weekends' ? Boolean(stored[field]) : stored[field])
+  }
   assert.equal(started.destination.effective, 'discord')
   assert.equal(started.destination.private_only, true)
   await tick(17, '02:00')
