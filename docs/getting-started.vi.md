@@ -2,6 +2,8 @@
 
 **Mở [TOPBXB](https://topbxb.digitop.vn/login) và nhập email được mời.** Nhập mã tại trang đăng nhập. Không gửi mã vào cuộc trò chuyện. Nếu tham gia hai công ty, chọn đúng công ty ở màn hình tiếp theo. Tên công ty trên thanh điều hướng cũng là nút chuyển công ty.
 
+Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu nghiệm thu cho hai công ty](acceptance.vi.md).
+
 ## Nếu bạn quản lý nhóm
 
 1. Mở **Nhóm**, tạo nhóm nếu cần. Xem trước địa chỉ nhận và vai trò trước khi gửi lời mời. Lời mời có hạn 7 ngày. Sau khi đồng nghiệp đăng nhập, thêm họ vào nhóm.
@@ -17,7 +19,7 @@ Trong **Cài đặt**, bật bản tin cá nhân nếu muốn. Mặc định g�
 
 ## Dùng Dewee
 
-Kết nối máy chủ từ xa `https://topbxb.digitop.vn/mcp` theo OAuth trong cuộc trò chuyện riêng, chọn công ty và cấp đúng quyền. Hỏi “Tôi đang dùng công ty nào?” rồi “Những việc nào cần tôi xử lý hôm nay?”. Quản lý có thể thu hồi ứng dụng của chính mình tại [Kết nối](https://topbxb.digitop.vn/connections).
+Kết nối máy chủ từ xa `https://topbxb.digitop.vn/mcp` theo OAuth trong cuộc trò chuyện riêng, chọn công ty và cấp đúng quyền. Hỏi “Tôi đang dùng công ty nào?” rồi “Những việc nào cần tôi xử lý hôm nay?”. Mỗi người có thể thu hồi ứng dụng của chính mình tại [Kết nối](https://topbxb.digitop.vn/connections).
 
 Dùng một agent đại diện trong nhóm Zalo cá nhân. Chỉ gửi thông báo chung trong nhóm khi chưa xác minh được người nói và người nhận. Mở báo cáo và tài liệu riêng trong phiên đã đăng nhập. Mỗi tài khoản Zalo hoặc Discord cần được Dewee xác minh riêng. Không ghép người bằng tên hiển thị.
 
