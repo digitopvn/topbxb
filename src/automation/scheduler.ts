@@ -8,7 +8,6 @@ interface Schedule extends Actor {
   quiet_end: string
   brief_at: string
   weekends: number
-  binding: string | null
 }
 interface Task {
   id: string
@@ -42,10 +41,9 @@ function local(now: Date, timeZone: string) {
   }
 }
 
-const subscribers = `SELECT s.*,s.org_id AS orgId,s.user_id AS userId,u.email,u.locale,m.role,n.binding_digest AS binding
+const subscribers = `SELECT s.*,s.org_id AS orgId,s.user_id AS userId,u.email,u.locale,m.role
   FROM schedules s JOIN memberships m ON s.org_id=m.org_id AND s.user_id=m.user_id
-  JOIN users u ON m.user_id=u.id LEFT JOIN notification_targets n
-  ON n.org_id=s.org_id AND n.user_id=s.user_id AND n.enabled=1 WHERE m.active=1 AND s.paused=0`
+  JOIN users u ON m.user_id=u.id WHERE m.active=1 AND s.paused=0`
 
 async function messages(env: Env, s: Schedule, now: Date): Promise<Message[]> {
   const { day, clock, weekend } = local(now, s.timezone)
@@ -87,7 +85,8 @@ async function messages(env: Env, s: Schedule, now: Date): Promise<Message[]> {
   return candidates
 }
 
-async function deliver(env: Env, s: Schedule, msg: Message, now: Date) {
+async function deliver(env: Env, s: Schedule, msg: Message, clock: () => Date) {
+  const now = clock()
   const stamp = now.toISOString()
   const reserved = await env.DB.prepare(
     `INSERT INTO deliveries
@@ -96,31 +95,26 @@ async function deliver(env: Env, s: Schedule, msg: Message, now: Date) {
     attempts=attempts+1 WHERE status IN ('retry','not_connected','cancelled') AND retry_at<=?
     RETURNING id,attempts`,
   )
-    .bind(
-      crypto.randomUUID(),
-      s.orgId,
-      s.userId,
-      msg.kind,
-      msg.occurrence,
-      s.binding ? 'dewee' : 'email',
-      stamp,
-      stamp,
-    )
+    .bind(crypto.randomUUID(), s.orgId, s.userId, msg.kind, msg.occurrence, 'none', stamp, stamp)
     .first<{ id: string; attempts: number }>()
   if (!reserved) return
-  // Rebuild from current membership, permissions, schedule and deadline after claiming the occurrence.
-  const current = await env.DB.prepare(subscribers + ' AND s.org_id=? AND s.user_id=?')
-    .bind(s.orgId, s.userId)
-    .first<Schedule>()
-  const fresh =
-    current &&
-    (await isEnabled(env, s.orgId, 'schedules')) &&
-    (await isEnabled(env, s.orgId, 'tasks')) &&
-    (await messages(env, current, now)).find((m) => m.kind === msg.kind && m.occurrence === msg.occurrence)
-  const result =
-    current && fresh
-      ? await dispatch(env, current, current.binding, reserved.id, fresh.text)
-      : { channel: 'none', status: 'cancelled', receipt: null }
+  // Rebuild the claimed occurrence before each transport attempt. A brief
+  // may still be due after a task is reassigned, but its contents must change.
+  const result = await dispatch(env, reserved.id, async () => {
+    const current = await env.DB.prepare(subscribers + ' AND s.org_id=? AND s.user_id=?')
+      .bind(s.orgId, s.userId)
+      .first<Schedule>()
+    if (
+      !current ||
+      !(await isEnabled(env, s.orgId, 'schedules')) ||
+      !(await isEnabled(env, s.orgId, 'tasks'))
+    )
+      return
+    const fresh = (await messages(env, current, clock())).find(
+      (m) => m.kind === msg.kind && m.occurrence === msg.occurrence,
+    )
+    if (fresh) return { actor: current, content: fresh.text }
+  })
   const status = result.status === 'retry' && reserved.attempts >= 3 ? 'failed' : result.status
   const delay = status === 'not_connected' ? 30 : status === 'retry' ? reserved.attempts * 5 : 1
   const retry = new Date(now.getTime() + delay * 60000).toISOString()
@@ -132,7 +126,9 @@ async function deliver(env: Env, s: Schedule, msg: Message, now: Date) {
     .run()
 }
 
-export async function runScheduled(env: Env, now = new Date()): Promise<void> {
+export async function runScheduled(env: Env, at?: Date): Promise<void> {
+  const clock = () => at ?? new Date()
+  const now = clock()
   // A crash after dispatch cannot safely be replayed. Keep the receipt unresolved for reconciliation.
   await env.DB.prepare("UPDATE deliveries SET status='unknown' WHERE status='sending' AND updated_at<?")
     .bind(new Date(now.getTime() - 600000).toISOString())
@@ -153,7 +149,7 @@ export async function runScheduled(env: Env, now = new Date()): Promise<void> {
       .all<{ kind: string; occurrence: string }>()
     const seen = new Set(history.results.map((r) => r.kind + r.occurrence))
     for (const message of candidates.filter((m) => !seen.has(m.kind + m.occurrence)).slice(0, 5)) {
-      await deliver(env, schedule, message, now)
+      await deliver(env, schedule, message, clock)
     }
   }
 }

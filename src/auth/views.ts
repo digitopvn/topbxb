@@ -4,48 +4,75 @@ import { providers } from './provider.js'
 import { page, translate, type AuthContext } from './page.js'
 
 function social(c: AuthContext, link = false) {
+  const available = Object.keys(providers(c.env))
+  if (!available.length) return
   const t = translate(c)
   const label = link ? t('Liên kết', 'Link') : t('Tiếp tục với', 'Continue with')
-  return Object.keys(providers(c.env)).map(
-    (p) =>
-      html`<form method="post">
-        <button class="alt" name="provider" value="${p}">${label} ${p === 'google' ? 'Google' : 'GitHub'}</button>
-      </form>`,
-  )
+  return html`<div class="providers">
+    <p class="divider">${link ? t('Thêm cách đăng nhập', 'Add a sign-in method') : t('hoặc', 'or')}</p>
+    ${available.map(
+      (p) =>
+        html`<form method="post">
+          <button class="alt" name="provider" value="${p}">
+            ${label} ${p === 'google' ? 'Google' : 'GitHub'}
+          </button>
+        </form>`,
+    )}
+  </div>`
 }
 
 export function login(c: AuthContext, email?: string, error?: string) {
   const t = translate(c)
+  const connecting = c.req.query('sig')
   const title = email ? t('Kiểm tra hộp thư', 'Check your inbox') : t('Đăng nhập', 'Sign in')
+  const notice = error && html`<p id="notice" role="alert">${error}</p>`
+  const description = error && html`aria-describedby="notice"`
   return page(
     c,
     title,
-    html` ${error && html`<p role="alert">${error}</p>`}
-    ${
-      email
-        ? html`<p>${t('Nếu được mời, bạn sẽ nhận mã tại', 'If invited, you’ll receive a code at')} ${email}.</p>
-            <form method="post">
-              <input type="hidden" name="email" value="${email}" />
-              <label
-                >${t('Mã 6 chữ số', '6-digit code')}<input
-                  name="otp"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  required
-              /></label>
-              <button>${t('Đăng nhập', 'Sign in')}</button>
-            </form>
-            <a href="${c.req.url}">${t('Đổi email hoặc gửi lại', 'Change email or resend')}</a>`
-        : html` <p>
-              ${t('Dùng địa chỉ email đã nhận lời mời.', 'Use the email address that received your invitation.')}
+    email
+      ? html`<p>
+            ${t('Nếu đã được mời, bạn sẽ nhận được mã tại', 'If you were invited, we’ll send a code to')}
+            <bdi>${email}</bdi>.
+          </p>
+          <form method="post">
+            <input type="hidden" name="email" value="${email}" />
+            <label for="otp">${t('Mã 6 chữ số', '6-digit code')}</label>
+            <input
+              id="otp"
+              name="otp"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6}"
+              aria-describedby="${error ? 'notice expiry' : 'expiry'}"
+              required
+            />
+            ${notice}
+            <p id="expiry" class="hint">
+              ${t('Mã hết hạn sau 10 phút. Không gửi mã qua tin nhắn.', 'The code expires in 10 minutes. Never share it in chat.')}
             </p>
-            <form method="post">
-              <label>Email<input name="email" type="email" autocomplete="email" required /></label>
-              <button>${t('Gửi mã đăng nhập', 'Send sign-in code')}</button>
-            </form>
-            ${social(c)}`
-    }`,
+            <button>${t('Đăng nhập', 'Sign in')}</button>
+          </form>
+          <a class="retry" href="${c.req.url}"
+            >${t('Đổi email hoặc yêu cầu mã mới', 'Change email or request a new code')}</a
+          >`
+      : html`<p>
+            ${
+              connecting
+                ? t(
+                    'Dùng email nhận lời mời để xem yêu cầu kết nối.',
+                    'Enter the email from your invitation to review the connection request.',
+                  )
+                : t('Dùng địa chỉ email đã nhận lời mời.', 'Use the email address that received your invitation.')
+            }
+          </p>
+          <form method="post">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" ${description} required />
+            ${notice}
+            <button>${t('Gửi mã đăng nhập', 'Send sign-in code')}</button>
+          </form>
+          ${social(c)}`,
   )
 }
 
@@ -57,43 +84,93 @@ const permissions: Record<string, [string, string]> = {
   offline_access: ['Duy trì kết nối khi bạn đăng xuất', 'Stay connected after you sign out'],
 }
 
+// The same signed request determines both the visible choices and the grant.
+export function requestedAccess(grant: URLSearchParams) {
+  const scopes = [...new Set((grant.get('scope') || '').split(' ').filter(Boolean))]
+  return scopes.includes('work:read')
+    ? { required: ['work:read'], optional: scopes.filter((s) => s !== 'work:read') }
+    : { required: scopes, optional: [] }
+}
+
+function permissionList(c: AuthContext, grant: URLSearchParams) {
+  const t = translate(c)
+  const { required, optional } = requestedAccess(grant)
+  const describe = (s: string) => (Object.hasOwn(permissions, s) ? t(...permissions[s]) : s)
+  return html`<section class="request">
+    <p>
+      <bdi>${new URL(grant.get('redirect_uri')!).origin}</bdi>
+      ${t('cần quyền sau để kết nối', 'needs the following access to connect')}
+    </p>
+    <ul>
+      ${required.map((s) => html`<li>${describe(s)}</li>`)}
+    </ul>
+    ${
+      optional.length > 0 &&
+      html`<fieldset>
+        <legend>${t('Quyền bổ sung · bạn có thể bỏ chọn', 'Optional access · choose what to allow')}</legend>
+        ${optional.map(
+          (s) =>
+            html`<label class="choice">
+              <input
+                type="checkbox"
+                name="grant_${s}"
+                value="yes"
+                ${['work:write', 'offline_access'].includes(s) ? 'checked' : ''}
+              />
+              <span>${describe(s)}</span>
+            </label>`,
+        )}
+      </fieldset>`
+    }
+  </section>`
+}
+
 export function choose(c: AuthContext, email: string, orgs: Organization[], grant?: URLSearchParams) {
   const t = translate(c)
   const title = grant ? t('Cho phép kết nối?', 'Allow this connection?') : t('Chọn công ty', 'Choose a company')
   return page(
     c,
     title,
-    html`<p>${email}</p>
-      ${
-        grant &&
-        html`<p>
-            ${t('Ứng dụng tại', 'An app at')}
-            <bdi>${new URL(grant.get('redirect_uri')!).origin}</bdi>
-            ${t('muốn sử dụng các quyền sau', 'requests the following permissions')}
-          </p>
-          <ul>
-            ${grant
-              .get('scope')
-              ?.split(' ')
-              .filter(Boolean)
-              .map((s) => html`<li>${permissions[s] ? t(...permissions[s]) : s}</li>`)}
-          </ul>`
-      }
+    html`<p><bdi>${email}</bdi></p>
       <form method="post">
-        ${orgs.map((o) => html`<label><input type="radio" name="org" value="${o.id}" required ${orgs.length === 1 ? 'checked' : ''} />${o.name}</label>`)}
+        ${grant && permissionList(c, grant)}
         ${
           orgs.length
-            ? html`<button name="decision" value="allow">
-                ${grant ? t('Cho phép', 'Allow') : t('Tiếp tục', 'Continue')}
-              </button>`
+            ? html`<fieldset>
+                  <legend>
+                    ${grant ? t('Chọn công ty để kết nối', 'Choose a company to connect') : t('Công ty của bạn', 'Your company')}
+                  </legend>
+                  ${orgs.map(
+                    (o) =>
+                      html`<label class="choice">
+                        <input
+                          type="radio"
+                          name="org"
+                          value="${o.id}"
+                          required
+                          ${orgs.length === 1 ? 'checked' : ''}
+                        />
+                        <bdi>${o.name}</bdi>
+                      </label>`,
+                  )}
+                </fieldset>
+                <button name="decision" value="allow">
+                  ${grant ? t('Cho phép kết nối', 'Allow connection') : t('Tiếp tục', 'Continue')}
+                </button>`
             : html`<p>
                 ${t('Chưa có công ty nào. Hãy mở lại lời mời bằng đúng email.', 'No company available. Open the invitation with the email it was sent to.')}
               </p>`
         }
         ${grant && html`<button class="alt" name="decision" value="deny" formnovalidate>${t('Từ chối', 'Deny')}</button>`}
       </form>
+      ${
+        grant &&
+        orgs.length > 0 &&
+        html`<p class="hint">
+          ${t('Nếu bắt đầu từ Dewee, hãy quay lại cuộc trò chuyện riêng sau khi kết nối.', 'If you started in Dewee, return to your private chat once connected.')}
+        </p>`
+      }
       ${!grant && social(c, true)}
-      <hr />
-      <form method="post" action="/logout"><button class="alt">${t('Đăng xuất', 'Sign out')}</button></form>`,
+      <form method="post" action="/logout"><button class="quiet">${t('Đăng xuất', 'Sign out')}</button></form>`,
   )
 }

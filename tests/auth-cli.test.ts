@@ -55,7 +55,17 @@ test('CLI uses loopback PKCE, sends only REST grants and supports server-side dr
       .join('; ')
     const consent = new URL(signIn.headers.get('location')!, origin)
     assert.equal(consent.pathname, '/consent')
-    const approved = await post(consent, { org: owner.orgId, decision: 'allow' }, cookie)
+    const approved = await post(
+      consent,
+      {
+        org: owner.orgId,
+        decision: 'allow',
+        'grant_work:write': 'yes',
+        'grant_org:admin': 'yes',
+        grant_offline_access: 'yes',
+      },
+      cookie,
+    )
     const callback = new URL(approved.headers.get('location')!, origin)
     assert.equal(callback.hostname, '127.0.0.1')
     assert.equal((await fetch(callback)).status, 200)

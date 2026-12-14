@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { AppError, mutate, type Tool } from '../shared.js'
 import { getVisibleEntity } from '../work/access.js'
-import { admin, unavailable } from './common.js'
-import { destination } from './dispatch.js'
+import { unavailable } from './common.js'
+import { destinationStatus } from './destinations.js'
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
 const read = { scope: 'work:read', feature: 'schedules' }
@@ -20,7 +20,7 @@ export const scheduleTools: Record<string, Tool> = {
       )
         .bind(actor.orgId, actor.userId)
         .first()
-      return { schedule, active: schedule?.paused === 0 }
+      return { schedule, active: schedule?.paused === 0, destination: await destinationStatus(env, actor) }
     },
   },
   schedules_set: {
@@ -122,7 +122,8 @@ export const scheduleTools: Record<string, Tool> = {
     async run(env, actor, a) {
       const task = await getVisibleEntity(env, actor, 'task', a.task_ref)
       if (task.assignee_id !== actor.userId) throw unavailable()
-      if (Date.parse(a.until) <= Date.now()) throw new AppError('INVALID_TIME', 'Choose a time in the future.')
+      if (Date.parse(a.until) <= Date.now())
+        throw new AppError('INVALID_TIME', 'Choose a time in the future.')
       const until = new Date(a.until).toISOString()
       await mutate(
         env,
@@ -138,45 +139,6 @@ export const scheduleTools: Record<string, Tool> = {
         'reminders_snooze',
       )
       return { task_ref: task.id, until }
-    },
-  },
-  delivery_targets_set: {
-    ...write,
-    scope: 'org:admin',
-    description:
-      'Approve or revoke the pre-verified Dewee DM route for a member. No credentials or chat IDs are accepted.',
-    input: z.strictObject({ member_email: z.email(), enabled: z.boolean() }),
-    async run(env, actor, a) {
-      admin(actor)
-      const user = await env.DB.prepare(
-        `SELECT m.user_id FROM memberships m JOIN users u ON m.user_id=u.id
-        WHERE m.org_id=? AND m.active=1 AND u.email=? COLLATE NOCASE`,
-      )
-        .bind(actor.orgId, a.member_email)
-        .first<string>('user_id')
-      if (!user) throw unavailable()
-      const target = await destination(env, actor.orgId, user)
-      if (a.enabled && !target)
-        throw new AppError(
-          'CONNECT_REQUIRED',
-          'Register a verified private Dewee destination for this member first.',
-          409,
-        )
-      await mutate(
-        env,
-        actor,
-        [
-          env.DB.prepare(
-            `INSERT INTO notification_targets VALUES(?,?,?,?,?)
-        ON CONFLICT(org_id,user_id) DO UPDATE SET enabled=excluded.enabled,verified_by=excluded.verified_by,
-        binding_digest=excluded.binding_digest`,
-          ).bind(actor.orgId, user, Number(a.enabled), actor.userId, target?.digest ?? ''),
-        ],
-        'notification_target',
-        user,
-        'delivery_targets_set',
-      )
-      return { enabled: a.enabled }
     },
   },
   deliveries_status: {

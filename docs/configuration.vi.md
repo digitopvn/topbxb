@@ -5,7 +5,7 @@ Dành cho quản trị viên. Nếu chỉ cần giao việc và nhận bản tin
 | Muốn làm gì | Nơi cấu hình | Bằng chứng cần có |
 | --- | --- | --- |
 | Hỏi và cập nhật việc trong chat | Máy chủ MCP trong Dewee và quyền của từng người trong TOPBXB | Agent đọc đúng công ty, sửa đúng việc và ngừng truy cập khi bị thu hồi. |
-| Nhận lời nhắc chủ động | Lịch cá nhân trong TOPBXB, thêm webhook nếu gửi tin riêng | Người nhận xác nhận đúng tin ở đúng nơi và không nhận trùng. |
+| Nhận lời nhắc chủ động | Lịch cá nhân trong TOPBXB; chọn email hoặc kênh riêng đã được duyệt trong chat riêng | Có biên nhận của bộ chuyển tin; người nhận tự xác nhận đã thấy tin. |
 | Dùng Google hoặc GitHub thay cho mã email | Ứng dụng OAuth của nhà cung cấp và bí mật của Worker | Đăng nhập lại thấy đúng tài khoản và các công ty đã có. |
 
 ## 1. Kết nối một agent thử nghiệm
@@ -23,6 +23,8 @@ Chủ hoặc quản trị viên kiểm tra địa chỉ, chế độ đăng nh�
 **Cách thủ công** khi chưa có máy chủ và không thể cài từ chat. Trong bảng quản trị Gateway của Dewee (RGD), mở **MCP Servers**, chọn **Thêm máy chủ**. Chọn `streamable-http`, điền tên và URL như trên, bật **Yêu cầu Credentials riêng** (`require_user_credentials=true`). Để trống API key và header xác thực dùng chung. Chế độ `identity.scope=principal` có hợp đồng xác thực khác. Không chọn nó cho luồng OAuth này.
 
 Sau khi lưu, mở lại máy chủ trong RGD. Ở **OAuth 2.1**, chọn **Đăng ký động**, điền **Scopes yêu cầu** là `work:read work:write` cho bài thử cập nhật rồi lưu. Nếu cần duy trì kết nối qua lần đăng xuất, thêm `offline_access`. Không đăng nhập tài khoản chủ công ty ở chế độ dùng chung. Trong **Quản lý quyền**, kiểm tra **Quyền hiện tại**. Nếu thiếu agent thử, chọn **Thêm quyền agent**, chọn đúng agent rồi **Cấp quyền**.
+
+**Chọn quyền khi đăng nhập.** Nếu ứng dụng hỏi nhiều quyền, TOPBXB cho bạn chọn quyền bổ sung ngay trên trang chọn công ty khi có quyền đọc công việc. Để cập nhật việc, giữ quyền tạo và sửa. Để chỉ xem trong lần đăng nhập này, bỏ chọn tất cả quyền bổ sung. Chỉ chọn duy trì kết nối nếu muốn tiếp tục dùng sau khi đăng xuất. Quyền quản lý công ty và đọc hoạt động cần được chọn rõ ràng khi ứng dụng yêu cầu. Kiểm tra lại bằng cách nhắn riêng “Tôi đang làm việc cho công ty nào và có thể làm gì?”. Chọn sai công ty thì thu hồi đúng kết nối trong **Ứng dụng đã kết nối** rồi mở lại từ tin riêng.
 
 **Quyền của agent.** Trong ứng dụng Dewee, mở **Agent**, chọn đúng agent, vào **Kỹ năng & ứng dụng** rồi **Phân quyền**. Trong bảng quản trị Gateway, các lựa chọn này nằm ở **Tổng quan** của agent. Bật lần lượt **Xin thông tin xác thực từ mọi người**, **Xin key riêng của từng người** và **Mời từng người đăng nhập**. Nút thứ hai là điều kiện để bật nút thứ ba. Chỉ dùng thẻ **Đăng nhập** của Dewee, không yêu cầu thành viên gửi khóa bí mật qua chat.
 
@@ -52,16 +54,18 @@ Kiểm tra `personal_sign_in.available`. Nếu chưa sẵn sàng, xử lý lý d
 
 **Khi thử nhóm**, kết quả công cụ có thể vào lịch sử chung. Dùng dữ liệu thử có thể công khai với mọi người trong nhóm. Tách agent có quyền xem dữ liệu riêng khỏi nhóm nếu hệ thống chưa giới hạn được người xem. Zalo cá nhân dùng một agent phát ngôn. Khi bật `inbound_guard` trên Zalo cá nhân, Dewee bỏ qua tin nhắn nhóm. Giữ nguyên cơ chế kiểm soát và ghi rõ giới hạn khi nghiệm thu. Trên Discord, kiểm tra người dùng đã mở nhận tin riêng từ bot.
 
-## 3. Nhắc việc qua tin riêng Dewee
+## 3. Nhắc việc qua email hoặc tin nhắn riêng
 
-Thử bản tin qua email trước. Để thêm Dewee, cần cả đường gửi hợp lệ và phê duyệt cho người nhận. OAuth cho trợ lý không tự tạo đường gửi tin nhắc.
+Người dùng không cần mở bảng quản trị để bắt đầu hoặc dừng nhắc việc. Trong **chat riêng**, họ có thể yêu cầu agent đọc cài đặt, chọn **email** hoặc một kênh riêng đã được duyệt, rồi bật lịch. `schedules_set` là bước đồng ý nhận nhắc việc; `schedules_pause` là cách dừng nhắc việc của chính người đó. `delivery_targets_choose` chỉ cho chọn những nơi đã có sẵn và được duyệt. OAuth cho trợ lý không tự tạo đường gửi tin nhắc.
+
+Email cần mail transport đã cấu hình. Để thêm Dewee, cần cả đường gửi riêng đã xác minh và phê duyệt cho người nhận. Nếu không có đường gửi hiện tại, hoặc webhook bị từ chối dứt khoát, TOPBXB dùng email khi email đang kết nối. Timeout hoặc mất kết nối là `unknown`, không tự chuyển kênh và không tự gửi lại.
 
 1. Xác minh kênh trong đúng workspace Dewee. Người nhận chủ động nhắn riêng với bot. Nếu dùng CLI, chạy `dewee channels list`, `dewee channels test <id>` và `dewee channels verify-inbound <id> start`. Gửi mã thử theo chỉ dẫn trong tin riêng rồi chạy `dewee channels verify-inbound <id> check`. Kiểm tra cả chiều nhận và trả lời.
 2. Trên Dewee Standard, tạo webhook riêng loại `message` qua `POST /v1/webhooks`. Đặt `name` riêng và ghim `channel_id` đúng kênh. TOPBXB dùng HTTPS và Bearer, nên cần webhook cho phép phương thức này và nhận yêu cầu từ Worker bên ngoài. Nếu chính sách chỉ cho phép HMAC hoặc kết nối nội bộ, giữ email và không nới chính sách hiện có.
-3. Quản trị viên giữ bí mật webhook được cấp một lần trong kho bí mật đã duyệt. Cấu hình `DEWEE_DESTINATIONS` theo [cấu trúc đích gửi](specs/automation.md#reminders) trên đúng Worker. Khóa ngoài là ID tổ chức TOPBXB, khóa trong là ID thành viên TOPBXB. Người vận hành có quyền đọc D1 đối chiếu mã của đúng thành viên bằng truy vấn bên dưới. Không dùng tên công ty, email hoặc ID Dewee thay cho hai khóa này.
-4. Mỗi cặp công ty và thành viên có **một** đích Dewee. Đặt `kind` là `dm`, `url` là địa chỉ HTTPS của Gateway kết thúc bằng `/v1/webhooks/message`, `channel` là tên chính xác của kênh đã ghim. Trong `chatId` dùng UID đối phương từ tin riêng Zalo cá nhân hoặc ID cuộc trò chuyện riêng 1:1 với bot Discord. Trên Discord, ID người dùng và ID cuộc trò chuyện khác nhau. Giữ `token` trong bí mật, không dán vào chat, lệnh CLI hay issue. Giữ lại các đích khác khi cập nhật cấu hình.
-5. Quản trị viên TOPBXB có quyền `org:admin` kiểm tra từng đích rồi gọi `delivery_targets_set` với `member_email` và `enabled=true`. Yêu cầu người nhận tự bật **Nhắc việc**. Kiểm tra một tin có nội dung vô hại trước khi đưa dữ liệu công việc vào. Nhãn `dm` không chứng minh người nhận. Xác minh lại sau khi kết nối lại hoặc chuyển kênh, và phê duyệt lại khi đổi đích.
-6. Người nhận xem `deliveries_status` trong phiên riêng. `accepted` nghĩa là bên chuyển tin đã nhận yêu cầu. Đối chiếu kênh và hỏi người nhận có thực nhận không. Với `unknown`, kiểm tra biên nhận trước khi gửi lại. Nếu kênh chưa duyệt hoặc từ chối dứt khoát trước khi gửi, kiểm tra email. Khi có sai lệch, tạm dừng lịch và thu hồi đích bằng `enabled=false`.
+3. Quản trị viên giữ bí mật webhook được cấp một lần trong kho bí mật đã duyệt. Cấu hình `DEWEE_DESTINATIONS` theo [cấu trúc đích gửi](specs/automation.md#reminders) trên đúng Worker. Khóa ngoài là ID tổ chức TOPBXB, khóa trong là ID thành viên TOPBXB; người dùng cuối không cần biết hoặc nhập các mã này. Người vận hành có quyền đọc D1 đối chiếu đúng thành viên bằng truy vấn bên dưới. Không dùng tên công ty, email hoặc ID Dewee thay cho hai khóa này.
+4. Một thành viên có thể có các đích riêng được đặt tên `dewee`, `zalo_personal` và `discord`. Mỗi đích phải là tin nhắn riêng đã xác minh, có `kind` là `dm`, `url` HTTPS kết thúc bằng `/v1/webhooks/message`, `channel` đúng kênh và `chatId` đúng cuộc trò chuyện. Giữ `token` trong kho bí mật, không dán vào chat, lệnh CLI hay issue. Giữ lại các đích khác khi cập nhật cấu hình. Trong lúc nâng cấp, object cũ chỉ chứa một route vẫn được hiểu là route `dewee`; không cần đổi ngay nếu chưa muốn thêm kênh khác.
+5. Quản trị viên TOPBXB có quyền `org:admin` kiểm tra từng đích rồi gọi `delivery_targets_set` với `member_email`, `channel` và `enabled=true`. Bỏ qua `channel` để giữ cách duyệt route `dewee` cũ. Yêu cầu người nhận tự chọn nơi nhận trong chat riêng và bật **Nhắc việc**. Nhãn `dm` không tự chứng minh người nhận. Xác minh lại sau khi kết nối lại hoặc chuyển kênh, và phê duyệt lại khi đổi đích.
+6. Người nhận xem `deliveries_status` trong phiên riêng. `accepted` chỉ nghĩa là TOPBXB hoặc gateway đã nhận biên nhận, không phải bằng chứng tin đã đến hoặc đã được đọc. Với `unknown`, kiểm tra biên nhận trước khi gửi lại. Khi có sai lệch, tạm dừng lịch và thu hồi đích bằng `enabled=false`.
 
 **Đối chiếu trước khi duyệt đích gửi.** Trong D1 mà Worker đang dùng, chỉ người có quyền dữ liệu tương ứng chạy truy vấn đọc sau. Thay hai chuỗi mẫu bằng tên công ty và email đã xác minh, trong công cụ quản trị riêng. Dừng nếu kết quả không phải đúng một dòng. Thành viên có thể đối chiếu mã của mình bằng trường `member_ref` của `whoami` trong phiên riêng.
 
@@ -79,11 +83,15 @@ Ví dụ cấu trúc JSON cho **một** người. Tất cả giá trị trong d�
 {
   "<org_id>": {
     "<user_id>": {
-      "kind": "dm",
-      "url": "https://gateway.example.org/v1/webhooks/message",
-      "channel": "<tên kênh đã ghim>",
-      "chatId": "<đích tin riêng đã xác minh>",
-      "token": "<bí mật webhook>"
+      "dewee": {
+        "kind": "dm",
+        "url": "https://gateway.example.org/v1/webhooks/message",
+        "channel": "<tên kênh đã ghim>",
+        "chatId": "<đích tin riêng đã xác minh>",
+        "token": "<bí mật webhook>"
+      },
+      "zalo_personal": { "kind": "dm", "url": "<HTTPS webhook>", "channel": "<Zalo>", "chatId": "<chat riêng>", "token": "<bí mật>" },
+      "discord": { "kind": "dm", "url": "<HTTPS webhook>", "channel": "<Discord>", "chatId": "<chat riêng>", "token": "<bí mật>" }
     }
   }
 }

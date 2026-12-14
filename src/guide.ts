@@ -13,6 +13,13 @@ const paths = [
     'my_day tasks_find tasks_get tasks_update schedules_list',
   ],
   [
+    'reminders',
+    'Nhắc việc riêng',
+    'Private reminders',
+    'reminder nhắc việc nhắc lịch schedule email dewee zalo discord pause snooze delivery',
+    'schedules_list schedules_set schedules_pause reminders_snooze deliveries_status delivery_targets_list delivery_targets_choose delivery_targets_set',
+  ],
+  [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',
