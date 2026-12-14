@@ -1,0 +1,12 @@
+{
+  "name": "topbxb",
+  "main": "dist/worker.mjs",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": { "PUBLIC_URL": "https://your-worker.example.org", "EMAIL_FROM": "notifications@example.org" },
+  "d1_databases": [{ "binding": "DB", "database_name": "topbxb", "database_id": "replace-with-your-database-id" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "topbxb-files" }],
+  "send_email": [{ "name": "EMAIL" }],
+  "triggers": { "crons": ["* * * * *"] }
+}

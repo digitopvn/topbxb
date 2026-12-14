@@ -10,3 +10,5 @@ dist/
 *.sqlite*
 .data/
 *.log
+wrangler.jsonc
+wrangler.toml

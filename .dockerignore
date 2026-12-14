@@ -1,0 +1,6 @@
+*
+!package.json
+!pnpm-lock.yaml
+!scripts/
+!src/
+!migrations/
