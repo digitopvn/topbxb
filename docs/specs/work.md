@@ -24,7 +24,9 @@ Customers may be companies or individuals. Duplicate suggestions compare visible
 
 Owners and admins manage records in one organization. Leads manage their teams' projects and their own customer records. A member sees their team's projects and the work assigned or shared with them. Assignees and collaborators can report progress, comment, complete and reopen their tasks. A viewer needs an explicit share. Admins manage shares through `access_inspect`, `access_grant` and `access_revoke`. A grant names `kind`, `ref`, `subject_type` (`user` or `team`), `subject_ref`, `effect` (`allow` or `deny`) and `expected_version`. Explicit denial takes priority. Removing an explicit rule leaves role and team permissions in place.
 
-A task requires project access even after assignment. Moving a project or removing someone from a team can change access immediately. Review assignments after a move. Links added through `relations_link` are for discovery. Each endpoint keeps its own permissions. [File access and reminders](automation.md) also depend on current visibility.
+A task requires project access even after assignment. Moving a project or removing someone from a team can change access immediately. Review assignments after a move. Restore an archived team with `teams_restore` before restoring its projects. A handoff can include open tasks in an archived project if the recipient has project access. Links added through `relations_link` are for discovery. Each endpoint keeps its own permissions. [File access and reminders](automation.md) also depend on current visibility.
+
+Access rules require `org:admin`. Pausing a feature hides its records from linked views. Work reports require both projects and tasks to be enabled.
 
 ## Task rules and reports
 
@@ -32,4 +34,4 @@ A task requires project access even after assignment. Moving a project or removi
 - Set `due_date` to a local calendar date for all-day work or use `due_at` with an explicit offset. Timed deadlines are stored in UTC. The default `timezone` is `Asia/Ho_Chi_Minh`.
 - Use `tasks_comment` with `note` and an optional stable `source` to avoid recording one contribution twice. `tasks_complete` leaves children unchanged.
 - `reports_project`, `reports_team`, `reports_member` and `reports_overview` count visible, unarchived, non-cancelled leaf tasks. Completion is the share marked done. With no eligible leaves, progress is null. Blocked and overdue counts may overlap. `reports_render` produces a private text briefing from live data.
-- `my_day` includes all open assignments in deadline order, including work without a due date. `needs_reassignment` identifies open assignments whose owner has been deactivated.
+- `my_day` orders open assignments by deadline. All-day work sorts at the end of the day in its own time zone. Undated tasks come last. `needs_reassignment` identifies open assignments whose owner has been deactivated.

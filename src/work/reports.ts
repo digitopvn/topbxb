@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { Actor, Env } from '../shared.js'
+import { AppError, isEnabled, type Actor, type Env } from '../shared.js'
+import { orderDeadlines } from './deadline-order.js'
 import { admin, denied, getVisibleEntity, local, member, team, visibility } from './access.js'
 import { normalize, page, paginate, ref, search, tool } from './core.js'
 
@@ -48,7 +49,7 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
     JOIN projects p ON p.org_id=t.org_id AND p.id=t.project_id
     LEFT JOIN memberships am ON am.org_id=t.org_id AND am.user_id=t.assignee_id LEFT JOIN users u ON u.id=am.user_id
     WHERE ${v.sql} AND t.archived=? ${range.archived ? '' : 'AND p.archived=0'} ${filters.join('')}
-    ORDER BY coalesce(t.due_at,t.due_date||'T23:59','9999-12-31') ASC,t.id`,
+    ORDER BY t.id`,
   )
     .bind(...args)
     .all<Task>()
@@ -84,7 +85,7 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   }
   const now = new Date()
   const today = new Map<string, string>()
-  return results.map((row) => {
+  return orderDeadlines(results).map((row) => {
     const { active, ...fields } = row
     const open = !['done', 'cancelled'].includes(row.status)
     if (row.due_date && !today.has(row.timezone))
@@ -139,6 +140,13 @@ export async function brief(
   a: Actor,
   args: { project_ref?: string; team_ref?: string; member_ref?: string; limit: number; cursor?: string },
 ) {
+  if (!(await isEnabled(env, a.orgId, 'tasks')) || !(await isEnabled(env, a.orgId, 'projects'))) {
+    throw new AppError(
+      'FEATURE_DISABLED',
+      local(a, 'Enable projects and tasks to run work reports.', 'Hãy bật dự án và công việc để xem báo cáo.'),
+      403,
+    )
+  }
   const project = args.project_ref ? await getVisibleEntity(env, a, 'project', args.project_ref) : undefined
   const group = args.team_ref ? await team(env, a, args.team_ref) : undefined
   const person = args.member_ref ? await member(env, a, args.member_ref) : undefined

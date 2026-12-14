@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Actor } from '../src/shared.js'
-import { workTools } from '../src/work/index.js'
+import { validateAssignee, workTools } from '../src/work/index.js'
 import { setup } from './fixtures.js'
 
 async function workspace() {
@@ -137,4 +137,54 @@ test('Customer suggestions, private contacts, templates and all-day deadlines wo
   await call(member, 'tasks_comment', { task_ref: 'Artwork', expected_version: 1, note: 'Draft ready' })
   await call(owner, 'tasks_create', { title: 'Artwork', project_ref: 'Gala' })
   await assert.rejects(call(owner, 'tasks_get', { task_ref: 'Artwork' }), { code: 'AMBIGUOUS_MATCH' })
+})
+
+test('Archived projects can be handed off with permission but require an active team to restore.', async () => {
+  const { env, owner, call, project } = await workspace()
+  await call(owner, 'projects_archive', { project_ref: project.ref, expected_version: 1 })
+  await assert.rejects(validateAssignee(env, owner, project.ref, 'member'), { code: 'NOT_FOUND' })
+  assert.equal(await validateAssignee(env, owner, project.ref, 'member', true), 'member')
+  await env.DB.exec("UPDATE teams SET archived=1 WHERE id='team'")
+  await assert.rejects(validateAssignee(env, owner, project.ref, 'member', true), { code: 'NOT_FOUND' })
+  const restore = { project_ref: project.ref, expected_version: 2 }
+  await assert.rejects(call(owner, 'projects_restore', restore), { code: 'TEAM_ARCHIVED' })
+  await env.DB.exec("UPDATE teams SET archived=0 WHERE id='team'")
+  assert.equal((await call(owner, 'projects_restore', restore)).version, 3)
+})
+
+test('My day mixes timed and local all-day deadlines across midnight and daylight saving changes.', async () => {
+  const { owner, call } = await workspace()
+  for (const item of [
+    { title: 'Later', due_at: '2027-03-15T04:30:00Z' },
+    { title: 'No date' },
+    { title: 'New York', due_date: '2027-03-14', timezone: 'America/New_York' },
+    { title: 'Evening', due_at: '2027-03-14T17:00:00Z' },
+    { title: 'Vietnam', due_date: '2027-03-14' },
+    { title: 'Earlier', due_at: '2027-03-14T16:59:00Z' },
+    { title: 'Before midnight', due_at: '2027-03-15T03:59:00Z' },
+  ])
+    await call(owner, 'tasks_create', { project_ref: 'Gala', assignee_ref: 'me', ...item })
+  const items = (await call(owner, 'my_day')).items
+  assert.deepEqual(
+    items.map((i: { title: string }) => i.title),
+    ['Earlier', 'Vietnam', 'Evening', 'Before midnight', 'New York', 'Later', 'No date'],
+  )
+})
+
+test('Pausing a feature hides its records from related work and linked data.', async () => {
+  const { owner, env, call, project, customer } = await workspace()
+  await call(owner, 'relations_link', {
+    from_kind: 'project',
+    from_ref: project.ref,
+    to_kind: 'customer',
+    to_ref: customer.ref,
+    expected_version: 1,
+  })
+  await call(owner, 'tasks_create', { project_ref: project.ref, title: 'Film' })
+  await env.DB.exec("INSERT INTO feature_overrides VALUES('first','customers',0),('first','tasks',0)")
+  const view = await call(owner, 'projects_get', { project_ref: project.ref })
+  assert.equal(view.customer_ref, null)
+  assert.equal(view.items.length, 0)
+  assert.deepEqual((await call(owner, 'relations_list', { kind: 'project', ref: project.ref })).items, [])
+  await assert.rejects(call(owner, 'reports_project', { project_ref: project.ref }), { code: 'FEATURE_DISABLED' })
 })

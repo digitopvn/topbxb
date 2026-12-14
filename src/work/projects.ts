@@ -69,7 +69,18 @@ async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
   }
   if (!Object.values(data).some((v) => v !== undefined))
     invalid(a, 'Provide a field to update.', 'Hãy chọn trường cần sửa.')
-  const guard = group && guardTeam(a, group.id)
+  const teamId = archived === false ? current?.team_id : group?.id
+  if (
+    archived === false &&
+    !(await env.DB.prepare('SELECT 1 FROM teams WHERE org_id=? AND id=? AND archived=0').bind(a.orgId, teamId).first())
+  ) {
+    throw new AppError(
+      'TEAM_ARCHIVED',
+      local(a, 'Restore the team before restoring the project.', 'Hãy khôi phục nhóm trước khi khôi phục dự án.'),
+      409,
+    )
+  }
+  const guard = teamId && guardTeam(a, teamId)
   const first = current
     ? patch(env, a, 'project', id, args.expected_version, data, guard)
     : create(

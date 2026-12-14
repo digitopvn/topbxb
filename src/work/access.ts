@@ -53,7 +53,9 @@ function policy(kind: Kind, alias: string, write: boolean): string {
         OR (me.role IN ('member','lead') AND (${alias}.assignee_id=me.user_id OR EXISTS
           (SELECT 1 FROM task_collaborators tc WHERE tc.org_id=me.org_id AND tc.task_id=${alias}.id AND tc.user_id=me.user_id)))))`
   }
-  return `(NOT ${acl(kind, alias, 'deny')} AND (${base}))`
+  // A disabled record must also disappear when reached by a join, relation or export.
+  const paused = `EXISTS (SELECT 1 FROM feature_overrides f WHERE f.org_id=me.org_id AND f.feature='${kind}s' AND f.enabled=0)`
+  return `(NOT ${paused} AND NOT ${acl(kind, alias, 'deny')} AND (${base}))`
 }
 export function visibility(a: Actor, kind: Kind, alias: string, write = false): Filter {
   return {
@@ -120,13 +122,32 @@ export async function member(env: Env, a: Actor, ref: string) {
     .all<Row>()
   return unique(a, key, results)
 }
-export async function assigneeDetails(env: Env, a: Actor, projectId: string, memberRef: string) {
+export async function assigneeDetails(
+  env: Env,
+  a: Actor,
+  projectId: string,
+  memberRef: string,
+  includeArchived = false,
+) {
   const user = await member(env, a, memberRef)
   if (user.role === 'viewer') denied(a)
-  const project = await getVisibleEntity(env, { ...a, userId: user.id, role: user.role }, 'project', projectId)
+  const project = await getVisibleEntity(
+    env,
+    { ...a, userId: user.id, role: user.role },
+    'project',
+    projectId,
+    false,
+    includeArchived,
+  )
   if (project.id !== projectId) denied(a)
   return user
 }
-export async function validateAssignee(env: Env, a: Actor, projectId: string, memberRef: string): Promise<string> {
-  return (await assigneeDetails(env, a, projectId, memberRef)).id
+export async function validateAssignee(
+  env: Env,
+  a: Actor,
+  projectId: string,
+  memberRef: string,
+  includeArchived = false,
+): Promise<string> {
+  return (await assigneeDetails(env, a, projectId, memberRef, includeArchived)).id
 }
