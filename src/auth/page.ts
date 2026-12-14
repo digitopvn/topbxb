@@ -13,12 +13,13 @@ export function page(c: AuthContext, title: string, body: ReturnType<typeof html
     'Content-Security-Policy',
     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   )
-  c.header('Referrer-Policy', 'no-referrer')
+  c.header('Referrer-Policy', 'strict-origin')
   return c.html(
     html`<!doctype html>
       <html lang="${language(c)}">
         <head>
           <meta charset="utf-8" />
+          <meta name="referrer" content="strict-origin" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>${title} · TOPBXB</title>
           <style>

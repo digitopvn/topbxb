@@ -1,3 +1,4 @@
+import { guard } from './commit-policy.js'
 import type { z } from 'zod'
 export type Actor = {
   orgId: string
@@ -7,6 +8,11 @@ export type Actor = {
   locale: 'vi' | 'en'
   scopes: string[]
   traceId?: string
+  sessionId?: string
+  oauthId?: string
+  apiKeyId?: string
+  feature?: string
+  command?: { name: string; key: string; hash: string }
 }
 export interface Env {
   DB: D1Database
@@ -75,14 +81,16 @@ export async function mutate(
       db.prepare('INSERT INTO write_guard(ok) VALUES (CASE WHEN changes()>0 THEN 1 ELSE 0 END)'),
       db.prepare('DELETE FROM write_guard'),
     )
-  batch.unshift(
-    db
-      .prepare(
-        'INSERT INTO write_guard(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE org_id=? AND user_id=? AND role=? AND active=1) THEN 1 ELSE 0 END',
-      )
-      .bind(a.orgId, a.userId, a.role),
-    db.prepare('DELETE FROM write_guard'),
-  )
+  batch.unshift(guard(env, a), db.prepare('DELETE FROM write_guard'))
+  const cmd = a.command
+  if (cmd)
+    batch.unshift(
+      db
+        .prepare(
+          'INSERT INTO commands(org_id,user_id,action,key_hash,digest,created_at,done,entity,ref) VALUES(?,?,?,?,?,?,?,?,?)',
+        )
+        .bind(a.orgId, a.userId, cmd.name, cmd.key, cmd.hash, now, +(cmd.name !== 'members_invite'), entity, ref),
+    )
   batch.push(
     db
       .prepare(

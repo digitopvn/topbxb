@@ -160,40 +160,110 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   )
   assert.equal((await send(metadata.token_endpoint, exchange)).status, 400)
 
-  async function authorizeCompany(org:string) {
-    const approval=await send(consent,{org,decision:'allow'})
-    const code=new URL(approval.headers.get('location')!).searchParams.get('code')!
+  async function authorizeCompany(org: string) {
+    const approval = await send(consent, { org, decision: 'allow' })
+    const code = new URL(approval.headers.get('location')!).searchParams.get('code')!
     assert.ok(code)
     return { ...exchange, code }
   }
   const repeated = await authorizeCompany(owner.orgId)
-  const pair = await Promise.all([send(metadata.token_endpoint,repeated),send(metadata.token_endpoint,repeated)])
-  assert.deepEqual(pair.map(r=>r.status).sort(), [200,400])
-  const grantFor = async (org:string) => (await (await send(metadata.token_endpoint,await authorizeCompany(org))).json()) as {access_token:string}
-  const primary=await grantFor(owner.orgId)
-  const secondary=await grantFor(other.orgId)
-  assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
-  const secondaryActor=await actor('/mcp',secondary.access_token)
+  const pair = await Promise.all([
+    send(metadata.token_endpoint, repeated),
+    send(metadata.token_endpoint, repeated),
+  ])
+  assert.deepEqual(pair.map((r) => r.status).sort(), [200, 400])
+  const grantFor = async (org: string) =>
+    (await (await send(metadata.token_endpoint, await authorizeCompany(org))).json()) as { access_token: string }
+  const primary = await grantFor(owner.orgId)
+  const secondary = await grantFor(other.orgId)
+  assert.equal((await actor('/mcp', primary.access_token))?.orgId, owner.orgId)
+  const secondaryActor = await actor('/mcp', secondary.access_token)
   assert.ok(secondaryActor)
-  const {connections}=await connectionTools.connections_list.run(env,secondaryActor,{})
-  assert.equal(connections.length,1)
-  const {connection_ref}=connections[0]
-  assert.deepEqual((await connectionTools.connections_list.run(env,other,{})).connections,[])
-  for(const wrong of [owner, other]) {
-    await assert.rejects(connectionTools.connections_revoke.run(env,wrong,{connection_ref}))
+  const { connections } = await connectionTools.connections_list.run(env, secondaryActor, {})
+  assert.equal(connections.length, 1)
+  const { connection_ref } = connections[0]
+  assert.deepEqual((await connectionTools.connections_list.run(env, other, {})).connections, [])
+  for (const wrong of [owner, other]) {
+    await assert.rejects(connectionTools.connections_revoke.run(env, wrong, { connection_ref }))
   }
-  assert.equal((await actor('/mcp',secondary.access_token))?.orgId,other.orgId)
-  assert.equal((await send('/organizations',{org:other.orgId})).status,303)
-  assert.equal((await actor('/app'))?.orgId,other.orgId)
-  assert.equal((await send('/connections',{connection_ref})).status,303)
-  assert.equal(await actor('/mcp',secondary.access_token),null)
-  assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
-  const reactivate=await grantFor(other.orgId)
-  assert.equal((await actor('/mcp',reactivate.access_token))?.role,'member')
-  const update = env.DB.prepare("UPDATE memberships SET active=? WHERE org_id=? AND user_id=?")
-  for (const active of [0,1]) {
-    await update.bind(active,other.orgId,owner.userId).run()
-    assert.equal(await actor('/mcp',reactivate.access_token),null)
-    assert.equal((await actor('/mcp',primary.access_token))?.orgId,owner.orgId)
+  assert.equal((await actor('/mcp', secondary.access_token))?.orgId, other.orgId)
+  assert.equal((await send('/organizations', { org: other.orgId })).status, 303)
+  assert.equal((await actor('/app'))?.orgId, other.orgId)
+  assert.equal((await send('/connections', { connection_ref })).status, 303)
+  assert.equal(await actor('/mcp', secondary.access_token), null)
+  assert.equal((await actor('/mcp', primary.access_token))?.orgId, owner.orgId)
+  const reactivate = await grantFor(other.orgId)
+  assert.equal((await actor('/mcp', reactivate.access_token))?.role, 'member')
+  const update = env.DB.prepare('UPDATE memberships SET active=? WHERE org_id=? AND user_id=?')
+  for (const active of [0, 1]) {
+    await update.bind(active, other.orgId, owner.userId).run()
+    assert.equal(await actor('/mcp', reactivate.access_token), null)
+    assert.equal((await actor('/mcp', primary.access_token))?.orgId, owner.orgId)
   }
+})
+
+test('Replacing a consent retires older tokens and unredeemed codes for this client', async () => {
+  const { env, owner } = await setup()
+  const { origin, send, connect, actor } = client(env)
+  let otp = ''
+  env.EMAIL_TRANSPORT = async (_, __, text) => {
+    otp = text.match(/\d{6}/)?.[0] ?? ''
+  }
+  await send('/login', { email: owner.email })
+  connect(await send('/login', { email: owner.email, otp }))
+  const redirect_uri = 'https://client.example.org/callback'
+  const registration = await send('/api/auth/oauth2/register', undefined, {
+    client_name: 'Single client',
+    redirect_uris: [redirect_uri],
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    application_type: 'web',
+  })
+  const { client_id } = (await registration.json()) as { client_id: string }
+  const tokenPath = '/api/auth/oauth2/token'
+  async function issue(scope: string, resource: string) {
+    const code_verifier = randomBytes(38).toString('base64url')
+    const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
+    const request = await send(
+      '/api/auth/oauth2/authorize?' +
+        new URLSearchParams({
+          client_id,
+          redirect_uri,
+          code_challenge,
+          resource,
+          scope,
+          response_type: 'code',
+          state: 'approval',
+          code_challenge_method: 'S256',
+        }),
+    )
+    const consent = request.headers.get('location')!
+    const approval = await send(consent, { org: owner.orgId, decision: 'allow' })
+    const code = new URL(approval.headers.get('location')!).searchParams.get('code')!
+    assert.ok(code)
+    return { client_id, redirect_uri, code_verifier, code, resource, grant_type: 'authorization_code' }
+  }
+  async function exchange(args: Record<string, string>) {
+    const result = await send(tokenPath, args)
+    assert.equal(result.status, 200)
+    return (await result.json()) as { access_token: string; refresh_token: string }
+  }
+  const resource = origin + '/mcp'
+  const full = 'work:read work:write offline_access'
+  const old = await exchange(await issue(full, resource))
+  const pending = await issue('offline_access work:read work:write', resource)
+  assert.ok((await actor('/mcp', old.access_token))?.scopes.includes('work:write'))
+  const restricted = await exchange(await issue('work:read offline_access', resource))
+  assert.ok(await actor('/mcp', restricted.access_token))
+  assert.equal(await actor('/mcp', old.access_token), null)
+  assert.equal((await send(tokenPath, pending)).status, 400)
+  assert.equal(
+    (await send(tokenPath, { grant_type: 'refresh_token', client_id, resource, refresh_token: old.refresh_token }))
+      .status,
+    400,
+  )
+  const moved = await exchange(await issue('work:read offline_access', origin + '/v1'))
+  assert.ok(await actor('/v1/tools', moved.access_token))
+  assert.equal(await actor('/mcp', restricted.access_token), null)
 })

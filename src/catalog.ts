@@ -1,3 +1,4 @@
+import { execute } from './commands.js'
 import { z } from 'zod'
 import { type Actor, type Env, type Tool, AppError, assertAdmin, digest, isEnabled, mutate } from './shared.js'
 import { workTools } from './work/index.js'
@@ -135,44 +136,7 @@ export async function invoke(env: Env, a: Actor, name: string, body: unknown, ke
     )
   const { idempotency_key, ...input } = parsed.data
   if (dry) return { valid: true, executed: false }
-  const requestKey = key ?? idempotency_key
-  if (!t.write || !requestKey) return t.run(env, a, input)
-  if (typeof requestKey !== 'string' || requestKey.length > 160)
-    throw new AppError('INVALID_KEY', 'Use a short request key.')
-  const keys = [a.orgId, a.userId, name, await digest(requestKey)]
-  const hash = await digest(JSON.stringify(input))
-  const condition = ' WHERE org_id=? AND user_id=? AND action=? AND key_hash=?'
-  const db = env.DB
-  const claim = await db
-    .prepare(
-      'INSERT OR IGNORE INTO commands(org_id,user_id,action,key_hash,digest,created_at) VALUES(?,?,?,?,?,?)',
-    )
-    .bind(...keys, hash, new Date().toISOString())
-    .run()
-  if (!claim.meta.changes) {
-    const prior = await db
-      .prepare('SELECT digest,done FROM commands' + condition)
-      .bind(...keys)
-      .first()
-    if (prior?.digest !== hash || !prior.done)
-      throw new AppError('IDEMPOTENCY_CONFLICT', 'Check the current state before trying again.', 409)
-    return { replayed: true, applied: true }
-  }
-  try {
-    const data = await t.run(env, a, input)
-    await db
-      .prepare('UPDATE commands SET done=1' + condition)
-      .bind(...keys)
-      .run()
-    return data
-  } catch (err) {
-    if (err instanceof AppError && err.status < 500 && !name.startsWith('members_invite'))
-      await db
-        .prepare('DELETE FROM commands' + condition)
-        .bind(...keys)
-        .run()
-    throw err
-  }
+  return execute(env, a, name, t, input, key ?? idempotency_key)
 }
 export function problem(err: unknown) {
   return err instanceof AppError

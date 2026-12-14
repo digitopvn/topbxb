@@ -13,7 +13,7 @@ for (const path of ['/login', '/organizations', '/consent', '/logout', '/connect
   authRoutes.use(path, async (c, next) => {
     if (c.req.method === 'POST' && c.req.header('origin') !== origin(c.env)) return c.body(null, 403)
     c.header('Cache-Control', 'no-store')
-    c.header('Referrer-Policy', 'no-referrer')
+    c.header('Referrer-Policy', 'strict-origin')
     await next()
   })
 }

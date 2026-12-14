@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { AppError, mutate, type Actor, type Env } from '../shared.js'
 import { checkFeature, sha256, unavailable } from './common.js'
-import { file } from './files.js'
+import { file, fileAccess } from './files.js'
 
 export const fileRoutes = new Hono<{ Bindings: Env; Variables: { actor: Actor } }>()
 
@@ -64,17 +64,18 @@ fileRoutes.put('/files/:id/content', async (c) => {
   const bytes = await bytesOf(c.req.raw.body, f.size)
   if (!matchesType(bytes, f.mime) || (await sha256(bytes.buffer)) !== f.sha256) throw invalid()
   // Competing uploads must never overwrite the blob already accepted in the database.
+  const access = fileAccess(actor, true)
   const key = actor.orgId + '/files/' + crypto.randomUUID()
   await c.env.FILES.put(key, bytes.buffer)
   try {
     await mutate(
       c.env,
-      actor,
+      { ...actor, feature: 'files' },
       [
         c.env.DB.prepare(
-          `UPDATE files SET object_key=?,status='uploaded'
-      WHERE org_id=? AND id=? AND uploader=? AND status='pending' AND expires_at>?`,
-        ).bind(key, actor.orgId, f.id, actor.userId, new Date().toISOString()),
+          `UPDATE files AS f SET object_key=?,status='uploaded'
+      WHERE org_id=? AND id=? AND uploader=? AND status='pending' AND expires_at>? AND ${access.sql}`,
+        ).bind(key, actor.orgId, f.id, actor.userId, new Date().toISOString(), ...access.params),
       ],
       'file',
       f.id,

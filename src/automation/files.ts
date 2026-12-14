@@ -50,9 +50,9 @@ function metadata(f: StoredFile) {
 }
 
 // A secondary link helps discovery. It never grants access to the source file.
-export function fileAccess(actor: Actor) {
+export function fileAccess(actor: Actor, write = false) {
   const kinds: Kind[] = ['task', 'customer', 'project']
-  const filters = kinds.map((k) => visibility(actor, k, 'e'))
+  const filters = kinds.map((k) => visibility(actor, k, 'e', write))
   const sql = kinds.map(
     (k, i) => `(f.kind='${k}' AND EXISTS (
     SELECT 1 FROM ${k}s e WHERE e.id=f.entity_id AND e.archived=0 AND ${filters[i].sql}
@@ -129,14 +129,15 @@ export const fileTools: Record<string, Tool> = {
     input: z.strictObject(fileRef),
     async run(env, actor, a) {
       const f = await file(env, actor, a.file_ref, true, 'uploaded')
+      const access = fileAccess(actor, true)
       await mutate(
         env,
         actor,
         [
           env.DB.prepare(
-            `UPDATE files SET status='ready' WHERE org_id=? AND id=?
-        AND status='uploaded' AND uploader=? AND expires_at>? AND object_key IS NOT NULL`,
-          ).bind(actor.orgId, f.id, actor.userId, new Date().toISOString()),
+            `UPDATE files AS f SET status='ready' WHERE org_id=? AND id=?
+        AND status='uploaded' AND uploader=? AND expires_at>? AND object_key IS NOT NULL AND ${access.sql}`,
+          ).bind(actor.orgId, f.id, actor.userId, new Date().toISOString(), ...access.params),
         ],
         'file',
         f.id,

@@ -19,7 +19,9 @@ async function invoke(c: AuthContext, path: string, body: object, choice?: { aut
     body: JSON.stringify(body),
   })
   const res = await provider(c.env, choice).handler(req)
-  for (const cookie of res.headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true })
+  const responseHeaders = res.headers as Headers & { getAll(name: 'Set-Cookie'): string[] }
+  const cookies = responseHeaders.getSetCookie?.() ?? responseHeaders.getAll('Set-Cookie')
+  for (const cookie of cookies) c.header('Set-Cookie', cookie, { append: true })
   const data = (await res.json().catch(() => null)) as { url?: string } | null
   return { ok: res.ok, status: res.status, next: data?.url }
 }

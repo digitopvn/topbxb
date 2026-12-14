@@ -24,3 +24,11 @@ Register the exact HTTPS callback with `token_endpoint_auth_method=none`. A loca
 Start with `work:read`. Add only needed [scopes](../../src/auth/provider.ts). Request `offline_access` only for connections that should survive browser logout. Store the replacement refresh token after every refresh. Revoke it when disconnecting. Never put codes, signed URLs or tokens in chat, screenshots or logs.
 
 The [hosted consent form](../../src/auth/hosted.ts) asks which company to authorize. [Access checks](../../src/auth/identity.ts) load the current membership and role on every request. Use an approved test account and an actual callback before enabling a new client or identity provider for a team.
+
+## Sign in with the CLI
+
+Set `TOPBXB_URL` to the installation's origin, run `topbxb login` and approve the company in the browser. Use `topbxb whoami` to confirm the result. For read-only access, use `topbxb login --scope work:read`. For administration include `org:admin` in the requested scopes. The CLI requests offline access to avoid asking you to sign in for each operation.
+
+The [CLI](../../scripts/topbxb-oauth.mjs) saves credentials in an origin-specific file under `$XDG_CONFIG_HOME/topbxb` or `~/.config/topbxb`, with owner-only file permissions on Unix. Protect this directory like any other credential store. `topbxb logout` revokes the saved login and removes its file. On a headless machine use a scoped `TOPBXB_TOKEN` from your secret manager. This variable takes precedence and remains set after logout.
+
+Open `/connections` to disconnect an app from the selected company. Changing the approved scopes or resource for the same client and company retires the previous grant, including unredeemed codes. Connections for other companies remain separate.
