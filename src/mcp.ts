@@ -1,3 +1,4 @@
+import { exportExtensions } from './export-tasks.js'
 import { eventExtensions } from './events.js'
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import { SkillsExtension, memorySkillFiles } from '@modelcontextprotocol/server/ext/skills'
@@ -40,7 +41,7 @@ export function mcp(req: Request, env: Env, actor: Actor) {
       const server = new McpServer(
         { name: 'topbxb', version: '0.1.0' },
         {
-          extensions: eventExtensions(env, actor),
+          extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:
             'Use whoami first. Work only in the authenticated organization. Read topbxb://guide before writes. Reply in the requester’s language.',
         },

@@ -3,7 +3,7 @@ import { createTransport } from 'nodemailer'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from './app.js'
-import { runScheduled } from './automation/index.js'
+import { runScheduled } from './scheduled.js'
 import { bucket, database } from './local/storage.js'
 import type { Env } from './shared.js'
 

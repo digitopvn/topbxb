@@ -51,3 +51,61 @@ test('Modern discovery, skills and resumable events stay within the approved com
   assert.equal((await rpc('events/poll', { name, cursor: result.cursor })).events.length, 0)
   assert.equal((await rpc('events/poll', { name, cursor }, other)).truncated, true)
 })
+
+test('Negotiated exports run from durable tasks and return a protected download path', async () => {
+  const { env, owner } = await setup()
+  const { runExports } = await import('../src/export-tasks.js')
+  const apiKeyId = crypto.randomUUID()
+  await env.DB.prepare('INSERT INTO api_keys VALUES(?,?,?,?,?,?,?,NULL)')
+    .bind(
+      apiKeyId,
+      owner.orgId,
+      owner.userId,
+      'export-test',
+      crypto.randomUUID(),
+      JSON.stringify(owner.scopes),
+      new Date(Date.now() + 3600000).toISOString(),
+    )
+    .run()
+  async function call(method: string, args: Record<string, unknown>) {
+    const version = '2026-07-28'
+    const headers = {
+      'MCP-Protocol-Version': version,
+      'Mcp-Method': method,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      ...(args.name || args.taskId ? { 'Mcp-Name': String(args.name || args.taskId) } : {}),
+    }
+    const params = {
+      ...args,
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': version,
+        'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } },
+      },
+    }
+    const response = await mcp(
+      new Request(env.PUBLIC_URL + '/mcp', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }),
+      env,
+      { ...owner, apiKeyId },
+    )
+    const json = (await response.json()) as any
+    assert.ok(json.result, JSON.stringify(json).slice(0, 280))
+    return json.result
+  }
+  const request = { name: 'exports_create', arguments: { kind: 'tasks', idempotency_key: 'morning' } }
+  const task = await call('tools/call', request)
+  assert.equal(task.resultType, 'task')
+  assert.equal((await call('tools/call', request)).taskId, task.taskId)
+  await runExports(env)
+  const status = await call('tasks/get', { taskId: task.taskId })
+  assert.equal(status.status, 'completed')
+  assert.match(status.result.structuredContent.download_path, /^\/v1\/exports\//)
+  const again = await call('tools/call', { ...request, arguments: { kind: 'projects' } })
+  await call('tasks/cancel', { taskId: again.taskId })
+  await runExports(env)
+  assert.equal((await call('tasks/get', { taskId: again.taskId })).status, 'cancelled')
+})
