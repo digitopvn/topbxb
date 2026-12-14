@@ -65,6 +65,10 @@ Kiểm tra `personal_sign_in.available`. Nếu chưa sẵn sàng, xử lý lý d
 
 Khi bạn bật lại kênh trên Dewee, TOPBXB tự kiểm tra trạng thái vào lần nhắc kế tiếp. Kênh bạn tự kết nối **không chuyển sang email** khi bị từ chối, tạm dừng hay mất kết nối. Khi kết quả là `unknown`, đối chiếu với Dewee trước khi gửi lại. Nếu muốn nhận qua email, chọn email và kiểm tra dịch vụ gửi thư.
 
+**Nếu Discord không hiện nút xác minh.** Bạn có thể xem được công việc nhưng vẫn cần xác minh nơi nhận lời nhắc. Nhắn lại trong cuộc trò chuyện riêng sau khi bot đã trực tuyến. Bạn không cần gộp danh bạ, tạo lại kết nối hay gửi khóa cho agent.
+
+Quản trị viên đặt `DEWEE_CCP_URL` trên **Dewee Gateway** bằng địa chỉ HTTPS công khai của ứng dụng Dewee. Kiểm tra công ty đã liên kết với đúng một không gian làm việc đang hoạt động trên Dewee. Sau khi khởi động lại Gateway, chờ bot Discord kết nối xong trước khi thử. Nếu TOPBXB báo lỗi kết nối với Dewee, kiểm tra cấu hình và trạng thái gửi trước khi thử lại.
+
 **Cấu hình một lần cho bản triển khai.** Sao lưu cơ sở dữ liệu trước khi áp dụng [migration cho tin riêng](../migrations/0017-private-reminder-routes.sql). Đặt `DEWEE_REMINDER_ORIGIN` là địa chỉ gốc HTTPS của Gateway, không thêm đường dẫn hoặc tham số. Lưu `DEWEE_REMINDER_KEY` là chuỗi ngẫu nhiên riêng dài ít nhất 32 ký tự trong kho bí mật. Giữ nguyên khóa, địa chỉ Gateway và `PUBLIC_URL` để đọc được các kết nối đã mã hóa. Không đưa khóa vào chat, tham số công cụ hay nhật ký. Với luồng này, quản trị viên không phải tạo webhook cho từng người.
 
 ### Webhook đã được quản trị viên thiết lập
@@ -139,6 +143,7 @@ Trong tài khoản Cloudflare sở hữu bản triển khai, chọn đúng Worke
 | Không thấy thẻ đăng nhập Dewee | Kiểm tra agent được cấp đúng máy chủ, chế độ từng thành viên và ba công tắc. Đăng nhập lại đúng tài khoản Dewee trước khi mở thẻ mới. |
 | Agent không thấy việc mà web thấy | So sánh công ty qua `whoami`, quyền đã cấp, nhóm của người nhận và tính năng đang bật. Không cấp thêm quyền quản trị chỉ để thử. |
 | `CONNECT_REQUIRED` khi tự kết nối | Đăng nhập OAuth cá nhân với quyền cập nhật, xác minh tin riêng và kiểm tra cấu hình Gateway ở mục 3. |
+| Discord không có nút xác minh dù `whoami` chạy được | Kiểm tra địa chỉ ứng dụng Dewee, liên kết không gian làm việc và trạng thái bot theo [hướng dẫn nhắc việc](#3-nhắc-việc-qua-email-hoặc-tin-nhắn-riêng). |
 | `CONNECT_REQUIRED` khi duyệt người nhận | Đối chiếu cặp ID nội bộ, cấu trúc đích gửi và địa chỉ webhook trên đúng bản triển khai. |
 | Không có tin nhắc | Kiểm tra lịch cá nhân, việc mở, ngày làm việc, giờ yên lặng, bản tin đã gửi hôm nay và `deliveries_status`. Kiểm tra lịch chạy ở Worker nếu không thấy lần xử lý nào. |
 | Nghi lỗi kết nối MCP | Kiểm tra [trạng thái dịch vụ](https://topbxb.digitop.vn/health) và [thông tin OAuth](https://topbxb.digitop.vn/.well-known/oauth-protected-resource/mcp). Mở `/mcp` mà chưa đăng nhập có thể trả 401. Để kiểm tra dữ liệu, dùng [CLI đã đăng nhập](specs/agents.md#rest-and-cli) với đúng công ty. |

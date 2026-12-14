@@ -3,6 +3,7 @@ import { AppError, mutate, type Actor, type Env, type Tool } from '../shared.js'
 import { local } from '../work/access.js'
 import { unavailable } from './common.js'
 import {
+  registrationFailure,
   reminderCompany,
   privateChannels,
   privateGateway,
@@ -10,6 +11,9 @@ import {
   type Route,
 } from './private-gateway.js'
 
+const offer = z.strictObject({
+  token: z.string().regex(/^dpr_[A-Za-z0-9_-]{43}$/),
+})
 const channelName = { discord: 'Discord', telegram: 'Telegram', zalo_personal: 'Zalo' }
 
 async function owned(env: Env, actor: Actor, channel?: PrivateChannel) {
@@ -89,13 +93,8 @@ export const privateReminderTools: Record<string, Tool> = {
         .first<string>('name')
       if (!name) throw unavailable()
       const company = reminderCompany(name)
-      const route =
-        actor.oauthId && actor.privateReminder
-          ? await privateGateway(env, actor)
-              .then((g) => g.register(company))
-              .catch(() => undefined)
-          : undefined
-      if (!route)
+      const token = actor.oauthId && offer.safeParse(actor.privateReminder?.()).data?.token
+      if (!token)
         throw new AppError(
           'CONNECT_REQUIRED',
           local(
@@ -105,7 +104,10 @@ export const privateReminderTools: Record<string, Tool> = {
           ),
           409,
         )
-      const { ref, channel, state, credential } = route
+      const gateway = await privateGateway(env, actor).catch(() =>
+        registrationFailure(actor, 'configuration'),
+      )
+      const { ref, channel, state, credential } = await gateway.register(company, token)
       await mutate(
         env,
         actor,
