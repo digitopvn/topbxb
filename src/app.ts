@@ -1,0 +1,91 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { AppError, type Env, type Actor } from './shared.js'
+import { authRoutes } from './auth/index.js'
+import { automationRoutes } from './automation/index.js'
+import { identify } from './access.js'
+import { available, definition, invoke, problem } from './catalog.js'
+import { mcp } from './mcp.js'
+import { skill } from './skill.js'
+
+type Context = { Bindings: Env; Variables: { actor: Actor; trace: string } }
+export const app = new Hono<Context>()
+app.use('*', async (c, next) => {
+  const trace = crypto.randomUUID(),
+    start = Date.now()
+  c.set('trace', trace)
+  await next()
+  c.header('X-Trace-Id', trace)
+  c.header('Cache-Control', 'private, no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Frame-Options', 'DENY')
+  const path = c.req.path
+  const route =
+    path.startsWith('/v1/tools/') && /^\/v1\/tools\/[a-z_]{1,52}$/.test(path)
+      ? path
+      : path.split('/').slice(0, 2).join('/').slice(0, 36)
+  console.info(JSON.stringify({ trace, route, status: c.res.status, ms: Date.now() - start }))
+})
+app.onError((e, c) => {
+  const err = problem(e)
+  if (err.status >= 500) console.error(JSON.stringify({ trace: c.get('trace'), type: e.name, code: err.code }))
+  return c.json(
+    { error: { code: err.code, message: err.message, details: err.details }, trace_id: c.get('trace') },
+    err.status as 400,
+  )
+})
+app.get('/', (c) => c.redirect('/app'))
+app.get('/health', async (c) => {
+  await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
+  return c.json({ status: 'ok', version: '0.1.0' })
+})
+app.get('/skills/topbxb/SKILL.md', (c) => c.text(skill))
+app.route('/', authRoutes)
+for (const path of ['/v1/*', '/mcp', '/app'])
+  app.use(path, async (c, next) => {
+    const req = c.req.raw,
+      origin = req.headers.get('origin')
+    const interactive = c.req.path === '/app'
+    if (
+      (origin && origin !== new URL(c.env.PUBLIC_URL).origin) ||
+      (req.method !== 'GET' && !req.headers.has('authorization') && !origin)
+    )
+      return c.body(null, 403)
+    const actor = await identify(req, c.env)
+    if (!actor) {
+      if (interactive) return c.redirect('/login')
+      const audience = c.req.path === '/mcp' ? '/mcp' : '/v1'
+      c.header(
+        'WWW-Authenticate',
+        'Bearer resource_metadata="' + c.env.PUBLIC_URL + '/.well-known/oauth-protected-resource' + audience + '"',
+      )
+      return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
+    }
+    const locale = c.req.query('lang') || req.headers.get('accept-language')?.slice(0, 2)
+    if (locale === 'vi' || locale === 'en') actor.locale = locale
+    c.set('actor', { ...actor, traceId: c.get('trace') })
+    await next()
+  })
+app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024 }))
+app.all('/mcp', (c) => mcp(c.req.raw, c.env, c.get('actor')))
+app.get('/v1/tools', async (c) => c.json({ tools: (await available(c.env, c.get('actor'))).map(definition) }))
+app.use('/v1/tools/*', bodyLimit({ maxSize: 1024 * 1024 }))
+app.post('/v1/tools/:name', async (c) => {
+  const body = await c.req.json().catch(() => {
+    throw new AppError('INVALID_INPUT', 'Expected a JSON object.')
+  })
+  const data = await invoke(
+    c.env,
+    c.get('actor'),
+    c.req.param('name'),
+    body,
+    c.req.header('idempotency-key'),
+    c.req.query('dry_run') === 'true',
+  )
+  return c.json({ data, trace_id: c.get('trace') })
+})
+app.get('/v1/me/today', async (c) =>
+  c.json({ data: await invoke(c.env, c.get('actor'), 'my_day', {}), trace_id: c.get('trace') }),
+)
+app.route('/v1', automationRoutes)
