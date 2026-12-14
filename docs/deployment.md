@@ -27,7 +27,7 @@ wrangler deploy
 
 On first use let Wrangler create the named Worker when prompted to install its secrets. Use a stable, unique random secret with at least 32 characters and an owner mailbox that can receive codes. Protect the secret separately from backups. Configure the custom domain in Workers if the route is managed in the dashboard. Confirm both public discovery documents name the canonical origin. For existing installs take a [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark and a private object backup before changes. Check applied migrations against the current release before upgrading. Never reapply schema files from an earlier manual bootstrap.
 
-Use [provider-specific credentials](specs/auth.md) for social sign-in and [verified destinations](specs/automation.md) for Dewee. Keep them in the secret store. Feature overrides belong in the database. The first owner signs in at `/login`, creates or selects an organization and invites the team.
+Use [provider-specific credentials](specs/auth.md) for social sign-in and the [private destination configuration](specs/automation.md) for Dewee. Keep them in the secret store. Feature overrides belong in the database. The first owner signs in at `/login`, creates or selects an organization and invites the team. Members choose email or an approved private route from a direct conversation; they do not need deployment access to opt in or pause reminders.
 
 ## Docker on a VPS
 
@@ -43,16 +43,16 @@ Terminate HTTPS at a reverse proxy for the configured origin. Preserve authoriza
 
 ## Upgrade from 0.1
 
-Apply the additive migrations through `0015-task-timeline.sql` in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+Apply the additive migrations through `0016-reminder-destinations.sql` in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
 
-Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. If rolling back to the old runtime, pause writes to the new features and reconcile records before resuming. Leave additive schema in place. Restoring an old database can discard intervening work.
+Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. If rolling back to a pre-0016 runtime, pause its cron or otherwise prevent legacy chat dispatch before restoring it; that runtime cannot see a member's explicit email choice and could use an older chat route. Keep the 0016 preference tables and reconcile delivery records before enabling the new runtime again. Leave additive schema in place. Restoring an old database can discard intervening work.
 
 ## Verify and operate
 
 1. Check `/health`, `/login`, `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server/api/auth`. A call without credentials to `/mcp` should request authorization. Sign in using a real invited mailbox. Confirm the sender, code receipt and selected company.
 2. Use two isolated organizations. Create a team, customer, project and subtask. Update progress from an authorized member. Confirm another company cannot retrieve that record or download its file. Retry a write with the same key and verify one result.
-3. Run the [agent checks](specs/agents.md), a private upload and CSV reconciliation. Confirm a scheduled export completes and the private download works. Verify a real reminder with the intended recipient, then pause, restart and check for duplicates before onboarding.
-4. Review the Worker logs or `docker compose logs` by trace ID. Administrators can use `activity_list`. Check `deliveries_status` for receipts. Treat queued, accepted and received as distinct states. Investigate failed scheduled events, persistent 5xx responses and unexpected access denials. Never paste payloads or credentials in an issue.
+3. Run the [agent checks](specs/agents.md), a private upload and CSV reconciliation. Confirm a scheduled export completes and the private download works. Configure and approve a private route, choose it in a member's private session, verify the transport receipt, then pause, restart and check for duplicates before onboarding.
+4. Review the Worker logs or `docker compose logs` by trace ID. Administrators can use `activity_list`. Check `deliveries_status` for receipts. Treat queued, accepted and recipient-confirmed as distinct states. Investigate failed scheduled events, persistent 5xx responses and unexpected access denials. Never paste payloads or credentials in an issue.
 
 ## Recover
 

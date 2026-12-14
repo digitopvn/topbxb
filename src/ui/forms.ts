@@ -117,7 +117,7 @@ function newTask() {
 }
 function editTask(task) {
   const context=node('p',[task.project_name,task.assignee_name,due(task)].filter(Boolean).join(' · '))
-  if(!canEdit)return openForm(task.title,[context,attachmentButton('task',task),node('p',statuses[task.status]),task.blocker&&node('p',task.blocker)])
+  if(!task.can_update)return openForm(task.title,[context,attachmentButton('task',task),node('p',statuses[task.status]),task.blocker&&node('p',task.blocker)])
   const status=field('status',t('Trạng thái','Status'),Object.entries(statuses).filter(([s])=>s!=='cancelled'||task.status===s),task.status)
   const blocker=field('blocker',t('Vướng mắc','What is blocking this task?'),'text',task.blocker||'')
   const progress=field('progress',t('Tiến độ (%)','Progress (%)'),'number',task.progress??0)
@@ -130,12 +130,12 @@ function editTask(task) {
   }
   status.lastChild.onchange=update;update()
   const people=members.filter(m=>m.role!=='viewer')
-  const assignee=manager&&people.length&&field('assignee_ref',t('Người phụ trách','Assignee'),
+  const assignee=task.can_manage&&people.length&&field('assignee_ref',t('Người phụ trách','Assignee'),
     [['',t('Chưa giao','Unassigned')],...choices(people)],task.assignee_ref,false)
   let changed=false
   if(assignee)assignee.lastChild.onchange=()=>{changed=true}
-  const start=manager&&field('start_on',t('Bắt đầu','Start date'),'date',task.start_on||'',false)
-  const end=manager&&!task.due_at&&field('due_date',t('Hạn chót','Due date'),'date',task.due_date||'',false)
+  const start=task.can_manage&&field('start_on',t('Bắt đầu','Start date'),'date',task.start_on||'',false)
+  const end=task.can_manage&&!task.due_at&&field('due_date',t('Hạn chót','Due date'),'date',task.due_date||'',false)
   let startChanged=false,endChanged=false
   if(start)start.lastChild.onchange=()=>{startChanged=true}
   if(end)end.lastChild.onchange=()=>{endChanged=true}
@@ -153,6 +153,6 @@ function chooseSchedule() {
     field('weekends',t('Ngày làm việc','Workdays'),[['0',t('Thứ Hai – thứ Sáu','Monday – Friday')],['1',t('Cả tuần','Every day')]],String(s?.weekends??0)),
     node('small',(s?.timezone||'Asia/Ho_Chi_Minh')+' · '+t('Giờ yên lặng ','Quiet hours ')+(s?.quiet_start||'18:30')+' – '+(s?.quiet_end||'08:00'))
   ],(v,write)=>write('schedules_set',{...v,weekends:v.weekends==='1',timezone:s?.timezone,
-    quiet_start:s?.quiet_start,quiet_end:s?.quiet_end}),t('Bật nhắc việc','Enable reminders'))
+    quiet_start:s?.quiet_start,quiet_end:s?.quiet_end}),schedule.active?saveText:t('Bật nhắc việc','Enable reminders'))
 }
 `

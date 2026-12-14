@@ -2,6 +2,8 @@
 
 Use `https://topbxb.digitop.vn/mcp` as a remote [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) server. Complete [OAuth in a private window](auth.md). Make a separate connection per person and organization. A team lead's connection must never be shared in a room.
 
+If two connections have the same name, use `connections_list` on the affected connection. Match `is_current`, the company returned by `whoami`, the grant time and the permissions. Stop on any mismatch. Disconnect only a grant the person intended to remove. Never infer a company from a server name.
+
 ## First useful call
 
 1. Discover tools, call `whoami` and check the company with the person before making changes. Use `my_day` or the `daily-brief` prompt. Reply in the person's language. Clients can send `Accept-Language: vi` or `en`.
@@ -50,6 +52,10 @@ node scripts/topbxb.mjs my_day --json
 node scripts/topbxb.mjs tasks_update --help
 node scripts/topbxb.mjs logout
 ```
+
+The sign-in page shows the requesting app and the company to connect. When several permissions are requested, review the additional choices. Management is optional on a normal work connection. Declining persistent access creates a short-lived CLI session. Run `topbxb login` again after expiry. Signing out revokes the available grant.
+
+For task search results, `can_update` covers progress and status. `can_manage` covers assignment and scheduling. Both are hints for this requester at read time. The server verifies the operation again on every write.
 
 ## Dewee and other hosts
 

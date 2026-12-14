@@ -53,7 +53,7 @@ async function calendarPage(root,top){
   }
   const match=task&&tasks.find(x=>x.ref===r.ref)
   return bRow(span+'　'+r.title,[r.project_name,r.owner,r.location].filter(Boolean).join(' · '),bPill(status,task?'amber':'green'),
-    !task?button(t('Chi tiết','Details'),detail):canEdit&&match&&button(t('Cập nhật','Update'),()=>editTask(match)))
+    !task?button(t('Chi tiết','Details'),detail):match&&button(match.can_update?t('Cập nhật','Update'):t('Chi tiết','Details'),()=>editTask(match)))
  }
  let shown=0
  for(const d of day?[day]:days){

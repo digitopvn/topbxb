@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { digest } from '../shared.js'
 import { account } from './identity.js'
 import { provider, origin, providers } from './provider.js'
-import { choose, login } from './views.js'
+import { choose, login, requestedAccess } from './views.js'
 import { translate, type AuthContext } from './page.js'
 
 // Only the hosted forms can request a session or approve an OAuth grant. Forward cookies,
@@ -109,10 +109,12 @@ export async function select(c: AuthContext) {
   if (consent) {
     const allow = body?.decision === 'allow'
     if (allow && !org) return c.body(null, 403)
+    const { required, optional } = requestedAccess(new URLSearchParams(query))
+    const scope = [...required, ...optional.filter((s) => body?.['grant_' + s] === 'yes')].join(' ')
     const result = await invoke(
       c,
       'oauth2/consent',
-      { oauth_query: query, accept: allow },
+      { oauth_query: query, accept: allow, ...(allow && optional.length ? { scope } : {}) },
       org ? { authId: person.id, orgId: org.id } : undefined,
     )
     if (!result.ok || !result.next) return c.body(null, 400)

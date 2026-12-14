@@ -12,3 +12,11 @@ Use the smallest set of checks covering a changed journey. Keep evidence and exc
 The public surfaces are [the skill](agents/topbxb/SKILL.md), `/llms.txt` and OAuth discovery documents. Search indexing, public data pages, social-preview images and a sitemap are unnecessary on this private origin. Check that the login barrier, caller-specific catalog, prompts and private download paths remain intact. A public marketing-site checker will flag this policy.
 
 See [deployment and recovery](deployment.md), [agent contract](specs/agents.md) and [two-organization acceptance](acceptance.vi.md).
+
+## Personal work checks
+
+- Combine a Vietnamese name without accents, a project and the assignee filter. Check the counts, switch the view, reload and go back. Find a teammate and open a task with the keyboard. A read-only share must have no update controls.
+- Verify a Sydney task due at 00:30 on its start date spans exactly one day on the timeline, including from a browser in Vietnam.
+- Disable Projects, open Settings and re-enable it. The company and the rest of the workspace must remain available.
+- On a broad OAuth request, leave organization management unchecked and confirm the resulting grant. Decline persistent access once and verify the CLI can sign out of a short-lived session.
+- Confirm that selecting an approved route leaves the schedule unchanged. Pause it while an attempted delivery is pending and check that a refused delivery does not send stale content by email.

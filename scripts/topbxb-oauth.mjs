@@ -21,7 +21,8 @@ async function stored(origin) {
 }
 
 async function save(origin, client, token) {
-  if (!token.access_token || !token.refresh_token) throw new Error('The server did not issue an offline grant.')
+  if (!token?.access_token || !Number.isFinite(token.expires_in) || token.expires_in <= 0)
+    throw new Error('The server did not issue a valid login. Run topbxb login again.')
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const temporary = file(origin) + '.' + random()
   await writeFile(
@@ -152,7 +153,9 @@ export async function accessToken(origin) {
   if (process.env.TOPBXB_TOKEN) return process.env.TOPBXB_TOKEN
   const session = await stored(origin)
   if (!session) throw new Error('Run topbxb login or set TOPBXB_TOKEN.')
-  if (session.expires > Date.now() + 30_000) return session.access
+  if (session.expires > Date.now() + (session.refresh ? 30_000 : 0)) return session.access
+  if (!session.refresh)
+    throw Object.assign(new Error('Your login expired. Run topbxb login again.'), { status: 3 })
   const config = await discover(origin)
   const token = await request(config.token_endpoint, {
     grant_type: 'refresh_token',
@@ -169,8 +172,8 @@ export async function logout(origin) {
     const config = await discover(origin)
     await request(config.revocation_endpoint, {
       client_id: session.client_id,
-      token: session.refresh,
-      token_type_hint: 'refresh_token',
+      token: session.refresh || session.access,
+      token_type_hint: session.refresh ? 'refresh_token' : 'access_token',
     })
     await rm(file(origin), { force: true })
   }

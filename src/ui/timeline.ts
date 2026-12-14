@@ -2,6 +2,7 @@ export const timeline = String.raw`
 function taskTimeline(visible){
  const today=bDay(),offset=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10)
  const dates=visible.map(r=>{
+  // start_on is a calendar date in the task's own time zone.
   const end=r.due_at?new Date(r.due_at).toLocaleDateString('sv-SE',{timeZone:r.timezone}):r.due_date
   return {r,end:end||r.start_on,start:r.start_on||end}
  }).filter(x=>x.start).sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end))

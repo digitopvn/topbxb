@@ -1,6 +1,6 @@
 // Served inline so the same page runs on the Worker and the standalone server.
 export const controller = String.raw`
-const byId = id=>document.getElementById(id), main=byId('main'), dialog=document.querySelector('dialog')
+const byId = id=>document.getElementById(id), main=byId('main'), dialog=document.querySelector('dialog[aria-labelledby="modal-title"]')
 const vi=document.documentElement.lang==='vi', t=(vn,en)=>vi?vn:en
 const statuses={
   todo:t('Chờ làm','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
@@ -44,7 +44,7 @@ async function call(name,args={}) {
   const response=await fetch('/v1/tools/'+name,{
     method:'POST',headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
-  })
+  }).catch(()=>{throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
   if(response.status===401){location.assign('/login'); throw Error(t('Đăng nhập lại.','Sign in again.'))}
   let result
   try{result=await response.json()}catch{
@@ -75,9 +75,15 @@ function page() { return location.hash.slice(1).split('?')[0]||'work' }
 function setFilter(key,value) {
   const p=params(); if(value) p.set(key,value); else p.delete(key)
   history.replaceState(null,'','#'+page()+(p.size?'?'+p:''))
+  syncLanguageLink()
+}
+function syncLanguageLink() {
+  const lang=byId('lang')
+  if(lang)lang.href='?lang='+(vi?'en':'vi')+location.hash
 }
 function current() {
   const view=page()
+  if(view==='settings')return 'settings'
   return byId('nav-'+view) && !byId('nav-'+view).hidden ? view : 'settings'
 }
 async function readAll(name,args={}) {
@@ -100,15 +106,18 @@ async function refresh() {
       active('members')?call('members_find').then(d=>d.items):[],
       active('projects')?readAll('projects_list'):[],
       active('customers')?readAll('customers_find'):[],
-      active('tasks')?readAll('tasks_find'):[],
-      active('reports')&&active('tasks')?call('reports_overview',{limit:1}):null,
+      active('tasks')&&active('projects')?readAll('tasks_find'):[],
       active('schedules')?call('schedules_list'):null
     ])
     if(stamp!==revision)return
-    ;[teams,members,projects,customers,tasks,report,schedule]=data
+    ;[teams,members,projects,customers,tasks,schedule]=data
+    report=active('reports')&&active('tasks')&&active('projects')
     me=person; features=flags.items; enabled=active
     admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
     byId('account').textContent=me.name
+    byId('account-role').textContent=roles[me.role]||me.role
+    byId('account-avatar').textContent=me.name.split(/\s+/).filter(Boolean).slice(0,2).map(name=>name[0]).join('').toLocaleUpperCase()||'•'
+    byId('account-link').setAttribute('aria-label',t('Mở cài đặt tài khoản của '+me.name,'Open account settings for '+me.name))
     byId('company').textContent=me.organization
     byId('nav-work').hidden=!active('tasks')
     byId('nav-team').hidden=!active('members')&&!active('teams')
@@ -132,13 +141,22 @@ function render() {
   for(const a of document.querySelectorAll('nav a')) {
     if(a.id==='nav-'+view)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current')
   }
-  byId('lang').href='?lang='+(vi?'en':'vi')+location.hash
+  const accountLink=byId('account-link')
+  if(accountLink){
+    if(view==='settings')accountLink.setAttribute('aria-current','page'); else accountLink.removeAttribute('aria-current')
+  }
+  syncLanguageLink()
   document.title=byId('nav-'+view).textContent+' · TOPBXB'
   const businessRoutes=['calendar','crm','sales','finance','people']
   const more= document.querySelector('.nav-more')
   if(more){
     more.open=!compactNav.matches&&(businessRoutes.includes(view)||view==='settings')
     more.classList.toggle('here',businessRoutes.includes(view)||view==='settings')
+    const summary=more.querySelector('summary')
+    if(summary){
+      if(more.classList.contains('here'))summary.setAttribute('aria-current','page')
+      else summary.removeAttribute('aria-current')
+    }
   }
   main.replaceChildren()
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
@@ -160,11 +178,12 @@ function start() {
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&menu.open&&!dialog.open&&compactNav.matches){menu.open=false;menu.querySelector('summary').focus()}
   })
-  window.addEventListener('hashchange',()=>{dialog.close();render();window.scrollTo(0,0)})
+  bindQuickFinder()
+  window.addEventListener('hashchange',()=>{dialog.close();closeQuickFinder();render();window.scrollTo(0,0)})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
   document.addEventListener('keydown',e=>{
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open && byId('search')){
-      e.preventDefault(); byId('search').focus()
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){
+      e.preventDefault(); openQuickFinder()
     }
   })
   refresh()

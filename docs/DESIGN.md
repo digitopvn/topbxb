@@ -14,3 +14,9 @@ A team member should recognize their organization, see today's next action and u
 The [shared styles](../src/ui/styles.ts) own the spacing scale, system type, 44 px targets, green actions and neutral canvas. Use the [business components](../src/ui/business.ts) for rows, summaries, filters and detail forms. Reserve amber for attention and red for errors or danger. Always include a written status. Rely on size and alignment before adding another panel.
 
 Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line wrapping and handle long names. Format money in VND. Label the time zone where it affects what someone enters. Check dark mode, reduced motion and visible keyboard focus using the [review checklist](REVIEW.md).
+
+## Today and quick find
+
+Show the selected company throughout the journey. Use one set of permitted tasks for the summary, week, project progress, list, board and timeline. Apply text, assignee and project filters before counting. A selected metric or deadline narrows the results. Only open tasks appear on a selected date. The day planner uses the Vietnam clock for timed deadlines. Timeline ranges use the task’s own time zone for both endpoints so a deadline just after midnight stays on its start date. Date-only deadlines keep the task's calendar date.
+
+Support Ctrl or Cmd + K and a visible search control. Vietnamese searches work without accents. Show actions only when they can be used. A shared task can be read-only. Use the current server response to decide which controls to present. Return to the prior control after dismissal.

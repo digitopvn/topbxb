@@ -67,7 +67,7 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   const { client_id } = (await registration.json()) as any
   const code_verifier = randomBytes(40).toString('base64url')
   const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
-  const scope = 'work:read offline_access'
+  const scope = 'work:read work:write events:read org:admin offline_access'
   const authorize =
     metadata.authorization_endpoint +
     '?' +
@@ -94,7 +94,12 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   assert.equal(new URL(consent, origin).pathname, '/consent')
   assert.equal((await send(consent)).status, 200)
   assert.equal((await send(consent, { org: 'unknown', decision: 'allow' })).status, 403)
-  const approve = await send(consent, { org: other.orgId, decision: 'allow' })
+  const approve = await send(consent, {
+    org: other.orgId,
+    decision: 'allow',
+    grant_offline_access: 'yes',
+    grant_unrequested: 'yes',
+  })
   assert.equal(approve.status, 303)
   const callback = new URL(approve.headers.get('location')!)
   assert.equal(callback.origin, new URL(redirect_uri).origin)
@@ -109,7 +114,7 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   const member = await actor('/mcp', token.access_token)
   assert.equal(member?.orgId, other.orgId)
   assert.equal(member?.role, 'member')
-  assert.ok(!member?.scopes.includes('work:write'))
+  assert.deepEqual(member?.scopes.slice().sort(), ['offline_access', 'work:read'])
   assert.equal(await actor('/v1/me', token.access_token), null)
   const refresh = { grant_type: 'refresh_token', refresh_token: token.refresh_token, resource, client_id }
   const rotated = await send(metadata.token_endpoint, refresh)
@@ -135,7 +140,7 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   assert.equal((await send(metadata.token_endpoint, exchange)).status, 400)
 
   async function authorizeCompany(org: string) {
-    const approval = await send(consent, { org, decision: 'allow' })
+    const approval = await send(consent, { org, decision: 'allow', grant_offline_access: 'yes' })
     const code = new URL(approval.headers.get('location')!).searchParams.get('code')!
     assert.ok(code)
     return { ...exchange, code }
@@ -155,7 +160,13 @@ test('Dewee DCR and PKCE bind each opaque grant to the chosen company and resour
   assert.ok(secondaryActor)
   const { connections } = await connectionTools.connections_list.run(env, secondaryActor, {})
   assert.equal(connections.length, 1)
-  const { connection_ref } = connections[0]
+  const { connection_ref, is_current } = connections[0]
+  assert.equal(is_current, true)
+  assert.equal(
+    (await connectionTools.connections_list.run(env, { ...secondaryActor, consentId: undefined }, {}))
+      .connections[0].is_current,
+    false,
+  )
   assert.deepEqual((await connectionTools.connections_list.run(env, other, {})).connections, [])
   for (const wrong of [owner, other]) {
     await assert.rejects(connectionTools.connections_revoke.run(env, wrong, { connection_ref }))
@@ -213,7 +224,11 @@ test('Replacing a consent retires older tokens and unredeemed codes for this cli
         }),
     )
     const consent = request.headers.get('location')!
-    const approval = await send(consent, { org: owner.orgId, decision: 'allow' })
+    const approval = await send(consent, {
+      org: owner.orgId,
+      decision: 'allow',
+      ...Object.fromEntries(scope.split(' ').map((s) => ['grant_' + s, 'yes'])),
+    })
     const code = new URL(approval.headers.get('location')!).searchParams.get('code')!
     assert.ok(code)
     return { client_id, redirect_uri, code_verifier, code, resource, grant_type: 'authorization_code' }
