@@ -128,12 +128,16 @@ test('a failed registration exposes only its stage and never saves a provider re
   const { env, member } = await setup()
   const connect = await personalMcp(env, member)
   env.DEWEE_REMINDER_KEY = crypto.randomUUID()
+  const paths: (string | undefined)[] = []
   let status = 0
   env.DEWEE_REMINDER_ORIGIN = await listenHTTPS(t, (req, res) => {
+    paths.push(req.url)
     if (!status) return res.destroy()
+    if (status === 307 && req.url !== '/private-other') res.setHeader('Location', '/private-other')
     res.writeHead(status).end('provider-private-marker')
   })
   for (const [http, code] of [
+    [307, 'REMINDER_GATEWAY_REFUSED'],
     [403, 'REMINDER_GATEWAY_REFUSED'],
     [200, 'REMINDER_INVALID_RESPONSE'],
     [0, 'REMINDER_GATEWAY_UNREACHABLE'],
@@ -141,6 +145,8 @@ test('a failed registration exposes only its stage and never saves a provider re
     status = http
     const result = await connect('dpr_' + 'y'.repeat(43))
     assert.equal(result.structuredContent.error.code, code)
+    if (http === 307) assert.equal(result.structuredContent.error.details.gateway_status, http)
+    assert.deepEqual([...new Set(paths)], ['/v1/private-reminders/register'])
     assert.ok(!JSON.stringify(result).includes('provider-private-marker'))
   }
   assert.equal(await env.DB.prepare('SELECT count(*) AS n FROM private_reminder_routes').first('n'), 0)

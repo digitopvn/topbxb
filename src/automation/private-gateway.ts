@@ -90,7 +90,8 @@ export async function privateGateway(env: Env, actor: Actor) {
     const send = () =>
       fetch(origin + '/v1/private-reminders/' + path, {
         method: 'POST',
-        redirect: 'error',
+        // Handle 3xx as failure without forwarding credentials or requiring newer Workers flags.
+        redirect: 'manual',
         signal,
         headers: {
           Authorization: 'Bearer ' + token,

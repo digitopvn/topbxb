@@ -34,7 +34,8 @@ export async function dispatch(
     try {
       const response = await fetch(target.url, {
         method: 'POST',
-        redirect: 'error',
+        // Handle 3xx as failure without forwarding credentials or requiring newer Workers flags.
+        redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
         headers: {
           Authorization: 'Bearer ' + target.token,
