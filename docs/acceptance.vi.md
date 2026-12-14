@@ -31,7 +31,15 @@ Dùng dữ liệu giả lập có tiền tố **[THỬ]**. Mỗi bên chọn m�
 
 ## 3. Kiểm tra nhắc việc
 
-Người nhận vào **Cài đặt**, mục **Nhắc việc**, chọn **Bật nhắc việc**, đặt giờ và ngày làm việc rồi xác nhận. Hệ thống có thể bật tính năng cho cả công ty trong khi từng người vẫn cần tự đăng ký nhận tin.
+**Thử trong tin nhắn riêng với trợ lý trước.** Mỗi người tự đăng ký nơi nhận. Nếu làm ở hai công ty, giữ riêng hai kết nối và làm lần lượt cho từng bên.
+
+1. Nhắn “Tôi đang làm ở công ty nào? Kết nối nhắc việc TOPBXB vào tin riêng này cho tôi.” Nếu được yêu cầu xác minh, mở trang trong tin riêng, kiểm tra đúng tài khoản rồi quay lại nhắn **Tiếp tục**.
+2. Đối chiếu công ty, tên miền và kênh nhận. Gửi lệnh xác nhận hiện trong tin riêng. Nếu lỡ đóng tin, nhắn **nhắc việc danh sách**. Mỗi công ty có một dòng riêng.
+3. Nhắn “Bật nhắc việc công ty này qua Discord riêng. Báo việc lúc 8 giờ 30 các ngày trong tuần, giữ yên lặng từ 18 giờ 30 đến 8 giờ sáng theo giờ Việt Nam.” Kiểm tra cả công ty, kênh, giờ và ngày nhận trong câu trả lời.
+4. Nhắn “Tạo một việc [THỬ] chỉ giao cho tôi, đặt hạn sau một giờ.” Thử trong giờ làm việc. Chờ TOPBXB tự gửi lời nhắc. Ghi nhận một tin đúng công ty và đúng việc. Một hẹn giờ do trợ lý tự đặt chỉ kiểm tra được kênh chat.
+5. Tạm dừng lịch của một công ty rồi tạo việc thử khác sắp đến hạn. Kiểm tra bên đó không gửi tin và bên còn lại vẫn hoạt động. Bật lại lịch trong lúc việc còn đến hạn, chờ một tin rồi kiểm tra không có bản thứ hai qua các lần chạy tiếp theo. Lưu trữ riêng công việc thử.
+
+Nếu dùng web, vào **Cài đặt**, mục **Nhắc việc**, chọn **Bật nhắc việc**, đặt giờ và ngày làm việc rồi xác nhận. Xem thêm [cách kết nối và khôi phục trong tin riêng](configuration.vi.md#tự-kết-nối-trong-tin-riêng).
 
 - Bản tin mặc định lúc **08:30**, thứ Hai đến thứ Sáu, giờ Việt Nam. Để thử trong ngày, chọn giờ sau hiện tại khoảng 3–5 phút và trước 18:30. Nếu đã vào giờ yên lặng từ 18:30 đến 08:00, hẹn sáng ngày làm việc kế tiếp.
 - Dùng một việc mở, giao đúng người và chưa hoãn nhắc. Một người chỉ nhận một bản tin mỗi ngày trong mỗi công ty. Nếu đã nhận, đổi giờ trong cùng ngày sẽ không tạo bản tin thứ hai.
