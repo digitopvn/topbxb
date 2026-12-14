@@ -59,11 +59,12 @@ function projectCard(project) {
   const meta=[project.team_name,project.customer_name].filter(Boolean).join(' · ')
   card.append(group('project-card__top',group('name',node('strong',project.name),node('small',meta)),node('span',progress,'inline-status')),
     group('project-card__progress',bar,group('project-card__meta',node('span',stats.total?t(stats.done+'/'+stats.total+' việc hoàn tất',stats.done+'/'+stats.total+' tasks done'):t('Chưa có việc','No tasks yet')),stats.blocked&&node('span',t(stats.blocked+' bị kẹt',stats.blocked+' blocked'),'amber'))))
-  return card
+  const extra=group('b-tools',link(t('Tiến độ','Timeline'),'#work?project='+encodeURIComponent(project.ref)+'&view=timeline'),attachmentButton('project',project))
+  return group('project-wrap',card,extra)
 }
 function focusPanel() {
   const mine=tasks.filter(task=>task.open&&task.assignee_ref===me.member_ref)
-  if(!mine.length)return null
+  if(!mine.length||tasks.length<6||params().size)return null
   const panel=group('panel focus-panel',group('section-heading',group('',node('h2',t('Việc cần chú ý','Your focus')),node('p',t('Việc đang mở của bạn, theo thứ tự hạn chót.','Your open work, ordered by deadline.'))),button(t('Xem tất cả','See all'),()=>{location.hash='work?me=1'})))
   const list=group('list')
   panel.append(list)
@@ -90,7 +91,7 @@ function workView(top) {
     main.append(empty)
     return
   }
-  const p=params(),board=p.get('view')==='board'
+  const p=params(),mode=['board','timeline'].includes(p.get('view'))?p.get('view'):'list',board=mode==='board'
   const result=group('results')
   const search=node('input')
   search.id='search'; search.type='search';search.value=p.get('q')||''
@@ -102,9 +103,9 @@ function workView(top) {
   },p.has('me')?'selected':'')
   mine.setAttribute('aria-pressed',String(p.has('me')))
   const switcher=group('switch')
-  for(const [key,name] of [['list',t('Danh sách','List')],['board',t('Bảng','Board')]]){
-    const option=button(name,()=>{setFilter('view',key);render()},board===(key==='board')?'selected':'')
-    option.setAttribute('aria-pressed',String(board===(key==='board')))
+  for(const [key,name] of [['list',t('Danh sách','List')],['board',t('Bảng','Board')],['timeline',t('Tiến độ','Timeline')]]){
+    const option=button(name,()=>{setFilter('view',key);render()},mode===key?'selected':'')
+    option.setAttribute('aria-pressed',String(mode===key))
     switcher.append(option)
   }
   function redraw(){
@@ -116,7 +117,7 @@ function workView(top) {
     if(!visible.length){
       result.append(group('empty',node('h2',t('Không tìm thấy công việc','No matching tasks')),
         button(t('Xóa bộ lọc','Clear filters'),()=>{location.hash='work'})))
-    }else if(!board){
+    }else if(mode==='timeline'){result.append(taskTimeline(visible))}else if(!board){
       const list=group('list',group('row header',...[t('Công việc','Task'),t('Trạng thái','Status'),t('Phụ trách','Assignee'),t('Hạn chót','Deadline')].map(s=>node('span',s))))
       for(const task of visible)list.append(taskRow(task,false))
       result.append(list)
@@ -138,6 +139,8 @@ function workView(top) {
   redraw()
 }
 function directory(view,top) {
+  const csv=view==='customers'&&csvButton('customers')
+  if(csv)top.append(csv)
   const action=createAction(view)
   if(action)top.append(action)
   const row=(label,meta,control)=>group('entry',group('name',node('strong',label),node('small',meta)),control)
@@ -156,7 +159,11 @@ function directory(view,top) {
       const list=group('list')
       for(const item of visible) {
         let meta,control
-        if(view==='customers')meta=[item.owner_name,item.email,item.next_step].filter(Boolean).join(' · ')
+        if(view==='customers'){
+          meta=[item.owner_name,item.phone,item.email,item.next_step].filter(Boolean).join(' · ')
+          control=group('b-tools',attachmentButton('customer',item),enabled('crm')&&link(t('Chăm sóc','Follow up'),'#crm?q='+encodeURIComponent(item.name)),
+          (admin||manager&&item.owner_ref===me.member_ref)&&button(t('Sửa','Edit'),()=>contactForm(item)))
+        }
         else if(admin&&members.length)control=button(t('Thêm thành viên','Add member'),()=>addMember(item))
         list.append(row(item.name,meta,control))
       }

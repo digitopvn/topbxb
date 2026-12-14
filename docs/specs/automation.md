@@ -18,7 +18,11 @@ Keep the `FILES` bucket private. Use `work:write` and call `files_prepare_upload
 
 With `work:read`, use `files_list`, then `files_open` and GET the returned `download_path`. A second link helps discovery for people who already have source access. Losing that access also blocks old paths. A downloaded copy remains outside TOPBXB's control.
 
+Open **Files** on a customer, project or task. `files_list` returns `can_upload` and `can_version` for this caller. Only the original uploader with current write rights can create a version from the original record. A secondary link grants no extra rights. Close Files to return to an unfinished task form.
+
 ## Import and reconcile
+
+Use **Import / export CSV** in Customers or Customer care. Choose a stable source name, download the header template, check the preview totals, then confirm once. Reuse the source when continuing the same import. The export includes fields for review and has a different schema from the template.
 
 Only owners or admins with `org:admin` can import or export. Back up live data before a batch. Use `imports_template` for each [CSV format](../../src/automation/csv-rows.ts) in order. Members become pending member invitations without outgoing email. Invitees must sign in before receiving assignments. Create teams separately.
 

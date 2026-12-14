@@ -27,7 +27,7 @@ Open **Calendar → Content calendar** or use `briefs_create` and `briefs_list`.
 the project, provider, destination, accountable person and content to review. Its safe path is
 **draft → review → approved → claimed → recorded**. The manager approves the exact version in
 a private hosted review; the assignee confirms before claiming it. Record only the provider's
-receipt after completion. A lost claim is **unknown delivery**: check the provider using the
+receipt after completion. Use **Copy review link** to share a specific version privately with an authorized reviewer. An assignee can reopen a claimed plan and use **Check handoff** (`briefs_resume`) to recover the original delivery key. A lost claim is **unknown delivery**: check the provider using the
 delivery key before retrying, then record an existing receipt if it was delivered.
 
 Editing destination or release copy requires returning the brief to draft and reviewing it

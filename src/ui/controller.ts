@@ -60,9 +60,9 @@ async function call(name,args={}) {
     }
     const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
-    if(field&&name)throw Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.')
-    if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Error(e.message)
-    throw Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.'))
+    if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code})
+    if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
+    throw Object.assign(Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code})
   }
   return result.data
 }

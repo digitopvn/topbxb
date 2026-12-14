@@ -120,6 +120,9 @@ label input,label select{width:100%;font-weight:400;font-size:var(--input)}
 .stat-card{display:grid;gap:var(--s2);background:linear-gradient(135deg,var(--base),var(--wash))}
 .stat-value{font-size:1.65rem;line-height:1.1;font-weight:750;letter-spacing:-.04em}
 .stat-label{font-size:var(--tiny);color:var(--muted)}
+.project-wrap{display:grid;align-content:start;gap:var(--s2);min-width:0}
+.project-wrap .b-tools{justify-content:flex-end;gap:var(--s4)}
+.entry:has(.b-tools){flex-wrap:wrap}.entry .b-tools{gap:var(--s3)}
 .project-card{display:grid;gap:var(--s3);text-align:left;width:100%;font-weight:inherit}
 .project-card__top,.project-card__meta{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3)}
 .project-card__meta{font-size:var(--tiny);color:var(--muted);align-items:center}
@@ -158,7 +161,7 @@ label input,label select{width:100%;font-weight:400;font-size:var(--input)}
   .overview{grid-template-columns:repeat(3,1fr)}.meter{grid-column:1/-1}
   .metric{border:0;padding:0}.top button{padding-inline:var(--s3)}
   .tools{gap:var(--s2)}.tools input{font-size:var(--input);flex-basis:100%}.tools select{max-width:52%}
-  .switch{margin:0}.row{grid-template-columns:1fr auto;gap:var(--s2);padding:var(--s4)}
+  .switch{margin:0;max-width:100%;flex-wrap:wrap}.switch button{flex:auto;padding-inline:var(--s2)}.row{grid-template-columns:1fr auto;gap:var(--s2);padding:var(--s4)}
   .person{font-size:var(--tiny)}.header{display:none}.badge{justify-self:end}
   .empty{padding:var(--s7) var(--s4)}.steps{display:grid;justify-self:center;gap:var(--s3)}
   .entry{flex-wrap:wrap}.panel{padding:var(--s4)}.panel .tools{gap:var(--s3)}

@@ -39,7 +39,7 @@ export const purchaseTools = {
     },
   ),
   purchases_update: finance(
-    'Approve, record an order, receive part or all by VND value, or cancel before receipt. No external action.',
+    'Approve, record an order, receive by delivery reference (omit amount for the remaining VND value), or cancel before receipt. No external action.',
     {
       purchase_ref: ref,
       ...version,
@@ -60,7 +60,10 @@ export const purchaseTools = {
           b.id,
         ).first<string>('date')) ?? b.date
       const date = p.date ?? last
-      if (date < last) invalid(a, 'Choose a date on or after the last step.', 'Chọn ngày từ lần cập nhật trước trở đi.')
+      if (date < last)
+        invalid(a, 'Choose a date on or after the last step.', 'Chọn ngày từ lần cập nhật trước trở đi.')
+      if (p.action === 'receive' && !p.reference)
+        invalid(a, 'Enter the delivery receipt reference.', 'Nhập số phiếu nhận hàng.')
       if (p.action !== 'receive' && (p.amount !== undefined || p.reference))
         invalid(a, 'Only a receipt takes a value and reference.', 'Chỉ nhập giá trị và số phiếu khi nhận hàng.')
       const allowed = {

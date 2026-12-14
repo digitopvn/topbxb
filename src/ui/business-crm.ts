@@ -9,6 +9,8 @@ async function crmPage(root,top) {
   field('name',name),field('phone',t('Điện thoại','Phone'),'tel','',false),field('email','Email','email','',false),
   field('source',source,'text','',false),field('next_step',next,'text','',false),field('next_on',date,'date','',false)
  ],(v,w)=>w('leads_create',v))
+ const csv=csvButton('leads')
+ if(csv)top.append(csv)
  if(manager)top.append(button(t('+ Khách tiềm năng','+ Add lead'),add,'primary'))
  const update=r=>{
   const inputs=data.fields.map((f,i)=>{

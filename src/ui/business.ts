@@ -1,3 +1,6 @@
+import { timeline, timelineStyles } from './timeline.js'
+import { csvView } from './business-csv.js'
+import { filesView } from './business-files.js'
 import { crmView } from './business-crm.js'
 import { calendarView } from './business-calendar.js'
 import { peopleView } from './business-people.js'
@@ -53,7 +56,7 @@ async function businessView(view,top){
 }
 ` +
   '\ndocument.head.append(node("style",' +
-  JSON.stringify(businessStyles) +
+  JSON.stringify(businessStyles + timelineStyles) +
   '));\n' +
   '\n' +
   salesView +
@@ -66,4 +69,10 @@ async function businessView(view,top){
   '\n' +
   calendarView +
   '\n' +
-  crmView
+  crmView +
+  '\n' +
+  timeline +
+  '\n' +
+  filesView +
+  '\n' +
+  csvView

@@ -90,14 +90,50 @@ async function contentPage(root,top){
   ],(v,w)=>w(r?'briefs_update':'briefs_create',{...v,scheduled_at:bIso(v.scheduled_at),...(r?{brief_ref:r.ref,expected_version:r.version}:{})}))
  }
  if(canEdit&&projects.length)top.append(button(t('+ Lên lịch','+ Plan content'),()=>edit(),'primary'))
+ function copyAction(label,value){
+  const status=node('small');status.setAttribute('role','status')
+  const control=button(label,async()=>{
+   try{await navigator.clipboard.writeText(value);status.textContent=t('Đã sao chép.','Copied.')}
+   catch{
+    const input=node('input');input.readOnly=true;input.value=value;input.setAttribute('aria-label',label)
+    status.replaceChildren(node('span',t('Chọn Sao chép trên thiết bị.','Use Copy on your device.')),input)
+    input.select()
+   }
+  })
+  return group('b-detail',control,status)
+ }
+ function recover(r){
+  const detail=group('b-detail')
+  const control=button(t('Kiểm tra bàn giao','Check handoff'),async()=>{
+   control.disabled=true
+   try{
+    const response=await call('briefs_resume',{brief_ref:r.ref})
+    const h=response.handoff
+    if(r.version!==response.version)throw Error(t('Kế hoạch đã thay đổi. Tải lại để kiểm tra.','The plan changed. Refresh before continuing.'))
+    detail.replaceChildren(node('strong',t('Chưa rõ kết quả gửi','Delivery unconfirmed')),node('p',response.next_step),
+     node('small',t('Nơi nhận · ','Destination · ')+h.destination),
+     copyAction(t('Sao chép mã đối chiếu','Copy delivery key'),h.deduplication_key))
+   }catch(e){detail.replaceChildren(node('p',e.message,'red'))}
+   finally{control.disabled=false}
+  })
+  detail.setAttribute('aria-live','polite')
+  return group('b-detail',control,detail)
+ }
  let review
  const show=r=>{
  const summary=[r.destination,channels.find(x=>x[0]===r.provider)[1],bDate(r.scheduled_at,true),r.assignee_name].filter(Boolean).join(' · ')
  const step=action=>button(actions[action],()=>openForm(actions[action],[group('b-detail',node('strong',r.title),node('p',summary),node('p',r.body)),
   action==='record'&&field('receipt',t('Mã biên nhận từ nơi gửi','Provider receipt')),
   node('p',t('Bước này chỉ cập nhật kế hoạch, không gửi ra ngoài.','This only updates the plan. Nothing will be sent.'))],
-  (v,w)=>w('briefs_advance',{brief_ref:r.ref,expected_version:r.version,action,...v,...(['approve','claim'].includes(action)?{confirm:true}:{})}),actions[action]))
+  async(v,w)=>{
+   const result=await w('briefs_advance',{brief_ref:r.ref,expected_version:r.version,action,...v,...(['approve','claim'].includes(action)?{confirm:true}:{})})
+   if(result.handoff)return {summary:t('Đã nhận việc. Mở kế hoạch và chọn “Kiểm tra bàn giao” trước khi gửi.','Claimed. Open the plan and check the handoff before sending.')}
+   if(result.review_url)return {summary:t('Đã gửi duyệt. Mở kế hoạch để sao chép liên kết duyệt.','Submitted. Open the plan to copy the review link.')}
+   return result
+  },actions[action]))
  const view=()=>openForm(r.title,[group('b-detail',node('small',r.project_name),node('p',summary),node('p',r.body),r.receipt&&node('small',r.receipt)),
+  r.review_url&&copyAction(t('Sao chép liên kết duyệt','Copy review link'),r.review_url),
+  canEdit&&r.mine&&r.status==='claimed'&&recover(r),
   manager&&members.length>0&&!['delivered','cancelled'].includes(r.status)&&button(t('Bàn giao công việc','Reassign'),()=>openForm(r.title,[field('assignee_ref',t('Người tiếp nhận','Assign to'),choices(members)),node('p',r.status==='claimed'?t('Kiểm tra biên nhận trước khi thử gửi lại.','Check delivery before retrying.'):t('Cần duyệt lại sau khi đổi người.','This returns to draft for another review.'))],(v,w)=>w('briefs_reassign',{...v,brief_ref:r.ref,expected_version:r.version}))),
   canEdit&&group('b-tools',r.status==='draft'&&(r.mine||r.created_by_me)&&button(t('Sửa','Edit'),()=>edit(r)),r.status==='draft'&&(r.mine||r.created_by_me)&&step('submit'),
   manager&&r.status==='review'&&step('approve'),manager&&r.status==='review'&&step('return'),r.status==='approved'&&r.mine&&step('claim'),

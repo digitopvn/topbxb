@@ -38,7 +38,9 @@ test('Cash is counted once, invoice balances are historical and only a reconcile
   await assert.rejects(call('cash_record', { ...receipt, expected_version: 2, amount: 10 }), {
     code: 'VERSION_CONFLICT',
   })
-  await assert.rejects(call('cash_record', { ...receipt, reference: 'new', amount: 10 }), { code: 'VERSION_CONFLICT' })
+  await assert.rejects(call('cash_record', { ...receipt, reference: 'new', amount: 10 }), {
+    code: 'VERSION_CONFLICT',
+  })
   await assert.rejects(call('cash_record', { ...receipt, reference: 'new', expected_version: 2 }), {
     code: 'INVALID_INPUT',
   })
@@ -51,7 +53,10 @@ test('Cash is counted once, invoice balances are historical and only a reconcile
     expected_version: 2,
   })
   const dec = await call('finance_report', { period, statement_net: 490 })
-  assert.deepEqual([dec.inflow, dec.cash_in, dec.cash_out, dec.receivable, dec.difference], [500, 600, 100, 500, 10])
+  assert.deepEqual(
+    [dec.inflow, dec.cash_in, dec.cash_out, dec.receivable, dec.difference],
+    [500, 600, 100, 500, 10],
+  )
   const close = { period, expected_version: 0, closed: true, statement_net: 500 }
   await assert.rejects(call('finance_period_set', { ...close, statement_net: 490 }), { code: 'INVALID_INPUT' })
   await call('finance_period_set', close)
@@ -66,8 +71,16 @@ test('Cash is counted once, invoice balances are historical and only a reconcile
   await assert.rejects(call('finance_period_set', { period, expected_version: 1, closed: false }), {
     code: 'INVALID_INPUT',
   })
-  await call('finance_period_set', { period, expected_version: 1, closed: false, reason: 'Verify previous statement' })
-  assert.equal(await env.DB.prepare("SELECT count(*) n FROM audit_events WHERE action='cash_record'").first('n'), 3)
+  await call('finance_period_set', {
+    period,
+    expected_version: 1,
+    closed: false,
+    reason: 'Verify previous statement',
+  })
+  assert.equal(
+    await env.DB.prepare("SELECT count(*) n FROM audit_events WHERE action='cash_record'").first('n'),
+    3,
+  )
 })
 
 test('Approvals cover the whole request. Partial receipts cap supplier bills and keep versioned terms.', async () => {
@@ -88,6 +101,12 @@ test('Approvals cover the whole request. Partial receipts cap supplier bills and
   await assert.rejects(call('purchases_update', { ...update, action: 'receive' }), { code: 'INVALID_INPUT' })
   await call('purchases_update', update)
   await call('purchases_update', { ...update, expected_version: 2, action: 'order' })
+  await assert.rejects(
+    call('purchases_update', { ...update, expected_version: 3, action: 'receive', amount: 600 }),
+    {
+      code: 'INVALID_INPUT',
+    },
+  )
   await call('purchases_update', {
     ...update,
     expected_version: 3,
@@ -95,6 +114,16 @@ test('Approvals cover the whole request. Partial receipts cap supplier bills and
     reference: 'Delivery A',
     amount: 600,
   })
+  await assert.rejects(
+    call('purchases_update', {
+      ...update,
+      expected_version: 4,
+      action: 'receive',
+      reference: 'Delivery A',
+      amount: 200,
+    }),
+    { code: 'VERSION_CONFLICT' },
+  )
   const payable = { ...bill, purchase_ref, direction: 'payable', amount: 400 }
   await call('invoices_create', payable)
   await assert.rejects(call('invoices_create', { ...payable, number: 'I-02' }), { code: 'VERSION_CONFLICT' })
@@ -141,9 +170,12 @@ test('One cash movement splits exactly across centers, and revoked project acces
   await call('features_set', { feature: 'projects', enabled: false })
   assert.equal((await call('finance_report', { period })).expenses, 0)
   assert.equal((await call('finance_list', { kind: 'cash' })).items.length, 0)
-  await assert.rejects(call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: 0 }), {
-    code: 'VERSION_CONFLICT',
-  })
+  await assert.rejects(
+    call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: 0 }),
+    {
+      code: 'VERSION_CONFLICT',
+    },
+  )
   await env.DB.prepare('UPDATE memberships SET active=0 WHERE user_id=?').bind(owner.userId).run()
   await assert.rejects(call('finance_report', { period }), { code: 'FORBIDDEN' })
 })
@@ -171,9 +203,12 @@ test('Sales installments cannot overbill one order, even with concurrent request
   await assert.rejects(call('orders_update', cancel), { code: 'INVALID_INPUT' })
   await call('features_set', { feature: 'sales', enabled: false })
   assert.equal((await call('finance_report', { period })).receivable, 0)
-  await assert.rejects(call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: 0 }), {
-    code: 'VERSION_CONFLICT',
-  })
+  await assert.rejects(
+    call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: 0 }),
+    {
+      code: 'VERSION_CONFLICT',
+    },
+  )
   await call('features_set', { feature: 'sales', enabled: true })
   const active = (await call('finance_list', { kind: 'invoice' })).items.find(
     (item: { status: string }) => item.status === 'open',

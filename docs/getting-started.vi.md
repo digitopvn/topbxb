@@ -13,9 +13,15 @@ Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu ngh
 
 ## Nếu bạn nhận việc
 
-Mở **Công việc** hoặc hỏi “Hôm nay tôi cần làm gì?”. Báo kết quả bằng câu ngắn, chẳng hạn “Bản dựng đã xong 80%, đang chờ khách duyệt”. Khi chốt việc, đánh dấu hoàn thành. Phần trăm cập nhật cho một việc khác với tỷ lệ việc con đã hoàn thành.
+Mở **Hôm nay** hoặc hỏi “Hôm nay tôi cần làm gì?”. Báo kết quả bằng câu ngắn, chẳng hạn “Bản dựng đã xong 80%, đang chờ khách duyệt”. Khi chốt việc, đánh dấu hoàn thành. Phần trăm cập nhật cho một việc khác với tỷ lệ việc con đã hoàn thành.
 
 Trong **Cài đặt**, bật bản tin cá nhân nếu muốn. Mặc định gửi lúc 08:30 ngày làm việc theo giờ Việt Nam. Có thể tạm dừng bất kỳ lúc nào. Nếu đổi công ty ở tab khác, tải lại để thấy dữ liệu hiện hành.
+
+## Khi cần xem tiến độ hoặc chuyển dữ liệu
+
+Trong **Hôm nay**, lọc theo dự án rồi chọn **Bảng** để xem việc đang kẹt hoặc **Tiến độ** để xem lịch hai tuần. Chọn một công việc để đổi ngày bắt đầu, hạn chót hay người phụ trách. Mở **Tệp** để tải tài liệu lên, sau đó quay lại biểu mẫu đang viết.
+
+Ở **Khách hàng** hoặc **Chăm sóc khách hàng**, chủ công ty và quản trị viên có thể chọn **Nhập / xuất CSV**. Sao lưu trước khi nhập. Tải mẫu, giữ cùng tên nguồn qua các lần nhập, chọn tối đa 25 dòng dữ liệu rồi kiểm tra số hồ sơ mới và dòng bỏ qua. Chỉ bấm xác nhận khi đã đúng công ty và số lượng. Tệp xuất dành cho đối soát, có thêm cột so với mẫu nhập.
 
 ## Bốn câu hỏi dùng ngay
 

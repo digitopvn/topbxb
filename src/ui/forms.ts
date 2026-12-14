@@ -96,18 +96,28 @@ function newProject() {
     ],'',false)
   ],(v,write)=>write('projects_create',v))
 }
+function contactForm(r) {
+ const canAssign=admin&&members.length&&(!r.owner_ref||members.some(x=>x.ref===r.owner_ref))
+ const owner=canAssign&&field('owner_ref',t('Phụ trách','Owner'),[['',t('Chưa giao','Unassigned')],...choices(members.filter(x=>x.role!=='viewer'))],r.owner_ref,false)
+ let change=false
+ if(owner)owner.lastChild.onchange=()=>{change=true}
+ openForm(r.name,[field('name',t('Tên','Name'),'text',r.name),field('phone',t('Điện thoại','Phone'),'tel',r.phone||'',false),
+ field('email','Email','email',r.email||'',false),owner,bText('next_step',t('Việc tiếp theo','Next step'),r.next_step||'',false)],
+ (v,w)=>w('customers_update',{...v,customer_ref:r.ref,expected_version:r.version,owner_ref:change?(v.owner_ref||null):undefined,email:v.email||null,phone:v.phone||null,next_step:v.next_step||null}))
+}
 function newTask() {
   const pool=members.filter(r=>r.role!=='viewer')
   openForm(t('Tạo công việc','Create task'),[
     field('title',t('Tên công việc','Task name')),
     field('project_ref',t('Dự án','Project'),choices(projects),params().get('project')),
     pool.length&&field('assignee_ref',t('Phụ trách','Assignee'),[['',t('Chưa giao','Unassigned')],...choices(pool)],me.member_ref,false),
+    field('start_on',t('Bắt đầu','Start date'),'date','',false),
     field('due_date',t('Hạn chót','Due date'),'date','',false)
   ],(v,write)=>write('tasks_create',v))
 }
 function editTask(task) {
   const context=node('p',[task.project_name,task.assignee_name,due(task)].filter(Boolean).join(' · '))
-  if(!canEdit)return openForm(task.title,[context,node('p',statuses[task.status]),task.blocker&&node('p',task.blocker)])
+  if(!canEdit)return openForm(task.title,[context,attachmentButton('task',task),node('p',statuses[task.status]),task.blocker&&node('p',task.blocker)])
   const status=field('status',t('Trạng thái','Status'),Object.entries(statuses).filter(([s])=>s!=='cancelled'||task.status===s),task.status)
   const blocker=field('blocker',t('Vướng mắc','What is blocking this task?'),'text',task.blocker||'')
   const progress=field('progress',t('Tiến độ (%)','Progress (%)'),'number',task.progress??0)
@@ -124,8 +134,14 @@ function editTask(task) {
     [['',t('Chưa giao','Unassigned')],...choices(people)],task.assignee_ref,false)
   let changed=false
   if(assignee)assignee.lastChild.onchange=()=>{changed=true}
-  openForm(task.title,[context,status,progress,blocker,assignee,field('note',t('Ghi chú','Note'),'text','',false)],
+  const start=manager&&field('start_on',t('Bắt đầu','Start date'),'date',task.start_on||'',false)
+  const end=manager&&!task.due_at&&field('due_date',t('Hạn chót','Due date'),'date',task.due_date||'',false)
+  let startChanged=false,endChanged=false
+  if(start)start.lastChild.onchange=()=>{startChanged=true}
+  if(end)end.lastChild.onchange=()=>{endChanged=true}
+  openForm(task.title,[context,status,progress,blocker,assignee,start,end,attachmentButton('task',task),field('note',t('Ghi chú','Note'),'text','',false)],
     (values,write)=>write('tasks_update',{task_ref:task.ref,expected_version:task.version,...values,
+      start_on:startChanged?(values.start_on||null):undefined,due_date:endChanged?(values.due_date||null):undefined,
       assignee_ref:changed?(values.assignee_ref||null):undefined,
       progress:values.progress?Number(values.progress):undefined}))
 }
