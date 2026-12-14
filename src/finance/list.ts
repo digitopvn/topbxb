@@ -17,9 +17,9 @@ const sources = {
   invoice: `SELECT i.id ref,i.name,i.version,i.date,substr(i.date,1,7) period,i.due_date,i.direction,i.party,i.amount,i.paid,
     CASE WHEN i.void_reason IS NOT NULL THEN 0 ELSE i.amount-i.paid END outstanding,
     CASE WHEN i.void_reason IS NOT NULL THEN 'void' WHEN i.paid=i.amount THEN 'paid' WHEN i.paid>0 THEN 'partial' ELSE 'open' END status,
-    i.void_reason,i.vendor_id vendor_ref,i.purchase_id purchase_ref,i.order_id order_ref,i.center_id center_ref,c.name center
+    i.void_reason,i.void_date,i.vendor_id vendor_ref,i.purchase_id purchase_ref,i.order_id order_ref,i.center_id center_ref,c.name center
     FROM invoices i JOIN centers c ON c.id=i.center_id`,
-  cash: `SELECT m.id ref,m.name,1 version,m.date,substr(m.date,1,7) period,m.direction,m.amount,m.note,
+  cash: `SELECT m.id ref,m.name,m.version,m.reversal_of original_ref,m.original_name,m.date,substr(m.date,1,7) period,m.direction,m.amount,m.note,
     m.invoice_id invoice_ref,i.name invoice, i.direction invoice_direction,
     CASE WHEN ? AND NOT EXISTS(SELECT 1 FROM feature_overrides WHERE org_id=m.org_id AND feature='files' AND enabled=0)
       AND EXISTS(SELECT 1 FROM files WHERE org_id=m.org_id AND id=m.file_id AND status='ready') THEN m.file_id END file_ref,

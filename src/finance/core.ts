@@ -69,8 +69,12 @@ export function query(e: Env, a: Actor, sql: string, ...params: unknown[]) {
     WHERE center_id IN (SELECT id FROM centers) AND (vendor_id IS NULL OR vendor_id IN (SELECT id FROM vendors))
     AND (purchase_id IS NULL OR purchase_id IN (SELECT id FROM purchases))
     AND (order_id IS NULL OR order_id IN (SELECT id FROM orders_live))),
-  cash AS MATERIALIZED (SELECT m.* FROM finance_cash m JOIN principal USING(org_id)
-    WHERE (invoice_id IS NULL OR invoice_id IN (SELECT id FROM invoices))
+  cash AS MATERIALIZED (SELECT m.*,prior.direction original_direction,prior.name original_name,
+    CASE WHEN EXISTS(SELECT 1 FROM finance_cash correction WHERE correction.org_id=m.org_id AND correction.reversal_of=m.id)
+      THEN 2 ELSE 1 END version
+    FROM finance_cash m JOIN principal USING(org_id)
+    LEFT JOIN finance_cash prior ON prior.org_id=m.org_id AND prior.id=m.reversal_of
+    WHERE (m.invoice_id IS NULL OR m.invoice_id IN (SELECT id FROM invoices))
     AND NOT EXISTS(SELECT 1 FROM finance_allocations x WHERE x.org_id=m.org_id AND x.cash_id=m.id
       AND x.center_id NOT IN (SELECT id FROM centers))),
   periods AS (SELECT x.* FROM finance_periods x JOIN principal USING(org_id)
@@ -79,7 +83,7 @@ export function query(e: Env, a: Actor, sql: string, ...params: unknown[]) {
   ).bind(a.orgId, a.userId, a.role, a.orgId, ...p.params, ...c.params, ...params)
 }
 
-type Source = 'centers' | 'vendors' | 'orders_live' | 'purchases' | 'invoices'
+type Source = 'centers' | 'vendors' | 'orders_live' | 'purchases' | 'invoices' | 'cash'
 export async function resolve(e: Env, a: Actor, source: Source, key: string) {
   const row = await query(
     e,

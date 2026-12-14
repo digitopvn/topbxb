@@ -1,3 +1,4 @@
+import { goalsTools } from './goals/index.js'
 import { attendanceTools } from './attendance/index.js'
 import { calendarTools } from './calendar/index.js'
 import { financeTools } from './finance/index.js'
@@ -15,6 +16,7 @@ import { admin } from './work/access.js'
 
 const domain: Record<string, Tool> = {
   ...organizationTools,
+  ...goalsTools,
   ...attendanceTools,
   ...calendarTools,
   ...financeTools,

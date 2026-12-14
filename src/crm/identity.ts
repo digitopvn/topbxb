@@ -71,9 +71,10 @@ export const identityTools = {
         invalid(a, 'Pick two matching customers.', 'Hãy chọn hai hồ sơ trùng thông tin.')
       const guard = {
         sql: `NOT EXISTS(SELECT 1 FROM crm_duplicates WHERE org_id=? AND canonical_id=?)
+ AND NOT EXISTS(SELECT 1 FROM finance_vendors WHERE org_id=? AND customer_id=?)
  AND NOT EXISTS(SELECT 1 FROM sales_records WHERE org_id=? AND customer_id=? AND archived=0)
  AND NOT EXISTS(SELECT 1 FROM projects WHERE org_id=? AND customer_id=? AND archived=0)`,
-        params: [a.orgId, drop.id, a.orgId, drop.id, a.orgId, drop.id],
+        params: [a.orgId, drop.id, a.orgId, drop.id, a.orgId, drop.id, a.orgId, drop.id],
       }
       await mutate(
         e,

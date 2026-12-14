@@ -20,4 +20,6 @@ The `attendance` and `payroll` switches are separate. Administrators manage them
 
 Personal reads use `work:read`, personal shift writes use `work:write`. Each list defaults to the caller and the current Vietnam month. Other employees' records require administrator or owner authority with `org:admin`, plus the list or shift scope where applicable. For organization review choose a person by name or set `all_members` to true. Ordinary employees see only their own locked pay statements through `payroll_list`. Administrators cannot approve their own hours or finalize their own pay unless they own the organization.
 
+After an employee leaves, authorized administrators can still look up and review existing shifts, correct hours and settle the final pay statement. Offboarding blocks new shifts for that employee and revokes their own access. The owner can reopen a locked statement for correction without reinstating the employee.
+
 Verify two periods against approved records before operational use. Compare cross-month minutes, hourly rates, adjustments, total amounts and each employee's private view. Preserve original records when correcting a discrepancy. See the [operation catalog](../../src/catalog.ts) and [workflow tests](../../tests/attendance.test.ts).

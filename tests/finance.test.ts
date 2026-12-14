@@ -55,6 +55,7 @@ test('Cash is counted once, invoice balances are historical and only a reconcile
   const close = { period, expected_version: 0, closed: true, statement_net: 500 }
   await assert.rejects(call('finance_period_set', { ...close, statement_net: 490 }), { code: 'INVALID_INPUT' })
   await call('finance_period_set', close)
+  assert.equal((await call('finance_report', { period: '2026-11' })).locked_by_later, true)
   await assert.rejects(call('cash_record', { ...receipt, amount: 500, reference: 'new', expected_version: 3 }), {
     code: 'VERSION_CONFLICT',
   })
@@ -170,10 +171,46 @@ test('Sales installments cannot overbill one order, even with concurrent request
   await assert.rejects(call('orders_update', cancel), { code: 'INVALID_INPUT' })
   await call('features_set', { feature: 'sales', enabled: false })
   assert.equal((await call('finance_report', { period })).receivable, 0)
+  await assert.rejects(call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: 0 }), {
+    code: 'VERSION_CONFLICT',
+  })
   await call('features_set', { feature: 'sales', enabled: true })
   const active = (await call('finance_list', { kind: 'invoice' })).items.find(
     (item: { status: string }) => item.status === 'open',
   )
   await call('invoices_void', { invoice_ref: active.ref, expected_version: 1, reason: 'Cancelled order' })
   assert.equal((await call('orders_update', cancel)).status, 'cancelled')
+})
+
+test('A closed split expense is reversed once, with matching allocations in the new period', async () => {
+  const { call } = await office()
+  await call('cost_centers_create', { name: 'Studio' })
+  const original = await call('cash_record', {
+    date,
+    direction: 'expense',
+    amount: 700,
+    reference: 'Expense',
+    allocations: [
+      { center_ref, amount: 425 },
+      { center_ref: 'Studio', amount: 275 },
+    ],
+  })
+  await call('finance_period_set', { period, expected_version: 0, closed: true, statement_net: -700 })
+  const correction = {
+    date: '2027-01-01',
+    cash_ref: original.ref,
+    expected_version: 1,
+    direction: 'refund',
+    amount: 700,
+    note: 'Duplicate',
+  }
+  const attempts = await Promise.allSettled(
+    ['R1', 'R2'].map((reference) => call('cash_record', { ...correction, reference })),
+  )
+  assert.equal(attempts.filter((x) => x.status === 'fulfilled').length, 1)
+  assert.equal((await call('finance_report', { period })).expenses, 700)
+  const report = await call('finance_report', { period: '2027-01', center_ref })
+  assert.deepEqual([report.net, report.expenses, report.inflow, report.cash_in], [425, -425, 0, 425])
+  const rows = await call('finance_list', { kind: 'cash', period: '2027-01' })
+  assert.equal(rows.items[0].original_ref, original.ref)
 })

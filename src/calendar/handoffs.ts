@@ -1,3 +1,4 @@
+import { reviewer, reviewUrl, requireReview, handoff } from './consent.js'
 import { z } from 'zod'
 import { AppError, mutate, type Env, type Actor } from '../shared.js'
 import {
@@ -114,7 +115,13 @@ export const briefTools = {
     false,
     async (e, a, p) => {
       const project = p.project_ref ? await getVisibleEntity(e, a, 'project', p.project_ref) : null
-      return paginate(await drafts(e, a, undefined, project?.id), p)
+      const result = paginate(await drafts(e, a, undefined, project?.id), p)
+      return {
+        ...result,
+        items: result.items.map((b) =>
+          b.status === 'review' ? { ...b, review_url: reviewUrl(e, b.ref, b.version) } : b,
+        ),
+      }
     },
   ),
   briefs_update: tool(
@@ -153,9 +160,74 @@ export const briefTools = {
       return { ref: b.ref, status: 'draft', version: b.version + 1 }
     },
   ),
+  briefs_resume: tool(
+    'campaigns',
+    'Recover a claimed handoff privately as the assignee. Check the provider using the delivery key before any retry. Never assume it was not delivered.',
+    { brief_ref: ref },
+    false,
+    async (e, a, p) => {
+      const b = await one(e, a, p.brief_ref)
+      if (!b.mine || b.status !== 'claimed' || a.role === 'viewer' || !a.scopes.includes('work:write')) denied(a)
+      const guard = await reviewer(e, a, b)
+      if (
+        !(await e.DB.prepare('SELECT 1 FROM projects p WHERE p.id=? AND p.archived=0 AND ' + guard.sql)
+          .bind(b.project_ref, ...guard.params)
+          .first())
+      )
+        denied(a)
+      return {
+        ref: b.ref,
+        version: b.version,
+        delivery: 'unknown',
+        handoff: handoff(b),
+        next_step: local(
+          a,
+          'Check provider history before retrying. Record the existing receipt if delivered.',
+          'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận.',
+        ),
+      }
+    },
+  ),
+  briefs_reassign: tool(
+    'campaigns',
+    'Transfer a brief to another project member. A claimed delivery always stays claimed. Other open work must be reviewed again.',
+    { ...edit, assignee_ref: ref },
+    true,
+    async (e, a, p) => {
+      const b = await one(e, a, p.brief_ref)
+      if (!admin(a) && a.role !== 'lead') denied(a)
+      if (b.status === 'claimed') requireReview(e, a, b)
+      const assignee = await assigneeDetails(e, a, b.project_ref, p.assignee_ref)
+      const v = visibility(a, 'project', 'p', true),
+        v2 = visibility({ ...a, userId: assignee.id, role: assignee.role }, 'project', 'p')
+      await mutate(
+        e,
+        a,
+        [
+          e.DB.prepare(
+            `UPDATE creative_briefs SET assignee_id=?,version=version+1,updated_at=?,status=CASE WHEN status='claimed' THEN status ELSE 'draft' END,
+    reviewer_id=CASE WHEN status='claimed' THEN reviewer_id END WHERE org_id=? AND id=? AND version=? AND status NOT IN ('delivered','cancelled')
+    AND EXISTS(SELECT 1 FROM projects p WHERE p.id=creative_briefs.project_id AND p.archived=0 AND ${v.sql} AND ${v2.sql})`,
+          ).bind(
+            assignee.id,
+            new Date().toISOString(),
+            a.orgId,
+            b.ref,
+            p.expected_version,
+            ...v.params,
+            ...v2.params,
+          ),
+        ],
+        'brief',
+        b.ref,
+        'briefs_reassign',
+      )
+      return { ref: b.ref, version: b.version + 1, status: b.status === 'claimed' ? 'claimed' : 'draft' }
+    },
+  ),
   briefs_advance: tool(
     'campaigns',
-    'Submit, return, approve, cancel, claim once or record a delivery receipt. Only a project manager may approve the exact destination and copy. The assignee must explicitly confirm before external use. This tool never sends.',
+    'Submit, return, approve, cancel, claim once or record a delivery receipt. Send review_url privately to a project manager for hosted approval. After a lost claim response call briefs_resume. The assignee must explicitly confirm before external use. This tool never sends.',
     {
       ...edit,
       action: z.enum(['submit', 'return', 'approve', 'claim', 'record', 'cancel']),
@@ -165,6 +237,7 @@ export const briefTools = {
     true,
     async (e, a, p) => {
       const b = await one(e, a, p.brief_ref)
+      if (p.action === 'approve') requireReview(e, a, b)
       const review = ['approve', 'return', 'cancel'].includes(p.action)
       if (review) {
         if (!admin(a) && a.role !== 'lead') denied(a)
@@ -182,6 +255,11 @@ export const briefTools = {
       if (b.status !== before || (p.action === 'cancel' && !['draft', 'review', 'approved'].includes(before)))
         invalid(a, 'Refresh the brief and check its state.', 'Tải lại và kiểm tra trạng thái bản nháp.')
       const v = visibility(a, 'project', 'p', review)
+      if (p.action === 'claim') {
+        const check = await reviewer(e, a, b)
+        v.sql += ' AND ' + check.sql
+        v.params.push(...check.params)
+      }
       await mutate(
         e,
         a,
@@ -211,15 +289,10 @@ export const briefTools = {
         ref: b.ref,
         status: next,
         version: b.version + 1,
+        ...(next === 'review' ? { review_url: reviewUrl(e, b.ref, b.version + 1) } : {}),
         ...(next === 'claimed'
           ? {
-              handoff: {
-                provider: b.provider,
-                destination: b.destination,
-                content: b.body,
-                scheduled_at: b.scheduled_at,
-                deduplication_key: b.ref,
-              },
+              handoff: handoff(b),
               next_step: local(
                 a,
                 'Check provider permissions and use the same delivery key once. Record its receipt.',

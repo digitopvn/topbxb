@@ -1,3 +1,4 @@
+import { client } from './hosted.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setup } from './fixtures.js'
@@ -37,9 +38,30 @@ test('A handoff is claimed once after approval. No receipt can be attached to a 
   await assert.rejects(step('record', 1))
   await step('submit', 1)
   await assert.rejects(step('approve', 2))
-  await step('approve', 2, true)
+  await assert.rejects(step('approve', 2, true), { code: 'REVIEW_REQUIRED' })
+  const { send, connect, actor } = client(env)
+  let otp = ''
+  env.EMAIL_TRANSPORT = async (_, __, text) => {
+    otp = text.match(/\d{6}/)?.[0] ?? ''
+  }
+  const email = owner.email
+  await send('/login', { email })
+  connect(await send('/login', { email, otp }))
+  await send('/organizations')
+  const person = await actor('/app')
+  assert.ok(person?.sessionId)
+  await invoke(env, person, 'briefs_advance', {
+    brief_ref: draft.ref,
+    action: 'approve',
+    expected_version: 2,
+    confirm: true,
+  })
   const results = await Promise.allSettled([step('claim', 3, true), step('claim', 3, true)])
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
+  const retry = await invoke(env, owner, 'briefs_resume', { brief_ref: draft.ref })
+  assert.equal(retry.delivery, 'unknown')
+  assert.equal(retry.handoff.deduplication_key, draft.ref)
+  await assert.rejects(invoke(env, member, 'briefs_resume', { brief_ref: draft.ref }))
   await invoke(env, owner, 'briefs_advance', {
     brief_ref: draft.ref,
     action: 'record',

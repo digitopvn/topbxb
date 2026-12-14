@@ -60,6 +60,18 @@ test('Prices freeze on the quote. Fulfillment and a full refund update revenue a
   await assert.rejects(call('orders_create', orderArgs), { code: 'INVALID_INPUT' })
   await call('contracts_sign', { contract_ref: contract.ref, expected_version: 1 })
   const order = await call('orders_create', orderArgs)
+  const ticket = await call('tickets_create', {
+    name: 'Delivery',
+    customer_ref: customer.ref,
+    order_ref: order.ref,
+  })
+  const linked = await call('sales_get', { kind: 'ticket', ref: ticket.ref })
+  assert.equal(linked.order_ref, order.ref)
+  const unrelated = await call('customers_create', { name: 'Khách hàng khác' })
+  await assert.rejects(
+    call('tickets_create', { name: 'Delivery', customer_ref: unrelated.ref, order_ref: order.ref }),
+    { code: 'NOT_FOUND' },
+  )
   await assert.rejects(call('orders_create', { ...orderArgs, name: 'DH-2' }), { code: 'VERSION_CONFLICT' })
   assert.equal((await call('sales_summary')).revenue_vnd, 0)
   const fulfill = { order_ref: order.ref, status: 'fulfilled', expected_version: 1 }

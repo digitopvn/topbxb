@@ -57,3 +57,26 @@ test('Reversible deduplication and cycle prevention are atomic', async () => {
   )
   assert.equal((await run('customers_tree', { customer_ref: a.ref })).items[0].name, 'Ha')
 })
+
+test('A supplier linked to a customer survives both direct archive and duplicate consolidation', async () => {
+  const { env, owner } = await setup()
+  const run = (name: string, args: object) => invoke(env, owner, name, args)
+  const customer = await run('customers_create', { name: 'Supplier' })
+  const keep = await run('customers_create', { name: 'Supplier' })
+  await run('vendors_create', { name: 'Stage equipment', customer_ref: customer.ref })
+  await assert.rejects(run('customers_archive', { customer_ref: customer.ref, expected_version: 1 }), {
+    code: 'CUSTOMER_IN_USE',
+  })
+  await assert.rejects(
+    run('customers_consolidate', {
+      customer_ref: keep.ref,
+      expected_version: 1,
+      duplicate_ref: customer.ref,
+      duplicate_version: 1,
+      confirm: true,
+    }),
+    { code: 'VERSION_CONFLICT' },
+  )
+  assert.equal((await run('finance_list', { kind: 'vendor' })).items.length, 1)
+  assert.equal((await run('crm_overview', {})).items.length, 2)
+})

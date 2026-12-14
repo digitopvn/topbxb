@@ -52,7 +52,8 @@ CREATE TABLE finance_invoices (
   direction TEXT NOT NULL CHECK(direction IN ('receivable','payable')), party TEXT NOT NULL,
   vendor_id TEXT, purchase_id TEXT, order_id TEXT,
   amount INTEGER NOT NULL CHECK(amount>0), paid INTEGER NOT NULL DEFAULT 0 CHECK(paid BETWEEN 0 AND amount),
-  version INTEGER NOT NULL DEFAULT 1, void_reason TEXT,
+  version INTEGER NOT NULL DEFAULT 1, void_reason TEXT, void_date TEXT,
+  CHECK((void_date IS NULL)=(void_reason IS NULL) AND (void_date IS NULL OR (void_date>=date AND paid=0))),
   PRIMARY KEY(org_id,id), UNIQUE(org_id,name),
   FOREIGN KEY(org_id,center_id) REFERENCES finance_centers(org_id,id),
   FOREIGN KEY(org_id,vendor_id) REFERENCES finance_vendors(org_id,id),
@@ -64,8 +65,10 @@ CREATE INDEX finance_by_order ON finance_invoices(org_id,order_id);
 CREATE TABLE finance_cash (
   org_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL COLLATE NOCASE, date TEXT NOT NULL,
   direction TEXT NOT NULL CHECK(direction IN ('expense','inflow','refund')), amount INTEGER NOT NULL CHECK(amount>0),
-  invoice_id TEXT, note TEXT, file_id TEXT,
-  PRIMARY KEY(org_id,id), UNIQUE(org_id,name),
+  invoice_id TEXT, note TEXT, file_id TEXT, reversal_of TEXT,
+  PRIMARY KEY(org_id,id), UNIQUE(org_id,name), UNIQUE(org_id,reversal_of),
+  CHECK(reversal_of IS NULL OR (invoice_id IS NULL AND direction='refund')),
+  FOREIGN KEY(org_id,reversal_of) REFERENCES finance_cash(org_id,id),
   FOREIGN KEY(org_id,invoice_id) REFERENCES finance_invoices(org_id,id),
   FOREIGN KEY(org_id,file_id) REFERENCES files(org_id,id)
 );

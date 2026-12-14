@@ -111,3 +111,29 @@ test('Overlaps, stale identities and paused sources cannot alter attendance or a
   await assert.rejects(call('attendance_list', { period, all_members: true }), { code: 'FORBIDDEN' })
   await assert.rejects(call('payroll_draft', plan), { code: 'FORBIDDEN' })
 })
+
+test('An administrator can settle existing shifts after offboarding without restoring employee access', async () => {
+  const { call, env, member, owner, other, approval, entry } = await workplace()
+  await call('members_deactivate', { member_ref: member.userId })
+  const next = { start_at: shift.end_at, end_at: '2027-01-01T02:00:00+07:00' }
+  await assert.rejects(call('attendance_record', next, member), { code: 'FORBIDDEN' })
+  await assert.rejects(call('attendance_record', { ...next, member_ref: member.userId }), { code: 'NOT_FOUND' })
+  await assert.rejects(call('payroll_draft', plan, other), { code: 'NOT_FOUND' })
+  const history = await call('attendance_list', { period, member_ref: member.email })
+  assert.equal(history.items[0].ref, entry.ref)
+  assert.equal((await call('attendance_decide', approval)).status, 'approved')
+  const draft = await call('payroll_draft', plan)
+  assert.deepEqual([draft.gross_pay, draft.minutes], [75_000, 75])
+  const approve = { payroll_ref: draft.ref, expected_version: 1, action: 'approve' }
+  await call('payroll_update', approve)
+  await call('payroll_update', { ...approve, expected_version: 2, action: 'lock' })
+  const statements = await call('payroll_list', { period, member_ref: member.userId })
+  assert.equal(statements.items[0].status, 'locked')
+  await assert.rejects(call('payroll_list', { period }, member), { code: 'FORBIDDEN' })
+  const reopen = { ...approve, expected_version: 3, action: 'reopen', reason: 'Review final adjustment' }
+  assert.equal((await call('payroll_update', reopen)).status, 'draft')
+  const active = await env.DB.prepare('SELECT active FROM memberships WHERE org_id=? AND user_id=?')
+    .bind(owner.orgId, member.userId)
+    .first('active')
+  assert.equal(active, 0)
+})

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AppError } from '../shared.js'
 import { getVisibleEntity, local } from '../work/access.js'
 import { note, ref, version } from '../work/core.js'
-import { check, finance, money, period, resolve, save } from './core.js'
+import { check, conflict, finance, money, period, resolve, save } from './core.js'
 
 const initial = { expected_version: z.number().int().nonnegative().default(0) }
 const terms = { contact: ref.optional(), terms: note.optional() }
@@ -72,6 +72,8 @@ export const planningTools = {
     true,
     async (e, a, p) => {
       const v = await resolve(e, a, 'vendors', p.vendor_ref)
+      if (v.version !== p.expected_version)
+        conflict(a, 'Refresh the current supplier terms.', 'Hãy tải lại điều khoản hiện tại của đối tác.')
       await save(
         e,
         a,
@@ -87,7 +89,7 @@ export const planningTools = {
             p.terms,
           ),
         ],
-        [check(e, a, 'EXISTS(SELECT 1 FROM vendors WHERE id=? AND version=?)', v.id, p.expected_version)],
+        [check(e, a, 'EXISTS(SELECT 1 FROM vendors WHERE id=? AND version=?)', v.id, v.version)],
       )
       return { ref: v.id, name: v.name, version: p.expected_version + 1 }
     },

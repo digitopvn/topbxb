@@ -6,9 +6,14 @@ import { check, conflict, finance, period, policy, query, resolve, save } from '
 
 const month = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7)
 const signed = z.number().int()
-const complete = `NOT EXISTS(SELECT 1 FROM finance_cash x JOIN principal USING(org_id)
-  WHERE substr(x.date,1,7)<=? AND x.id NOT IN (SELECT id FROM cash))`
-const actual = `CASE WHEN m.direction='inflow' OR (m.direction='refund' AND i.direction='payable')
+// A close freezes these documents as well as cash. Never certify an incomplete ledger.
+const complete = `NOT EXISTS(SELECT 1 FROM (
+  SELECT substr(date,1,7) posted FROM finance_cash JOIN principal USING(org_id) WHERE id NOT IN (SELECT id FROM cash)
+  UNION ALL SELECT substr(date,1,7) FROM finance_invoices JOIN principal USING(org_id) WHERE id NOT IN (SELECT id FROM invoices)
+  UNION ALL SELECT substr(date,1,7) FROM finance_purchases JOIN principal USING(org_id) WHERE id NOT IN (SELECT id FROM purchases)
+  UNION ALL SELECT period FROM finance_budgets JOIN principal USING(org_id) WHERE center_id NOT IN (SELECT id FROM centers)
+) WHERE posted<=?)`
+const actual = `CASE WHEN m.direction='inflow' OR (m.direction='refund' AND (i.direction='payable' OR m.original_direction='expense'))
   THEN m.amount ELSE -m.amount END`
 
 // Use one snapshot. Recompute historical balances from dated movements instead
@@ -19,14 +24,16 @@ const reportSql = `, target AS (SELECT ? month,? center,? project),
     AND b.center_id IN (SELECT id FROM selected)
     AND b.version=(SELECT MAX(version) FROM finance_budgets x WHERE x.org_id=b.org_id AND x.center_id=b.center_id AND x.period=b.period)),
   moves AS (SELECT CASE WHEN m.direction='refund' THEN -x.amount ELSE x.amount END delta,
-      CASE WHEN m.direction='refund' THEN i.direction='receivable' ELSE m.direction='inflow' END income,
+      CASE WHEN m.direction='refund' THEN COALESCE(i.direction='receivable',m.original_direction='inflow') ELSE m.direction='inflow' END income,
       CASE WHEN (${actual})>0 THEN x.amount ELSE -x.amount END movement
     FROM cash m JOIN finance_allocations x ON x.org_id=m.org_id AND x.cash_id=m.id
     LEFT JOIN invoices i ON i.id=m.invoice_id,target
     WHERE x.center_id IN (SELECT id FROM selected) AND substr(m.date,1,7)=month),
   bills AS (SELECT i.*,COALESCE((SELECT SUM(CASE WHEN m.direction='refund' THEN -m.amount ELSE m.amount END)
     FROM cash m WHERE m.invoice_id=i.id AND substr(m.date,1,7)<=month),0) settled
-    FROM invoices i,target WHERE i.void_reason IS NULL AND substr(i.date,1,7)<=month AND i.center_id IN (SELECT id FROM selected)),
+    FROM invoices i,target WHERE (i.void_date IS NULL OR substr(i.void_date,1,7)>month)
+      AND substr(i.date,1,7)<=month AND i.center_id IN (SELECT id FROM selected)),
+  voids AS (SELECT direction,amount FROM invoices,target WHERE substr(void_date,1,7)=month AND center_id IN (SELECT id FROM selected)),
   commitments AS (SELECT b.amount-COALESCE((SELECT SUM(settled) FROM bills WHERE purchase_id=b.id),0) due
     FROM purchases b,target WHERE b.center_id IN (SELECT id FROM selected)
     AND (SELECT status FROM finance_purchase_events h WHERE h.org_id=b.org_id AND h.purchase_id=b.id
@@ -34,6 +41,7 @@ const reportSql = `, target AS (SELECT ? month,? center,? project),
   SELECT ${policy} approval_threshold,
     COALESCE((SELECT version FROM finance_policy JOIN principal USING(org_id)),0) policy_version,
     COALESCE((SELECT closed FROM periods WHERE period=month),0) closed,
+    EXISTS(SELECT 1 FROM periods WHERE period>month AND closed=1) locked_by_later,
     COALESCE((SELECT version FROM periods WHERE period=month),0) version,
     CASE WHEN project IS NULL AND center IS NULL AND ${complete}
       THEN (SELECT statement_net FROM periods WHERE period=month) END statement_net,
@@ -44,6 +52,8 @@ const reportSql = `, target AS (SELECT ? month,? center,? project),
     (SELECT SUM(amount-settled) FROM bills WHERE direction='payable') payable,
     (SELECT SUM(amount) FROM bills WHERE direction='receivable' AND substr(date,1,7)=month) billed_in,
     (SELECT SUM(amount) FROM bills WHERE direction='payable' AND substr(date,1,7)=month) billed_out,
+    (SELECT SUM(amount) FROM voids WHERE direction='receivable') voided_in,
+    (SELECT SUM(amount) FROM voids WHERE direction='payable') voided_out,
     (SELECT SUM(due) FROM commitments) committed
   FROM target,principal`
 
@@ -70,6 +80,7 @@ async function report(
     period: date,
     currency: 'VND',
     closed: !!totals.closed,
+    locked_by_later: !!totals.locked_by_later,
     version: totals.version,
     net,
     remaining,
@@ -122,6 +133,8 @@ export const reportTools = {
           'Nhập dòng tiền ròng để chốt hoặc lý do để mở lại.',
         )
       const snapshot = await report(e, a, p.period, null, null, p.statement_net)
+      if (snapshot.locked_by_later)
+        conflict(a, 'Reopen the latest closed month first.', 'Hãy mở lại tháng chốt gần nhất trước.')
       if (snapshot.version !== p.expected_version || snapshot.closed === p.closed)
         conflict(a, 'Refresh the period and check its status.', 'Tải lại kỳ và kiểm tra trạng thái.')
       if (p.closed && snapshot.difference !== 0)

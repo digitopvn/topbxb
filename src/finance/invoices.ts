@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { invalid, note, ref, version } from '../work/core.js'
-import { amount, authorizeAmount, check, finance, resolve, save } from './core.js'
+import { amount, authorizeAmount, check, finance, query, resolve, save } from './core.js'
 
 export const invoiceTools = {
   invoices_create: finance(
@@ -42,10 +42,11 @@ export const invoiceTools = {
             a,
             `EXISTS(SELECT 1 FROM orders_live s WHERE s.id=? AND s.version=? AND
           ?<=s.amount_vnd-COALESCE((SELECT SUM(amount) FROM finance_invoices i
-            WHERE i.org_id=s.org_id AND i.order_id=s.id AND void_reason IS NULL),0))`,
+            WHERE i.org_id=s.org_id AND i.order_id=s.id AND (i.void_date IS NULL OR i.void_date>?)),0))`,
             order.id,
             order.version,
             p.amount,
+            p.date,
           ),
         )
       }
@@ -67,10 +68,11 @@ export const invoiceTools = {
             `EXISTS(SELECT 1 FROM purchases b WHERE b.id=? AND b.version=? AND
           ?<=COALESCE((SELECT received FROM finance_purchase_events WHERE org_id=b.org_id AND purchase_id=b.id
             AND date<=? ORDER BY version DESC LIMIT 1),0)-COALESCE((SELECT SUM(amount) FROM finance_invoices i
-            WHERE i.org_id=b.org_id AND i.purchase_id=b.id AND void_reason IS NULL),0))`,
+            WHERE i.org_id=b.org_id AND i.purchase_id=b.id AND (i.void_date IS NULL OR i.void_date>?)),0))`,
             purchase.id,
             purchase.version,
             p.amount,
+            p.date,
             p.date,
           ),
         )
@@ -108,8 +110,8 @@ export const invoiceTools = {
     },
   ),
   invoices_void: finance(
-    'Void an unpaid internal invoice with a reason. Refund posted payments first.',
-    { invoice_ref: ref, ...version, reason: note },
+    'Void an unpaid or fully refunded invoice in an open period. Supply a reason and a date on or after its latest movement.',
+    { invoice_ref: ref, ...version, reason: note, date: z.iso.date().optional() },
     true,
     async (e, a, p) => {
       const bill = await resolve(e, a, 'invoices', p.invoice_ref)
@@ -119,6 +121,16 @@ export const invoiceTools = {
           'Choose a non-void invoice with no net payment.',
           'Chọn chứng từ chưa hủy và không còn tiền đã thanh toán.',
         )
+      const latest =
+        (await query(e, a, 'SELECT MAX(date) latest FROM cash WHERE invoice_id=?', bill.id).first<string>('latest')) ??
+        bill.date
+      const effective = p.date ?? latest
+      if (effective < latest)
+        invalid(
+          a,
+          'Use a date on or after the invoice and its latest movement.',
+          'Chọn ngày không sớm hơn ngày hóa đơn và lần thanh toán hoặc hoàn tiền gần nhất.',
+        )
       await save(
         e,
         a,
@@ -127,14 +139,14 @@ export const invoiceTools = {
         bill.id,
         [
           e.DB.prepare(
-            `UPDATE finance_invoices SET void_reason=?,version=version+1
+            `UPDATE finance_invoices SET void_reason=?,void_date=?,version=version+1
           WHERE org_id=? AND id=? AND version=? AND paid=0 AND void_reason IS NULL`,
-          ).bind(p.reason, a.orgId, bill.id, p.expected_version),
+          ).bind(p.reason, effective, a.orgId, bill.id, p.expected_version),
         ],
-        [check(e, a, '? IN (SELECT id FROM invoices)', bill.id)],
-        bill.date,
+        [check(e, a, 'EXISTS(SELECT 1 FROM invoices WHERE id=? AND version=?)', bill.id, bill.version)],
+        effective,
       )
-      return { ref: bill.id, name: bill.name, version: p.expected_version + 1, status: 'void' }
+      return { ref: bill.id, name: bill.name, version: p.expected_version + 1, status: 'void', void_date: effective }
     },
   ),
 }

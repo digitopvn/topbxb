@@ -22,6 +22,19 @@ export const pipelineTools = {
       })
     },
   ),
+  deals_set_close_date: tool(
+    'sales',
+    'Set or reschedule the expected close date for an open deal.',
+    { deal_ref: ref, ...version, expected_close_on: z.iso.date() },
+    true,
+    async (e, a, p) => {
+      const deal = await find(e, a, 'deal', p.deal_ref, p.expected_version)
+      requireStatus(a, deal, 'open', 'qualified', 'proposal')
+      return change(e, a, 'deals_set_close_date', deal, {
+        details: { ...JSON.parse(deal.details), expected_close_on: p.expected_close_on },
+      })
+    },
+  ),
   deals_move: tool(
     'sales',
     'Advance an open deal. Decide any pending quote before closing it.',

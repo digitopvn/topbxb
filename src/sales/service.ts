@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getVisibleEntity } from '../work/access.js'
+import { getVisibleEntity, missing } from '../work/access.js'
 import { note, ref, tool, version } from '../work/core.js'
 import { add, change } from './records.js'
 import { find, requireStatus } from './access.js'
@@ -33,17 +33,20 @@ export const serviceTools = {
   ),
   tickets_create: tool(
     'sales',
-    'Open a support ticket for a customer.',
-    { customer_ref: ref, name: ref, body: note.optional() },
+    'Open a support ticket for a customer. Optionally link an order belonging to the same customer.',
+    { customer_ref: ref, name: ref, body: note.optional(), order_ref: ref.optional() },
     true,
     async (e, a, p) => {
       const customer = await getVisibleEntity(e, a, 'customer', p.customer_ref, true)
+      const order = p.order_ref ? await find(e, a, 'order', p.order_ref) : null
+      if (order && order.customer_ref !== customer.id) missing(a)
       return add(e, a, 'tickets_create', {
         kind: 'ticket',
         name: p.name,
         customer: customer.id,
         status: 'open',
-        details: { body: p.body },
+        dependencies: order ? [order] : [],
+        details: { body: p.body, order_ref: order?.ref, order_name: order?.name },
       })
     },
   ),

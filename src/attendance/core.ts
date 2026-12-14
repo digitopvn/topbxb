@@ -71,7 +71,8 @@ export function times(a: Actor, start_at: string, end_at: string) {
   return { start, end }
 }
 
-export async function employee(e: Env, a: Actor, key?: string, all = false) {
+type History = 'attendance_current' | 'payroll_current'
+export async function employee(e: Env, a: Actor, key?: string, all = false, history?: History) {
   if (all && key) invalid(a, 'Choose one person or all members.', 'Chọn một người hoặc tất cả thành viên.')
   if (all) {
     if (!canManage(a)) forbidden(a)
@@ -79,7 +80,29 @@ export async function employee(e: Env, a: Actor, key?: string, all = false) {
   }
   if (!key || ['me', 'tôi', a.userId].includes(key)) return a.userId
   if (!canManage(a)) forbidden(a)
-  return (await member(e, a, key)).id as string
+  if (!history) return (await member(e, a, key)).id as string
+  // Only managers settling existing records can resolve a former employee.
+  const { results } = await query(
+    e,
+    a,
+    `SELECT u.id ref,u.name FROM memberships m
+    JOIN principal USING(org_id) JOIN users u ON u.id=m.user_id
+    WHERE (u.id=? OR u.email=? COLLATE NOCASE OR u.name=? COLLATE NOCASE)
+      AND (m.active=1 OR EXISTS(SELECT 1 FROM ${history} h WHERE h.org_id=m.org_id AND h.member_id=m.user_id
+        AND NOT EXISTS(SELECT 1 FROM feature_overrides f WHERE f.org_id=m.org_id AND f.feature=? AND f.enabled=0)))
+    ORDER BY u.id=? DESC,u.id LIMIT 20`,
+    key,
+    key,
+    key,
+    history === 'attendance_current' ? 'attendance' : 'payroll',
+    key,
+  ).all<{ ref: string; name: string }>()
+  if (!results.length) missing(a)
+  if (results.length > 1 && results[0].ref !== key)
+    throw new AppError('AMBIGUOUS_MATCH', local(a, 'Choose an employee.', 'Chọn một nhân viên.'), 409, {
+      choices: results,
+    })
+  return results[0].ref
 }
 
 export function query(e: Env, a: Actor, sql: string, ...params: unknown[]) {
@@ -94,7 +117,7 @@ export function query(e: Env, a: Actor, sql: string, ...params: unknown[]) {
 export async function record<T extends { version: number }>(
   e: Env,
   a: Actor,
-  table: 'attendance_current' | 'payroll_current',
+  table: History,
   id: string,
   version: number,
 ) {
@@ -111,5 +134,9 @@ export async function record<T extends { version: number }>(
   return row
 }
 
-export const memberActive =
-  'EXISTS(SELECT 1 FROM memberships JOIN principal USING(org_id) WHERE user_id=? AND active=1)'
+// The requester must always be active. Only the subject can be inactive, and
+// only when a manager revises an existing shift or settles approved hours.
+export function subjectExists(a: Actor, historical: boolean) {
+  const active = historical && canManage(a) ? '' : ' AND active=1'
+  return `EXISTS(SELECT 1 FROM memberships JOIN principal USING(org_id) WHERE user_id=?${active})`
+}

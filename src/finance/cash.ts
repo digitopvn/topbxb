@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { reverse } from './reversal.js'
 import { invalid, note, ref, version } from '../work/core.js'
 import { amount, authorizeAmount, check, finance, resolve, save } from './core.js'
 
 export const cashTools = {
   cash_record: finance(
-    'Record settled cash in whole VND, never transfer funds. Use one center or exact allocations. Invoice payments and refunds need its current version.',
+    'Record settled cash in whole VND, never transfer funds. Use one center or exact allocations. Use invoice_ref for payments or refunds. To reverse a standalone entry, use refund, cash_ref, a note, its full amount and current version.',
     {
       reference: ref,
       date: z.iso.date(),
@@ -13,6 +14,7 @@ export const cashTools = {
       center_ref: ref.optional(),
       note: note.optional(),
       invoice_ref: ref.optional(),
+      cash_ref: ref.optional(),
       expected_version: version.expected_version.optional(),
       file_ref: z.uuid().optional(),
       allocations: z
@@ -23,6 +25,23 @@ export const cashTools = {
     },
     true,
     async (e, a, p) => {
+      if (p.cash_ref) {
+        if (
+          p.direction !== 'refund' ||
+          !p.note ||
+          !p.expected_version ||
+          p.allocations ||
+          p.center_ref ||
+          p.invoice_ref ||
+          p.file_ref
+        )
+          invalid(
+            a,
+            'Use a refund with the original version, amount and reason only.',
+            'Dùng khoản hoàn với phiên bản, số tiền gốc và lý do.',
+          )
+        return reverse(e, a, { ...p, cash_ref: p.cash_ref, note: p.note, expected_version: p.expected_version })
+      }
       const bill = p.invoice_ref ? await resolve(e, a, 'invoices', p.invoice_ref) : null
       if (!!bill !== (p.expected_version !== undefined) || (!bill && p.direction === 'refund'))
         invalid(

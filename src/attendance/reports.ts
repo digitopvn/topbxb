@@ -13,7 +13,7 @@ export const reports = {
     { ...reportInput, status: z.enum(['pending', 'approved', 'rejected']).optional() },
     'work:read',
     async (e, a, p) => {
-      const person = await employee(e, a, p.member_ref, p.all_members)
+      const person = await employee(e, a, p.member_ref, p.all_members, 'attendance_current')
       const { period, start, end } = windowFor(p.period)
       const { results } = await query(
         e,
@@ -46,7 +46,7 @@ export const reports = {
     { ...reportInput },
     'work:read',
     async (e, a, p) => {
-      const person = await employee(e, a, p.member_ref, p.all_members)
+      const person = await employee(e, a, p.member_ref, p.all_members, 'payroll_current')
       const { period } = windowFor(p.period)
       const { results } = await query(
         e,

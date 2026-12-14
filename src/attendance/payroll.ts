@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AppError, mutate, type Actor, type Env } from '../shared.js'
 import { local } from '../work/access.js'
 import { invalid, note, ref, version } from '../work/core.js'
-import { employee, forbidden, memberActive, operation, period, query, record, stale, windowFor } from './core.js'
+import { employee, forbidden, subjectExists, operation, period, query, record, stale, windowFor } from './core.js'
 
 type Payroll = {
   id: string
@@ -66,7 +66,7 @@ async function append(e: Env, a: Actor, row: Payroll, action: string, reason?: s
     (org_id,id,version,member_id,period,start_minute,end_minute,status,minutes,hourly_rate,adjustment,gross_pay,
      sources,adjustment_reason,reason,changed_by)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
-      WHERE ${memberActive} AND ${attendanceOn} ${compare}`,
+      WHERE ${subjectExists(a, true)} AND ${attendanceOn} ${compare}`,
         a.orgId,
         row.id,
         row.version,
@@ -119,7 +119,7 @@ export const payrollTools = {
     },
     'org:admin',
     async (e, a, p) => {
-      const person = await employee(e, a, p.member_ref)
+      const person = await employee(e, a, p.member_ref, false, 'attendance_current')
       if (!person) forbidden(a)
       const current = await query(
         e,

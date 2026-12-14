@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AppError, mutate, type Actor, type Env } from '../shared.js'
 import { local } from '../work/access.js'
 import { invalid, note, ref, version } from '../work/core.js'
-import { employee, forbidden, memberActive, operation, query, record, times } from './core.js'
+import { employee, forbidden, subjectExists, operation, query, record, times } from './core.js'
 
 type Shift = {
   id: string
@@ -61,7 +61,7 @@ async function append(e: Env, a: Actor, action: string, shift: Shift, reason: st
         a,
         `INSERT INTO attendance_revisions
     (org_id,id,version,member_id,start_minute,end_minute,status,note,reason,changed_by)
-    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${memberActive} AND NOT ${frozen} AND NOT ${overlap}`,
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${subjectExists(a, !!prior)} AND NOT ${frozen} AND NOT ${overlap}`,
         a.orgId,
         id,
         version,
