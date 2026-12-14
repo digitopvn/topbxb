@@ -1,2 +1,12 @@
 # Local implementation plans and operational notes
 /plans/
+
+node_modules/
+dist/
+.env*
+.dev.vars*
+.wrangler/
+.cloudflare/
+*.sqlite*
+.data/
+*.log
