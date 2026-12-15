@@ -3,36 +3,55 @@ export const dayWork =
   workQueue +
   String.raw`
 const dayFold=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d')
+const dayStatusIcon=status=>status==='done'?'check':status==='blocked'?'block':status==='in_progress'?'timeline':'list'
+function dayState(status,label=statuses[status]){
+  const state=group('day-state '+status,dayIcon(dayStatusIcon(status)),node('span',label))
+  state.setAttribute('aria-label',label)
+  return state
+}
 function dayRow(task,board) {
   const lead=node('strong',task.title)
   const project=node('span',task.project_name)
   const info=group('day-detail',project)
   if(task.progress!=null&&(task.status==='in_progress'||!task.leaf))info.append(node('span',task.progress+'%','day-progress'))
   const copy=group('day-copy',lead,info)
-  if(task.blocker&&task.status==='blocked')copy.append(node('small',task.blocker,'day-blocker'))
+  if(task.blocker&&task.status==='blocked'){
+    const blocker=node('small',null,'day-blocker')
+    blocker.append(dayIcon('block'),node('span',task.blocker));copy.append(blocker)
+  }
   const initials=task.assignee_name?.trim().split(/\s+/).slice(-2).map(s=>s[0]).join('').toUpperCase()
   const avatar=node('span',initials||'–','day-avatar')
   avatar.setAttribute('aria-hidden','true')
   const owner=group('day-owner',avatar,node('span',task.assignee_name||t('Chưa giao','Unassigned')))
-  const status=node('span',statuses[task.status],'day-state '+task.status)
+  const status=dayState(task.status)
   const deadline=dueToday(task)&&task.open&&!task.due_at?t('Hôm nay','Today'):due(task)||'—'
-  const date=node('span',deadline,task.overdue?'day-due red':'day-due')
-  if(task.overdue)date.prepend(node('span',t('Quá hạn','Overdue'),'day-late-label'))
+  const date=node('span',null,task.overdue?'day-due red':'day-due')
+  date.append(dayIcon(task.overdue?'late':'calendar'))
+  if(task.overdue)date.append(node('span',t('Quá hạn','Overdue'),'day-late-label'))
+  date.append(node('span',deadline))
   date.title=due(task)||t('Chưa có hạn','No deadline')
   const line=button('',()=>editTask(task),'day-line')
+  line.id='task-line-'+task.ref
   line.setAttribute('aria-label',[task.title,task.project_name,statuses[task.status],task.assignee_name,task.overdue?t('Quá hạn','Overdue'):'',date.title].filter(Boolean).join(' · '))
   if(!board)line.append(copy,status,owner,date)
   else line.append(copy,group('spread',owner,date))
   const wrap=group(board?'day-ticket':'day-item')
+  const quick=task.can_update&&task.leaf&&task.open
+  const done=quick?button('',()=>change(done,'tasks_complete',{task_ref:task.ref,expected_version:task.version},task.completeKey??=crypto.randomUUID()),'day-check'):node('span',null,'day-check')
+  if(quick){
+    done.id='task-complete-'+task.ref
+    done.title=t('Hoàn tất ','Complete ')+task.title
+    done.setAttribute('aria-label',done.title)
+  }else done.setAttribute('aria-hidden','true')
+  if(task.status==='done'){done.classList.add('is-done');done.append(dayIcon('check'))}
   if(!board){
-    const quick=task.can_update&&task.leaf&&task.open
-    const done=quick?button('',()=>change(done,'tasks_complete',{task_ref:task.ref,expected_version:task.version},task.completeKey??=crypto.randomUUID()),'day-check'):node('span',null,'day-check')
-    if(quick){
-      done.title=t('Hoàn tất ','Complete ')+task.title
-      done.setAttribute('aria-label',done.title)
-    }
-    if(task.status==='done'){done.classList.add('is-done');done.append(dayIcon('check'))}
     wrap.append(done)
+  }else{
+    const controls=group('day-ticket-actions')
+    if(quick||task.status==='done')controls.append(done)
+    wrap.append(line)
+    if(controls.childElementCount)wrap.append(controls)
+    return wrap
   }
   wrap.append(line)
   return wrap
@@ -48,7 +67,7 @@ function dayBoard(rows){
   for(const [key,label] of Object.entries(statuses)){
     const items=rows.filter(r=>r.status===key)
     if(!items.length&&key==='cancelled')continue
-    const lane=group('day-lane',group('spread',node('strong',label,'day-state '+key),node('small',items.length)))
+    const lane=group('day-lane',group('spread',dayState(key,label),node('small',items.length)))
     if(items.length)lane.append(...items.map(row=>dayRow(row,true)))
     else lane.append(node('small',t('Chưa có việc','No tasks'),'day-blank'))
     board.append(lane)
@@ -95,34 +114,63 @@ function workView(top){
   search.placeholder=t('Tìm công việc','Search tasks'); search.setAttribute('aria-label',search.placeholder)
   const filter=select([['',t('Tất cả dự án','All projects')],...choices(projects)],p.get('project'))
   filter.setAttribute('aria-label',t('Dự án','Project'))
-  const mine=button(t('Việc của tôi','Assigned to me'),()=>bParam('me',p.has('me')?null:'1'),'day-mine')
+  const mine=button(t('Việc của tôi','Assigned to me'),()=>bParam('me',params().has('me')?null:'1'),'day-mine')
+  mine.id='task-mine'
   mine.prepend(dayIcon('person'));mine.setAttribute('aria-pressed',String(p.has('me')))
   const switcher=group('day-switch')
   for(const [key,name] of [['list',t('Danh sách','List')],['board',t('Bảng','Board')],['timeline',t('Tiến độ','Timeline')]]){
-    const option=button(name,()=>bParam('view',key))
+    const option=button('',()=>bParam('view',key))
+    option.id='task-view-'+key
+    option.title=name;option.setAttribute('aria-label',name)
+    option.append(node('span',name))
     option.prepend(dayIcon(key));option.setAttribute('aria-pressed',String(mode===key))
     switcher.append(option)
   }
+  switcher.setAttribute('role','group')
+  switcher.setAttribute('aria-label',t('Cách xem công việc','Task layout'))
   const heading=group('day-heading',group('day-label',node('h2',labels.tasks),count),switcher)
   const tools=group('day-filters',group('day-search',dayIcon('search'),search),projects.length&&filter,mine)
   const body=group('day-body',heading,tools)
-  if(day||selected){
-    const chip=button(day?bDate(day):filters[selected].label,()=>choose(''),'day-chip')
-    chip.append(dayIcon('close'));chip.title=t('Bỏ bộ lọc','Remove filter')
-    body.append(chip)
+  const activeFilters=group('day-active-filters')
+  const addFilter=(key,label)=>{
+    const chip=button('',()=>{
+      if(key==='project')filter.value=''
+      setFilter(key,null)
+      if(key==='me')mine.setAttribute('aria-pressed','false')
+      redraw()
+      ;(key==='project'?filter:key==='me'?mine:search).focus({preventScroll:true})
+    },'day-chip')
+    chip.append(node('span',label),dayIcon('close'))
+    chip.setAttribute('aria-label',t('Bỏ bộ lọc ','Remove filter ')+label)
+    activeFilters.append(chip)
   }
-  body.append(result)
+  function showFilters(current){
+    activeFilters.replaceChildren()
+    if(filter.value)addFilter('project',filter.selectedOptions[0].textContent)
+    if(current.has('me'))addFilter('me',t('Việc của tôi','Assigned to me'))
+    if(day||selected){
+      const chip=button('',()=>choose(''),'day-chip')
+      const label=day?bDate(day):filters[selected].label
+      chip.append(dayIcon(day?'calendar':filters[selected].icon),node('span',label),dayIcon('close'))
+      chip.setAttribute('aria-label',t('Bỏ bộ lọc ','Remove filter ')+label)
+      activeFilters.append(chip)
+    }
+    activeFilters.hidden=!activeFilters.childElementCount
+  }
+  body.append(activeFilters,result)
   const layout=group('day-layout'+(mode==='list'?' day-split':''),body)
   if(mode==='list')layout.append(side)
   if(report)root.append(stats)
   root.append(layout);main.append(root)
   function redraw(){
+    const current=params()
+    showFilters(current)
     const q=dayFold(search.value.trim())
-    const rows=tasks.filter(row=>(!p.has('me')||row.assignee_ref===me.member_ref)
+    const rows=tasks.filter(row=>(!current.has('me')||row.assignee_ref===me.member_ref)
       &&(!filter.value||row.project_ref===filter.value)
       &&[row.title,row.assignee_name,row.project_name].some(s=>dayFold(s).includes(q)))
     const visible=day?rows.filter(r=>r.open&&dayOf(r)===day):selected?rows.filter(filters[selected].match):rows
-    if(report)stats.replaceChildren(dayOverview(rows,filters,day?'':selected,choose))
+    if(report)stats.replaceChildren(dayOverview(rows,filters,day?'day':selected,choose))
     count.textContent=visible.length
     if(mode==='list'){
       const week=dayWeek(rows,day||selected==='today'&&today||'',date=>bParam({day:date,focus:null,from:null}))

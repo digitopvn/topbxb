@@ -1,4 +1,4 @@
-import { AppError, type Actor, type Env } from '../shared.js'
+import { AppError, digest, type Actor, type Env } from '../shared.js'
 
 export type Kind = 'task' | 'project' | 'customer'
 export type Row = Record<string, any>
@@ -82,6 +82,29 @@ export function visibility(a: Actor, kind: Kind, alias: string, write = false): 
     AND me.user_id=? AND me.active=1 AND me.role=? AND ${policy(kind, alias, write)}))`,
     params: [a.orgId, a.userId, a.role],
   }
+}
+
+// A composed view spans several paginated reads. Check one ordered, authorized
+// snapshot on either side, without exposing other teams' writes or audit IDs.
+export async function visibleWorkRevision({ DB }: Env, a: Actor) {
+  const customers = visibility(a, 'customer', 'c')
+  const projects = visibility(a, 'project', 'w')
+  const tasks = visibility(a, 'task', 'w')
+  const keys = await DB.prepare(
+    `SELECT group_concat(entry, '|') AS entries FROM (
+       SELECT 'p:' || w.id || ':' || w.version || coalesce(':' || c.id || ':' || c.version, '') AS entry
+       FROM projects w
+       LEFT JOIN customers c ON c.org_id=w.org_id AND c.id=w.customer_id AND ${customers.sql}
+       WHERE w.archived=0 AND ${projects.sql}
+       UNION ALL
+       SELECT 't:' || w.id || ':' || w.version AS entry FROM tasks w
+       WHERE w.archived=0 AND ${tasks.sql}
+       ORDER BY entry
+     )`,
+  )
+    .bind(...customers.params, ...projects.params, ...tasks.params)
+    .first<{ entries: string | null }>()
+  return digest(JSON.stringify([a.orgId, a.userId, a.role, keys?.entries]))
 }
 
 function unique(a: Actor, ref: string, rows: Row[]): Row {

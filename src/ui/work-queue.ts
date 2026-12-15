@@ -24,14 +24,18 @@ function dayQueues(top){
  const change=k=>bParam({queue:k==='tasks'?null:k})
  const tabs=bTabs(options,key,change)
  const mode=select(options,key),name=t('Danh sách hôm nay','Today view')
+ mode.id='today-queue'
+ ;[...tabs.children].forEach((b,i)=>b.id='queue-'+options[i][0])
  tabs.setAttribute('role','group');tabs.setAttribute('aria-label',name)
  mode.setAttribute('aria-label',name);mode.onchange=()=>change(mode.value)
  const nav=group('day-queues',tabs,mode)
+ nav.setAttribute('aria-label',name)
  main.append(nav)
  if(!tool)return false
  const title=node('h2',label),hint=node('p','','queue-summary'),list=group('queue-list'),tail=group('b-tools')
+ const kicker=node('small',t('Cần xử lý trong ngày','Needs attention today'),'queue-kicker')
  hint.setAttribute('role','status')
- const content=group('queue-sheet',group('queue-heading',title,hint),list,tail)
+ const content=group('queue-sheet',group('queue-heading',kicker,title,hint),list,tail)
  main.append(content)
  top.append(button(t('Làm mới','Refresh'),refresh))
  async function load(cursor){
@@ -122,8 +126,12 @@ function queueItem(key,r){
     },'queue-relations'))
  }
  for(const a of actions.children)a.setAttribute('aria-label',a.textContent+' · '+r.title)
- const due=node('span',tag,past?'queue-date red':'queue-date')
+ const due=node('span',null,past?'queue-date red':'queue-date')
+ due.append(dayIcon(past?'late':'calendar'),node('span',tag||t('Chưa có hạn','No deadline')))
  if(time)due.title=t('Giờ Việt Nam','Vietnam time')
- return group('queue-line',info,due,actions)
+ const line=group('queue-line',info,due,actions)
+ line.setAttribute('role','group')
+ line.setAttribute('aria-label',[r.title,r.context,r.next_step,tag].filter(Boolean).join(' · '))
+ return line
 }
 `

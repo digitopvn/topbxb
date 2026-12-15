@@ -3,7 +3,8 @@ export const businessStyles = String.raw`
 .biz .actions,.biz .spread,.b-row,.b-tabs,.b-tools,.b-tail{flex-wrap:wrap}
 .b-tabs,.b-tools,.b-tail,.b-row{display:flex;align-items:center;gap:var(--s2)}
 .b-tabs{gap:var(--s1);border-bottom:1px solid var(--line);padding-bottom:var(--s2)}
-.b-tabs button{font-size:var(--tiny);border-color:transparent}
+.b-tabs button{font-size:.875rem;border-color:transparent;background:transparent;color:var(--muted);font-weight:570}
+@media(hover:hover){.b-tabs button:hover{background:var(--wash);color:var(--ink)}}
 .b-tabs button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
 .b-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--paper)}
 .b-stat{padding:var(--s5);min-width:0;box-shadow:1px 0 var(--line),0 1px var(--line);display:grid;gap:var(--s1);align-content:start}
@@ -13,7 +14,7 @@ export const businessStyles = String.raw`
 .b-section>h2{padding:var(--s2) 0 var(--s4);border-bottom:1px solid var(--line)}
 .b-row{border-bottom:1px solid var(--line);padding:var(--s4) var(--s2);gap:var(--s3);border-radius:var(--radius-sm)}
 .b-row:last-child{border-bottom:none}
-.b-row:hover{background:var(--wash)}
+@media(hover:hover){.b-row:has(button,a):hover{background:var(--wash)}}
 .b-copy{display:grid;gap:var(--s1);flex:1 1 210px;min-width:0}
 .b-copy strong{font-weight:600}
 .b-tail{min-width:0;margin-left:auto}
@@ -49,6 +50,6 @@ export const businessStyles = String.raw`
 .b-week,.b-chart{gap:var(--s1)}
 .b-week button small{font-size:.7rem}.b-chart button{padding:var(--s2)}
 .b-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.b-stat{padding:var(--s3)}.b-stat:last-child:nth-child(odd){grid-column:1/-1}
-.b-tabs{gap:0}.b-tabs button{padding-inline:var(--s2)}
+.b-tabs{gap:2px}.b-tabs button{padding-inline:var(--s2);flex:auto}
 }
 `

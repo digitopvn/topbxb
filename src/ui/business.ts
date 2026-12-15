@@ -23,11 +23,16 @@ function bText(name,label,value='',required=true){
  const f=node('label',label+(required?'':optional)),area=node('textarea')
  area.name=name;area.value=value;area.required=required;area.maxLength=4000;f.append(area);return f
 }
+let returnControl
 function bParam(key,value) {
  const p=params()
  for(const [k,v] of Object.entries(typeof key==='string'?{[key]:value}:key))if(v!==null&&v!==undefined&&v!=='')p.set(k,v);else p.delete(k)
  const hash='#'+page()+(p.size?'?'+p:'')
- if(hash!==location.hash) location.hash=hash
+ if(hash!==location.hash){
+   const control=document.activeElement
+   returnControl=control?.id&&main.contains(control)?{hash,id:control.id}:null
+   location.hash=hash
+ }
 }
 function bTabs(options,active,change) {
  return group('b-tabs',...options.map(([k,label])=>{
@@ -45,7 +50,8 @@ function bConfirm(title,desc,action,op,args) {
  openForm(title,[group('b-detail',node('p',desc))],(_,write)=>write(op,args),action)
 }
 async function businessView(view,top){
- const root=group('biz'),loading=node('p',t('Đang tải…','Loading…'))
+ const root=group('biz'),loading=node('p',t('Đang tải…','Loading…'),'busy')
+ loading.setAttribute('role','status')
  root.append(loading);root.setAttribute('aria-busy','true');main.append(root)
  try{
   const pages={calendar:calendarPage,crm:crmPage,people:peoplePage,sales:salesPage,finance:financePage}

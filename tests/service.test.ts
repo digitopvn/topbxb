@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { app } from '../src/app.js'
+import { invoke } from '../src/catalog.js'
+import { visibleWorkRevision } from '../src/work/access.js'
 import { setup } from './fixtures.js'
 import { digest, type Actor, type Env } from '../src/shared.js'
 
@@ -34,7 +36,9 @@ async function client(env: Env, a: Actor, audience = 'v1') {
     const text = await res.text()
     return {
       status: res.status,
-      body: JSON.parse(text.startsWith('event:') || text.startsWith('data:') ? text.split('data: ')[1] : text),
+      body: JSON.parse(
+        text.startsWith('event:') || text.startsWith('data:') ? text.split('data: ')[1] : text,
+      ),
     }
   }
 }
@@ -47,7 +51,11 @@ test('MCP advertises OAuth on the first native POST and rejects foreign browser 
       origin + path,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...headers,
+        },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
       },
       env,
@@ -101,7 +109,10 @@ test('HTTP MCP handshake, discovery, live calls and application resource', async
   assert.ok(tools.tools.some((t: any) => t.name === 'my_day'))
   const response = await rpc('tools/call', { name: 'whoami', arguments: {} })
   assert.equal(response.structuredContent.organization, owner.orgId)
-  assert.match((await rpc('resources/read', { uri: 'ui://topbxb/brief.html' })).contents[0].text, /ui\/initialize/)
+  assert.match(
+    (await rpc('resources/read', { uri: 'ui://topbxb/brief.html' })).contents[0].text,
+    /ui\/initialize/,
+  )
 })
 
 test('An interrupted CSV response can be recovered from the same command key', async () => {
@@ -115,4 +126,99 @@ test('An interrupted CSV response can be recovered from the same command key', a
   assert.equal(retry.replayed, true)
   assert.equal(retry.download_path, first.download_path)
   assert.equal(retry.job_ref, first.job_ref)
+})
+
+test('Dashboard tools reject an old tab after a different user or organization signs in', async () => {
+  const { env, owner, member, other } = await setup()
+  const base = env.PUBLIC_URL
+  let otp = ''
+  env.EMAIL_TRANSPORT = async (_, __, text) => {
+    otp = text.match(/\d{6}/)?.[0] ?? ''
+  }
+  async function session({ email }: Actor) {
+    const post = (values: Record<string, string>) =>
+      app.request(
+        base + '/login',
+        {
+          method: 'POST',
+          headers: { origin: base },
+          body: new URLSearchParams(values),
+        },
+        env,
+      )
+    assert.equal((await post({ email })).status, 200)
+    const signed = await post({ email, otp })
+    const cookie = signed.headers
+      .getSetCookie()
+      .map((s) => s.split(';')[0])
+      .join('; ')
+    const settings = await app.request(base + '/organizations', { headers: { cookie } }, env)
+    assert.equal(settings.status, 303)
+    return cookie
+  }
+  const original = await session(owner)
+  const page = await app.request(base + '/app', { headers: { cookie: original } }, env)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  const workspace = (await page.text()).match(/<meta name="workspace" content="([^"]+)"/)?.[1]
+  assert.ok(workspace)
+  const read = (cookie: string) =>
+    app.request(
+      base + '/v1/tools/my_day',
+      {
+        method: 'POST',
+        headers: { cookie, origin: base, 'content-type': 'application/json', 'x-workspace': workspace },
+        body: '{}',
+      },
+      env,
+    )
+  assert.equal((await read(original)).status, 200)
+  for (const actor of [member, other]) {
+    const stale = await read(await session(actor))
+    assert.equal(stale.status, 409)
+    const error = (await stale.json()) as { error: { code: string }; data?: unknown }
+    assert.equal(error.error.code, 'WORKSPACE_CHANGED')
+    assert.equal(error.data, undefined)
+  }
+})
+
+test('A composed Today view detects a revoked task without revealing changes outside its audience', async () => {
+  const { env, owner, member } = await setup()
+  const run = (op: string, args: object) => invoke(env, owner, op, args)
+  const team = await run('teams_create', { name: 'Studio' })
+  await run('teams_set_member', { team_ref: team.ref, member_ref: 'member' })
+  const customer = await run('customers_create', { name: 'Client', owner_ref: 'member' })
+  const project = await run('projects_create', {
+    team_ref: team.ref,
+    name: 'Launch',
+    customer_ref: customer.ref,
+  })
+  const snapshot = () => visibleWorkRevision(env, member)
+  const empty = await snapshot()
+  await run('tasks_create', { title: 'Private', project_ref: project.ref, assignee_ref: 'me' })
+  assert.equal(await snapshot(), empty)
+  const task = await run('tasks_create', {
+    title: 'Review',
+    project_ref: project.ref,
+    assignee_ref: 'member',
+  })
+  const visible = await snapshot()
+  assert.notEqual(visible, empty)
+  await run('access_grant', {
+    kind: 'task',
+    ref: task.ref,
+    subject_type: 'user',
+    subject_ref: 'member',
+    effect: 'deny',
+    expected_version: 1,
+  })
+  assert.equal(await snapshot(), empty)
+  await run('access_grant', {
+    kind: 'customer',
+    ref: customer.ref,
+    subject_type: 'user',
+    subject_ref: 'member',
+    effect: 'deny',
+    expected_version: 1,
+  })
+  assert.notEqual(await snapshot(), empty)
 })

@@ -32,28 +32,53 @@ function group(cls,...children) {
 function link(label,url) {
   const el=node('a',label); el.href=url; return el
 }
+function icon(key) {
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path')
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('ui-icon')
+  path.setAttribute('d',iconPaths[key]||iconPaths.arrow);svg.append(path)
+  return svg
+}
 function button(label,action,cls='') {
-  const el=node('button',label,cls); el.type='button'; el.onclick=action; return el
+  const add=typeof label==='string'&&label.startsWith('+ ')
+  const el=node('button',add?label.slice(2):label,cls); el.type='button'; el.onclick=action
+  if(add){el.prepend(icon('progress'));el.classList.add('with-icon')}
+  return el
 }
-function notice(text) {
+function dismissNotice(){
+  clearTimeout(noticeTimer)
+  byId('notice').hidden=true
+  byId('notice-text').replaceChildren()
+}
+function notice(text,tone='info') {
   const box=byId('notice')
-  box.hidden=false; box.textContent=text
-  clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>box.hidden=true,4500)
+  clearTimeout(noticeTimer)
+  box.hidden=false;box.dataset.tone=tone
+  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text))
+  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,5000)
 }
-async function call(name,args={}) {
+async function call(name,args={},signal,background=false,snapshot=false) {
   const response=await fetch('/v1/tools/'+name,{
-    method:'POST',headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
+    method:'POST',signal,headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
+      ...(snapshot?{'X-Work-Snapshot':'1'}:{}),
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
-  }).catch(()=>{throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
-  if(response.status===401){location.assign('/login'); throw Error(t('Đăng nhập lại.','Sign in again.'))}
+  }).catch(()=>{signal?.throwIfAborted();throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
+  if(response.status===401){
+    if(!background)location.assign('/login')
+    throw Object.assign(Error(t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
+  }
   let result
   try{result=await response.json()}catch{
+    signal?.throwIfAborted()
     // A proxy can return an empty body after a commit. The caller retains its retry key.
     throw new TypeError(t('Phản hồi bị gián đoạn. Hãy thử lại.','The response was interrupted. Try again.'))
   }
   if(!response.ok || result.error){
     const e=result.error||{}
-    if(e.code==='WORKSPACE_CHANGED'){location.reload();throw Error(t('Công ty đã thay đổi.','Organization changed.'))}
+    if(e.code==='WORKSPACE_CHANGED'){
+      if(!background)location.reload()
+      throw Object.assign(Error(t('Công ty đã thay đổi.','Organization changed.')),{code:e.code})
+    }
     const messages={
       VERSION_CONFLICT:t('Dữ liệu đã thay đổi. Tải lại rồi thử lại.','This changed. Refresh and try again.'),
       FEATURE_DISABLED:t('Tính năng đang tắt. Kiểm tra cài đặt.','This feature is paused. Check settings.'),
@@ -68,6 +93,7 @@ async function call(name,args={}) {
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
     throw Object.assign(Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code})
   }
+  if(snapshot)return {...result.data,workRevision:response.headers.get('X-Work-Snapshot')}
   return result.data
 }
 function params() { return new URLSearchParams(location.hash.split('?')[1]||'') }
@@ -86,20 +112,28 @@ function current() {
   if(view==='settings')return 'settings'
   return byId('nav-'+view) && !byId('nav-'+view).hidden ? view : 'settings'
 }
-async function readAll(name,args={}) {
+async function readAll(name,args={},signal,background=false) {
   let items=[],cursor
   do {
-    const data=await call(name,{...args,limit:100,cursor})
+    const data=await call(name,{...args,limit:100,cursor},signal,background)
     items.push(...data.items); cursor=data.next_cursor
   } while(cursor)
   return items
 }
-async function refresh() {
+function refresh() {
+  const loaded=refreshWorkspace()
+  // Let capable browsers defer discovery without making the visual page wait.
+  try{document.modelContext?.waitForToolsUntil?.(loaded.then(()=>webPending))}catch{}
+  return loaded
+}
+async function refreshWorkspace() {
   const stamp=++revision
+  stopWebMCP()
+  finderTrigger.disabled=true
   main.setAttribute('aria-busy','true')
   try {
     const [person,flags]=await Promise.all([call('whoami'),call('features_list')])
-    if(stamp!==revision)return
+    if(stamp!==revision)return false
     const active=key=>!flags.items.some(f=>f.feature===key && !f.enabled)
     const data=await Promise.all([
       active('teams')?call('teams_list').then(d=>d.items):[],
@@ -109,7 +143,7 @@ async function refresh() {
       active('tasks')&&active('projects')?readAll('tasks_find'):[],
       active('schedules')?call('schedules_list'):null
     ])
-    if(stamp!==revision)return
+    if(stamp!==revision)return false
     ;[teams,members,projects,customers,tasks,schedule]=data
     report=active('reports')&&active('tasks')&&active('projects')
     me=person; features=flags.items; enabled=active
@@ -117,8 +151,7 @@ async function refresh() {
     byId('account').textContent=me.name
     byId('account-role').textContent=roles[me.role]||me.role
     byId('account-avatar').textContent=me.name.split(/\s+/).filter(Boolean).slice(0,2).map(name=>name[0]).join('').toLocaleUpperCase()||'•'
-    byId('account-link').setAttribute('aria-label',t('Mở cài đặt tài khoản của '+me.name,'Open account settings for '+me.name))
-    byId('company').textContent=me.organization
+    syncProfile()
     byId('nav-work').hidden=!dayQueueRoutes().length
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
@@ -128,11 +161,19 @@ async function refresh() {
     byId('nav-finance').hidden=!admin||!active('finance')
     byId('nav-people').hidden=!(active('attendance')||active('payroll')||active('goals'))
     render()
+    finderTrigger.disabled=false
+    if(finder.open)renderQuickFinder(finderInput.value)
+    syncWebMCP()
+    return true
   } catch(e) {
-    if(stamp!==revision)return
-    me=null
+    if(stamp!==revision)return false
+    stopWebMCP()
+    closePanels();closeQuickFinder()
+    me=null;teams=[];customers=[];projects=[];members=[];tasks=[]
+    for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'
     main.replaceChildren(group('empty',node('h1',t('Chưa thể tải dữ liệu','Could not load your workspace')),
       node('p',e.message),button(t('Thử lại','Retry'),refresh,'primary')))
+    return false
   } finally {if(stamp===revision)main.removeAttribute('aria-busy')}
 }
 function render() {
@@ -141,51 +182,24 @@ function render() {
   for(const a of document.querySelectorAll('nav a')) {
     if(a.id==='nav-'+view)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current')
   }
-  const accountLink=byId('account-link')
-  if(accountLink){
-    if(view==='settings')accountLink.setAttribute('aria-current','page'); else accountLink.removeAttribute('aria-current')
-  }
   syncLanguageLink()
-  document.title=byId('nav-'+view).textContent+' · TOPBXB'
+  const label=byId('nav-'+view).textContent.trim()
+  document.title=label+' · TOPBXB'
   const businessRoutes=['calendar','crm','sales','finance','people']
-  const more= document.querySelector('.nav-more')
-  if(more){
-    more.open=!compactNav.matches&&(businessRoutes.includes(view)||view==='settings')
-    more.classList.toggle('here',businessRoutes.includes(view)||view==='settings')
-    const summary=more.querySelector('summary')
-    if(summary){
-      if(more.classList.contains('here'))summary.setAttribute('aria-current','page')
-      else summary.removeAttribute('aria-current')
-    }
-  }
+  const more=businessRoutes.includes(view)||view==='settings'
+  byId('more-trigger').classList.toggle('here',more)
+  byId('more-trigger').setAttribute('aria-label',byId('more-trigger').textContent.trim()+(more?' · '+label:''))
+  main.dataset.view=view
   main.replaceChildren()
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
-  const title=node('h1',byId('nav-'+view).textContent)
+  const title=node('h1',label)
+  title.tabIndex=-1
   const top=group('top',group('',node('small',today,'date'),title))
+  top.querySelector('.date').prepend(icon('calendar'))
   main.append(top)
   if(view==='work')workView(top)
   else if(view==='settings')settingsView()
   else if(businessRoutes.includes(view))businessView(view,top)
   else directory(view,top)
-}
-const compactNav=matchMedia('(max-width:880px)')
-function start() {
-  const menu=document.querySelector('.nav-more')
-  compactNav.addEventListener('change',()=>{menu.open=!compactNav.matches&&menu.classList.contains('here')})
-  document.addEventListener('click',e=>{
-    if(compactNav.matches&&(!menu.contains(e.target)||e.target.closest('a')))menu.open=false
-  })
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&menu.open&&!dialog.open&&compactNav.matches){menu.open=false;menu.querySelector('summary').focus()}
-  })
-  bindQuickFinder()
-  window.addEventListener('hashchange',()=>{dialog.close();closeQuickFinder();render();window.scrollTo(0,0)})
-  window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
-  document.addEventListener('keydown',e=>{
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){
-      e.preventDefault(); openQuickFinder()
-    }
-  })
-  refresh()
 }
 `

@@ -1,9 +1,17 @@
 import { dayPlan } from './day-plan.js'
 import { dayWork } from './day-work.js'
+import { directoryRecords } from './directory-records.js'
+import { directorySettings } from './directory-settings.js'
+
 export const views =
   dayPlan +
   dayWork +
+  directoryRecords +
+  directorySettings +
   String.raw`
+function dirAdmin() {
+  return admin&&me.scopes.includes('org:admin')
+}
 function createAction(view) {
   if(!manager)return
   const actions={
@@ -14,9 +22,11 @@ function createAction(view) {
   }
   if(view==='work'&&!projects.length)view='projects'
   if(view==='projects'&&!teams.length)view='team'
-  if(view==='projects'&&!enabled('projects')||view==='team'&&(!admin||!enabled('teams')))return
+  const allowed=view==='team'?dirAdmin():me.scopes.includes('work:write')
+  const feature={work:'tasks',team:'teams',projects:'projects',customers:'customers'}[view]
+  if(!allowed||!enabled(feature))return
   const [label,action]=actions[view]
-  return button('＋ '+label,action,'primary')
+  return button('+ '+label,action,'primary')
 }
 function due(task) {
   if(!task.due_at&&!task.due_date)return ''
@@ -26,147 +36,132 @@ function due(task) {
   if(date.getUTCFullYear()!==new Date().getUTCFullYear())format.year='numeric'
   return date.toLocaleString(vi?'vi-VN':'en-GB',format)
 }
-function projectStats(project) {
-  const rows=tasks.filter(task=>task.project_ref===project.ref&&task.leaf!==false&&task.status!=='cancelled')
-  const done=rows.filter(task=>task.status==='done').length
-  return {total:rows.length,done,blocked:rows.filter(task=>task.status==='blocked').length,overdue:rows.filter(task=>task.overdue).length,progress:rows.length?Math.round(done*100/rows.length):null}
-}
-function projectCard(project) {
-  if(!enabled('tasks'))return group('project-wrap',group('panel',node('h2',project.name),node('p',[project.team_name,project.customer_name].filter(Boolean).join(' · ')),attachmentButton('project',project)))
-  const stats=projectStats(project)
-  const card=button('',()=>{location.hash='work?project='+encodeURIComponent(project.ref)+'&view=board'},'project-card')
-  card.setAttribute('aria-label',t('Mở bảng dự án ','Open project board ')+project.name)
-  const progress=stats.progress==null?t('Chưa có việc','No tasks'):stats.progress+'%'
-  const bar=node('progress');bar.max=100;bar.value=stats.progress||0;bar.setAttribute('aria-label',t('Tiến độ dự án','Project progress'))
-  const meta=[project.team_name,project.customer_name].filter(Boolean).join(' · ')
-  card.append(group('project-card__top',group('name',node('strong',project.name),node('small',meta)),node('span',progress,'inline-status')),
-    group('project-card__progress',bar,group('project-card__meta',node('span',stats.total?t(stats.done+'/'+stats.total+' việc hoàn tất',stats.done+'/'+stats.total+' tasks done'):t('Chưa có việc','No tasks yet')),stats.blocked&&node('span',t(stats.blocked+' bị kẹt',stats.blocked+' blocked'),'amber'))))
-  const extra=group('b-tools',link(t('Tiến độ','Timeline'),'#work?project='+encodeURIComponent(project.ref)+'&view=timeline'),attachmentButton('project',project))
-  return group('project-wrap',card,extra)
+function dirFilters(placeholder,options,draw,settings=false) {
+  const query=settings?'feature':'q',filter=settings?'state':'filter'
+  const search=node('input')
+  search.type='search';search.placeholder=placeholder;search.setAttribute('aria-label',placeholder)
+  search.id=settings?'feature-search':'search'
+  search.value=params().get(query)||''
+  function clearSearch(){
+    search.value='';setFilter(query,'');redraw();search.focus()
+  }
+  const clear=button('',clearSearch,'dir-clear')
+  clear.append(icon('close'));clear.setAttribute('aria-label',t('Xóa tìm kiếm','Clear search'))
+  const mode=options.length&&select(options,params().get(filter))
+  if(mode){
+    mode.setAttribute('aria-label',settings?t('Trạng thái tính năng','Feature status'):t('Bộ lọc','Filter'))
+    mode.onchange=()=>{setFilter(filter,mode.value);redraw()}
+  }
+  const status=node('small',null,'dir-count')
+  status.setAttribute('role','status')
+  const bar=group('dir-filters',group('dir-search',icon('search'),search,clear),mode,status)
+  const result=group('results')
+  function reset(){
+    if(mode)mode.value=''
+    setFilter(filter,'');clearSearch()
+  }
+  function redraw(){
+    const term=dayFold(search.value.trim()),key=mode?.value||''
+    clear.hidden=!search.value
+    const {content,count}=draw(term,key)
+    status.textContent=t(count+' kết quả',count+(count===1?' result':' results'))
+    result.replaceChildren(content||group('empty dir-empty',dirMark('search'),
+      node('h2',t('Không tìm thấy kết quả','No matching results')),
+      button(t('Xóa bộ lọc','Clear filters'),reset)))
+  }
+  search.oninput=search.oncompositionend=e=>{
+    if(!e.isComposing&&search.value!==(params().get(query)||'')){setFilter(query,search.value);redraw()}
+  }
+  redraw()
+  return group('dir-results',bar,result)
 }
 function directory(view,top) {
-  const csv=view==='customers'&&csvButton('customers')
-  if(csv)top.append(csv)
+  const p=params(),isTeam=view==='team',isProject=view==='projects'
+  if(isTeam&&enabled('members')&&p.get('member'))return dirMemberProfile(p.get('member'))
+  const selected=isProject&&p.get('project'),teamRef=isProject&&p.get('team')
+  const team=teamRef&&teams.find(item=>item.ref===teamRef)
+  const scoped=selected||teamRef
+  const projectList=isProject&&projects.filter(r=>(!selected||r.ref===selected)&&(!teamRef||team&&r.team_ref===team.ref))
   const action=createAction(view)
-  if(action)top.append(action)
-  const row=(label,meta,control)=>group('entry',group('name',node('strong',label),node('small',meta)),control)
-  const selected=view==='team'&&enabled('members')&&params().get('member')
-  if(selected){
-    const person=members.find(m=>m.ref===selected)
-    main.append(group('panel',node('h2',person?.name||t('Không tìm thấy thành viên','Member unavailable')),
-      person&&node('p',roles[person.role]),link(t('Xem tất cả thành viên','See all members'),'#team')))
+  const csv=view==='customers'&&csvButton('customers')
+  const invitation=isTeam&&enabled('members')&&dirAdmin()&&button('+ '+t('Mời thành viên','Invite teammate'),invite,action?'':'primary')
+  const hasRows=isProject?projectList.length:isTeam?teams.length+members.length:customers.length
+  const tools=group('dir-top-actions',csv,invitation,hasRows&&action)
+  if(tools.childElementCount)top.append(tools)
+  if(scoped)main.append(group('dir-scope',team&&node('h2',team.name),link(t('Xem tất cả dự án','See all projects'),'#projects')))
+  if(!hasRows){
+    const copy={
+      projects:scoped?t('Không tìm thấy dự án','Project unavailable'):t('Chưa có dự án','No projects yet'),
+      customers:t('Chưa có khách hàng','No customers yet'),team:t('Chưa có nhóm','No teams yet')
+    }
+    const hint=isProject&&!scoped&&action&&!teams.length&&t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.')
+    const paused=isProject&&!scoped&&!enabled('teams')&&dirAdmin()
+    const next=paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action
+    main.append(group('empty dir-empty',dirMark(view),node('h2',copy[view]),hint&&node('p',hint),
+      !scoped&&(next||!invitation&&dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work'))))
     return
   }
-  const ref=view==='projects'&&params().get('project')
-  if(ref)main.append(link(t('Xem tất cả dự án','See all projects'),'#projects'))
-  const rows=ref?projects.filter(row=>row.ref===ref):{projects,customers,team:teams}[view]
-  const query=params().get('q')||''
-  const search=node('input');search.type='search';search.value=query;search.placeholder=view==='projects'?t('Tìm dự án','Search projects'):view==='customers'?t('Tìm khách hàng','Search customers'):t('Tìm nhóm','Search teams');search.setAttribute('aria-label',search.placeholder)
-  const result=group('results')
-  const redraw=()=>{
-    const q=dayFold(search.value.trim())
-    const visible=rows.filter(item=>[item.name,item.team_name,item.customer_name,item.email,item.next_step].some(value=>dayFold(value).includes(q)))
-    result.replaceChildren()
-    if(!visible.length){result.append(group('empty',node('h2',q?t('Không tìm thấy kết quả','No matching results'):t('Chưa có mục nào','Nothing here yet')),q?button(t('Xóa tìm kiếm','Clear search'),()=>{location.hash=view}):node('p',view==='projects'&&!teams.length?t('Tạo nhóm trước khi mở dự án.','Create a team before adding a project.'):t('Bắt đầu bằng một mục mới ở phía trên.','Start with a new item above.'))))
-    }else if(view==='projects'){
-      result.append(group('project-grid',...visible.map(projectCard)))
-    }else{
-      const list=group('list')
-      for(const item of visible) {
-        let meta,control
-        if(view==='customers'){
-          meta=[item.owner_name,item.phone,item.email,item.next_step].filter(Boolean).join(' · ')
-          control=group('b-tools',attachmentButton('customer',item),enabled('crm')&&link(t('Chăm sóc','Follow up'),'#crm?q='+encodeURIComponent(item.name)),
-          (admin||manager&&item.owner_ref===me.member_ref)&&button(t('Sửa','Edit'),()=>contactForm(item)))
-        }
-        else if(admin&&members.length)control=button(t('Thêm thành viên','Add member'),()=>addMember(item))
-        list.append(row(item.name,meta,control))
-      }
-      result.append(list)
+  const matches=(term,...values)=>values.some(value=>dayFold(value).includes(term))
+  if(isProject){
+    const stats=projectStats()
+    const options=enabled('tasks')?[
+      ['',t('Tất cả dự án','All projects')],['attention',t('Cần chú ý','Needs attention')],
+      ['open',t('Có việc đang mở','With open tasks')],['done',t('Đã xong việc','All tasks done')],['empty',t('Chưa có việc','No tasks')]
+    ]:[]
+    const renderProjects=(term,key)=>{
+      const visible=projectList.filter(item=>{
+        const r=stats.get(item.ref)
+        const match={attention:r.blocked||r.overdue,open:r.open,done:r.total&&!r.open,empty:!r.total&&!r.open}
+        return (!key||match[key])&&matches(term,item.name,item.team_name,item.customer_name)
+      })
+      return {count:visible.length,content:visible.length&&group('project-grid dir-projects',...visible.map(r=>projectCard(r,stats.get(r.ref))))}
     }
-  }
-  search.oninput=()=>{setFilter('q',search.value);redraw()}
-  if(view!=='team'||enabled('teams'))main.append(group('tools',search),result)
-  redraw()
-  if(view==='team'&&enabled('members')){
-    const people=group('list')
-    main.append(group('spread',node('h2',labels.members),admin&&button(t('Mời thành viên','Invite teammate'),invite)),people)
-    for(const person of members)people.append(row(person.name,roles[person.role]))
-  }
-}
-const channelLabel={
-  email:'Email',discord:'Discord',telegram:'Telegram',zalo_personal:t('Zalo cá nhân','Zalo Personal'),
-  dewee:t('Tin riêng Dewee','Dewee DM'),unavailable:t('Chưa có kênh sẵn sàng','No channel available')
-}
-function reminderCard(){
-  const {active,schedule:current,destination:d}=schedule
-  const state=active?t('Bản tin lúc ','Brief at ')+current.brief_at:current?t('Đã tạm dừng','Paused'):t('Chưa bật','Off')
-  const options=d.available.filter(k=>k!=='email'||d.email_connected)
-  const routes=d.private_routes||[]
-  const status={
-    pending:t('Xác nhận trong tin riêng Dewee','Confirm in your Dewee chat'),
-    active:t('Đã kết nối','Connected'),paused:t('Đã tạm dừng trên Dewee','Paused in Dewee'),
-    unavailable:t('Chưa kiểm tra được. Hãy thử lại.','Could not check. Try again.'),
-    unlinking:t('Thử ngắt lại để hoàn tất','Retry disconnecting to finish')
-  }
-  const linked=[...new Set(routes.map(r=>r.channel))].map(channel=>{
-    const label=channelLabel[channel]
-    const action=t('Ngắt kết nối','Disconnect')
-    const details=routes.filter(r=>r.channel===channel).map(r=>status[r.state]).join(' · ')
-    const disconnect=button(action,()=>openForm(action+' · '+label,[
-      node('p',t('Ngừng gửi qua tin riêng và hủy yêu cầu kết nối đang chờ tại ','Stop private messages and cancel any pending connection at ')+me.organization+'?'),
-      node('small',t('Bạn có thể kết nối lại trong tin riêng Dewee.','You can reconnect in a private Dewee chat.'))
-    ],(_,write)=>write('reminders_unlink',{channel}),action))
-    disconnect.setAttribute('aria-label',action+' '+label)
-    return group('entry',group('name',node('strong',label),node('small',details)),disconnect)
-  })
-  const missing=d.effective==='unavailable'
-  const fallback=d.preferred!==d.effective
-  const info=missing&&d.private_only?t('Không gửi qua email. Kiểm tra tin riêng Dewee hoặc chọn lại kênh nhận.','Email is off for this route. Check your Dewee chat or choose a channel again.'):
-    missing?t('Chưa thể gửi. Kết nối email hoặc xác minh kênh riêng trước.','Delivery is unavailable. Connect email or verify a private chat first.'):
-    fallback?t('Kênh đã chọn là ','You chose ')+channelLabel[d.preferred]+t('. Tạm dùng email đến khi bạn có thể chọn lại.','. Email is the fallback until the route is ready.'):
-    t('Kênh nhận riêng · ','Private delivery · ')+channelLabel[d.effective]
-  function choose(){
-    const values=options.map(k=>[k,channelLabel[k]])
-    if(!d.email_connected)values.push(['email',t('Chỉ email · chưa kết nối','Email only · not connected')])
-    if(fallback||!options.includes(d.preferred))values.unshift(['',t('Chọn một kênh','Choose a channel')])
-    openForm(t('Nơi nhận nhắc việc','Reminder destination'),[
-      field('channel',t('Kênh riêng','Private channel'),values,fallback?'':d.preferred),
-      node('small',t('Áp dụng cho bạn tại ','Only for you at ')+me.organization+t('. Lịch nhắc không thay đổi.','. Your schedule stays the same.')),
-      node('small',t('Kênh bạn tự kết nối không tự chuyển sang email. Kênh do quản trị viên thiết lập có thể dùng email dự phòng.','Personal connections never switch to email. Channels set up by an administrator may use email as a fallback.'))
-    ],(v,write)=>write('delivery_targets_choose',v))
-  }
-  return group('panel',group('spread',node('h2',labels.schedules),node('strong',state,active?'done':'todo')),
-    node('p',info,missing?'amber':''),...linked,!routes.length&&node('small',
-      t('Để thêm Discord, Telegram hoặc Zalo, nhắn riêng cho Dewee “Kết nối nhắc việc TOPBXB tại đây” rồi xác nhận.','To add Discord, Telegram or Zalo, send Dewee “Connect TOPBXB reminders here” in a direct message and confirm.')),
-    group('tools',button(active?t('Chỉnh lịch','Edit schedule'):t('Bật nhắc việc','Enable reminders'),chooseSchedule,active?'':'primary'),
-      (options.some(x=>x!=='email')||d.preferred!=='email')&&button(t('Đổi kênh nhận','Change channel'),choose),
-      active&&button(t('Tạm dừng','Pause'),e=>change(e.currentTarget,'schedules_pause',{paused:true}))))
-}
-function settingsView() {
-  const signout=node('form'); signout.method='post';signout.action='/logout';signout.append(node('button',t('Đăng xuất','Sign out')))
-  main.append(group('panel',node('h2',me.name),node('p',me.organization+' · '+roles[me.role]),
-    group('tools',link(t('Đổi công ty','Switch organization'),'/organizations?manage=1'),
-      enabled('connections')&&link(t('Ứng dụng đã kết nối','Connected apps'),'/connections'),signout)))
-  if(me.role==='owner')main.append(group('panel',node('h2',me.organization),group('tools',
-    button(t('Đổi tên công ty','Rename organization'),()=>organization(false)),
-    button(t('Tạo công ty','Create organization'),()=>organization(true)))))
-  if(schedule&&canEdit)main.append(reminderCard())
-  if(!admin)return
-  const flags=group('list')
-  main.append(node('h2',t('Tính năng cho cả công ty','Organization features')),flags)
-  for(const flag of features){
-    const label=labels[flag.feature]||flag.feature
-    const toggle=button(flag.enabled?t('Bật','On'):t('Tắt','Off'),
-      e=>change(e.currentTarget,'features_set',{feature:flag.feature,enabled:!flag.enabled}),flag.enabled?'selected':'')
-    toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',label);toggle.setAttribute('aria-checked',String(flag.enabled))
-    flags.append(group('entry',node('strong',label),toggle))
+    main.append(dirFilters(t('Tìm dự án, nhóm, khách hàng','Find projects, teams, customers'),options,renderProjects))
+  }else if(isTeam){
+    const options=enabled('teams')&&enabled('members')?[['',t('Tất cả','All')],['teams',labels.teams],['members',labels.members]]:[]
+    const placeholder=options.length?t('Tìm nhóm hoặc thành viên','Search teams or members'):
+      enabled('teams')?t('Tìm nhóm','Search teams'):t('Tìm thành viên','Search members')
+    const counts=new Map()
+    for(const r of projects)counts.set(r.team_ref,(counts.get(r.team_ref)||0)+1)
+    main.append(dirFilters(placeholder,options,(term,key)=>{
+      const groups=teams.filter(r=>key!=='members'&&matches(term,r.name))
+      const people=members.filter(r=>key!=='teams'&&matches(term,r.name,roles[r.role],...r.teams))
+      const count=groups.length+people.length
+      const section=(label,items,make)=>items.length&&group('dir-section',group('dir-title',node('h2',label),node('small',items.length)),
+        group('list',...items.map(item=>make(item))))
+      return {count,content:count&&group('dir-teams',
+        section(labels.teams,groups,r=>dirTeam(r,counts.get(r.ref)||0)),section(labels.members,people,dirMember))}
+    }))
+  }else{
+    const options=[['',t('Tất cả khách hàng','All customers')],['mine',t('Tôi phụ trách','Assigned to me')],
+      ['unassigned',t('Chưa giao','Unassigned')],['next',t('Chưa có bước tiếp','No next step')]]
+    main.append(dirFilters(t('Tìm tên, điện thoại, email','Search name, phone, email'),options,(term,key)=>{
+      const digits=/^[\d\s()+.-]+$/.test(term)&&term.replace(/\D/g,'')
+      const visible=customers.filter(item=>{
+        const match={mine:item.owner_ref===me.member_ref,unassigned:!item.owner_ref,next:!item.next_step}
+        return (!key||match[key])&&(matches(term,item.name,item.email,item.phone,item.owner_name,item.next_step)
+          ||digits&&item.phone?.replace(/\D/g,'').includes(digits))
+      })
+      return {count:visible.length,content:visible.length&&group('list dir-customers',...visible.map(dirCustomer))}
+    }))
   }
 }
 async function change(control,tool,args,key=crypto.randomUUID()){
-  control.disabled=true
-  try {await call(tool,{...args,idempotency_key:key});await refresh();notice(t('Đã lưu.','Saved.'))}
-  catch(error){if(error.code==='VERSION_CONFLICT')await refresh();notice(error.message)}
-  finally{control.disabled=false}
+  const hash=location.hash,focused=document.activeElement===control
+  control.disabled=true;control.ariaBusy='true'
+  try {
+    await call(tool,{...args,idempotency_key:key})
+    const restore=focused&&control.id&&document.activeElement===document.body
+    if(await refresh()===false)return
+    if(restore&&location.hash===hash&&document.activeElement===document.body){
+      const target=byId(control.id)||(tool==='features_set'&&byId('feature-search'))||
+        (tool==='tasks_complete'&&(byId('task-line-'+args.task_ref)||byId('search')))
+      if(target)target.focus({preventScroll:true})
+    }
+    notice(tool==='tasks_complete'?t('Đã hoàn tất công việc.','Task completed.'):t('Đã lưu.','Saved.'),'success')
+  }catch(error){
+    if(error.code==='VERSION_CONFLICT')await refresh()
+    notice(error.message,'error')
+  }finally{control.disabled=false;control.removeAttribute('aria-busy')}
 }
 `

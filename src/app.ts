@@ -4,6 +4,7 @@ import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
 import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
+import { visibleWorkRevision } from './work/access.js'
 import { available, definition, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
@@ -44,7 +45,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.5.0' })
+  return c.json({ status: 'ok', version: '0.6.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -125,6 +126,16 @@ app.post('/v1/tools/:name', async (c) => {
     c.req.header('idempotency-key'),
     c.req.query('dry_run') === 'true',
   )
+  const actor = c.get('actor')
+  if (
+    c.req.param('name') === 'whoami' &&
+    c.req.header('X-Work-Snapshot') === '1' &&
+    !c.req.header('Authorization') &&
+    actor.sessionId &&
+    actor.scopes.includes('work:read')
+  ) {
+    c.header('X-Work-Snapshot', await visibleWorkRevision(c.env, actor))
+  }
   return c.json({ data, trace_id: c.get('trace') })
 })
 app.get('/v1/me/today', async (c) =>
