@@ -76,6 +76,7 @@ function taskComparison(task,draft,latest) {
     if(key==='status')return statuses[value]
     if(key==='progress'&&value!=null)return value+'%'
     if(key==='due_date'&&row.due_at)return due(row)
+    if((key==='due_date'||key==='start_on')&&value)return due({due_date:value})
     return value||t('Để trống','None')
   }
   const note=latest?.history?.find(h=>h.version>task.version&&h.version<=latest.version&&h.note)?.note

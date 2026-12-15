@@ -15,6 +15,10 @@ Background reminder agents use a [dedicated service connection](automation.md#ag
 
 The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. Discover available tools at connection time. The count depends on the active organization and user. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
 
+## Team conversations
+
+Use the `team-standup` prompt or call `reports_render` with `{"view":"standup","limit":3}` to start a check-in. The embedded card offers a page-level filter. Use `next_cursor` to fetch more work. For a direct reply to a reminder, see [private reply handling](automation.md#reply-to-a-reminder). A matching `guide_find` result can include `suggested_read` with the tool name and arguments. Verify the active company before using the suggestion.
+
 ## Start from a request
 
 Ask `whoami` for the active organization and use `guide_find` with a short phrase such as `{"query":"báo giá"}` or `{"query":"expenses"}`. It ranks workflows available to this user, with a write indicator for each step. Only perform the action the person requested. Read current values before changing a record and ask which record they mean if names collide.

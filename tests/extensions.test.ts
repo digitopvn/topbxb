@@ -43,6 +43,16 @@ test('Modern discovery, skills and resumable events stay within the approved com
   assert.equal((await rpc('skills/list')).skills.length, 1)
   const suggestions = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } })
   assert.equal(suggestions.structuredContent.items[0].key, 'sales')
+  const help = async (query: string) =>
+    (await rpc('tools/call', { name: 'guide_find', arguments: { query } })).structuredContent.items[0]
+  assert.deepEqual((await help('việc bị kẹt')).suggested_read, {
+    name: 'reports_render',
+    arguments: { view: 'standup' },
+  })
+  assert.deepEqual((await help('nhắc lại sau 30 phút')).suggested_read, {
+    name: 'deliveries_status',
+    arguments: { include_task: true },
+  })
   const restricted = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } }, member)
   assert.ok(!JSON.stringify(restricted.structuredContent).includes('quotes_create'))
   const { name } = (await rpc('events/list')).events[0]

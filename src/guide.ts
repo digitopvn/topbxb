@@ -13,6 +13,20 @@ const paths = [
     'my_day tasks_find tasks_get tasks_update schedules_list',
   ],
   [
+    'standup',
+    'Họp đầu ngày và gỡ vướng',
+    'Team check-in and blockers',
+    'standup stand-up progress team blocker blocked overdue dependency handoff họp nhanh giao ban ai bị kẹt chờ vướng trễ hạn bàn giao phụ thuộc',
+    'reports_render tasks_find tasks_get members_find tasks_assign tasks_update',
+  ],
+  [
+    'reply',
+    'Trả lời tin nhắc',
+    'Reply to a private reminder',
+    'nhắc lại xong rồi dời giờ vướng mắc reminder snooze reply reschedule done stuck',
+    'whoami deliveries_status tasks_get reminders_snooze tasks_update tasks_complete',
+  ],
+  [
     'reminders',
     'Nhắc việc riêng',
     'Private reminders',
@@ -111,7 +125,7 @@ const paths = [
     'files_list files_open files_prepare_upload files_finalize imports_template imports_preview imports_apply jobs_get exports_create',
   ],
 ]
-export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(14).default(6) }
+export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(16).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
   const terms = normalize(input.query ?? '')
@@ -126,10 +140,24 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
       const words = new Set(
         normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).split(/[^a-z0-9]+/),
       )
-      const rank = terms.reduce((s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0), 0)
-      return { key, title: local(a, en, vi), steps, rank }
+      const rank = terms.reduce(
+        (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
+        0,
+      )
+      const hint =
+        key === 'standup' && allowed.has('reports_render')
+          ? { name: 'reports_render', arguments: { view: 'standup' } }
+          : key === 'reply' && allowed.has('deliveries_status')
+            ? { name: 'deliveries_status', arguments: { include_task: true } }
+            : undefined
+      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
     })
-    .filter((r) => r.steps.length && (!terms.length || r.rank > 0))
+    .filter(
+      (r) =>
+        r.steps.length &&
+        (!terms.length || r.rank > 0) &&
+        (!['standup', 'reply'].includes(r.key) || (terms.length && r.suggested_read)),
+    )
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)
   return {

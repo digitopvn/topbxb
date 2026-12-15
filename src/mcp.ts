@@ -4,46 +4,21 @@ import { McpServer, createMcpHandler, type ServerContext } from '@modelcontextpr
 import { SkillsExtension, memorySkillFiles } from '@modelcontextprotocol/server/ext/skills'
 import { available, invoke, problem, schema } from './catalog.js'
 import type { Actor, Env } from './shared.js'
+import { briefCard } from './ui/brief-card.js'
 import { skill } from './skill.js'
 
 const uri = 'ui://topbxb/brief.html'
 const mimeType = 'text/html;profile=mcp-app'
-const view = `<!doctype html><html lang="en"><meta charset="utf-8"><style>
-body{font:15px/1.55 system-ui;color-scheme:light dark;color:CanvasText;margin:12px}
-h2{font-size:18px}label,small{opacity:.8}article{padding:10px 0;border-top:1px solid #8884}
-progress{width:100%;accent-color:#06937f}small{display:block}</style>
-<h2>TOPBXB</h2><label><input type="checkbox"> Chỉ việc bị kẹt · Blocked only</label><section></section><script>
-let rows=[]
-function draw(){
- const target=document.querySelector('section'); target.replaceChildren()
- for(const row of rows){
- if(document.querySelector('input').checked&&!row.blocker&&row.status!=='blocked')continue
- const item=document.createElement('article'),note=document.createElement('small'),bar=document.createElement('progress')
- item.textContent=row.title;note.textContent=[row.assignee_name,row.due_at||row.due_date,row.blocker].filter(Boolean).join(' · ')
- bar.max=100;bar.value=row.progress;item.append(note,bar);target.append(item)
- }}
-document.querySelector('input').onchange=draw
-const send=x=>parent.postMessage({jsonrpc:'2.0',...x},'*')
-addEventListener('message',e=>{
- if(e.source!==parent||e.data?.jsonrpc!=='2.0')return
- if(e.data.id===1&&e.data.result)send({method:'ui/notifications/initialized',params:{}})
- if(e.data.method==='ui/notifications/tool-result'){
- const d=e.data.params.structuredContent
- if(!d||!Array.isArray(d.items))return
- document.querySelector('h2').textContent=d.summary||'TOPBXB';rows=d.items;draw()
- }})
-send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.3.1'},appCapabilities:{}}})
-</script></html>`
 let skills: ReturnType<typeof SkillsExtension.load> | undefined
 export function mcp(req: Request, env: Env, actor: Actor) {
   return createMcpHandler(
     async () => {
       const server = new McpServer(
-        { name: 'topbxb', version: '0.3.1' },
+        { name: 'topbxb', version: '0.4.0' },
         {
           extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:
-            'Use whoami first. Work only in the authenticated organization. Use guide_find for a short workflow by intent. Read topbxb://guide before writes. Reply in the requester’s language.',
+            'Use whoami first. Work only in the authenticated organization. Use guide_find for a short workflow by intent. For a team check-in use reports_render with view=standup. For private replies to reminders use deliveries_status with include_task=true. Read topbxb://guide before writes. Reply in the requester’s language.',
         },
       )
       skills ??= SkillsExtension.load(memorySkillFiles({ 'topbxb/SKILL.md': skill }), { strict: true })
@@ -52,7 +27,7 @@ export function mcp(req: Request, env: Env, actor: Actor) {
         contents: [{ uri: url.href, mimeType: 'text/markdown', text: skill }],
       }))
       server.registerResource('Brief', uri, { mimeType }, async () => ({
-        contents: [{ uri, mimeType, text: view }],
+        contents: [{ uri, mimeType, text: briefCard(actor.locale) }],
       }))
       server.registerPrompt('daily-brief', { description: 'Review personal deadlines' }, async () => ({
         messages: [
@@ -67,6 +42,12 @@ export function mcp(req: Request, env: Env, actor: Actor) {
       }))
       const allowed = await available(env, actor)
       for (const [prompt, desc, op, task] of [
+        [
+          'team-standup',
+          'Find work that needs help today',
+          'reports_render',
+          'Use whoami and reports_render with view set to standup in this company. Prioritize the first three blockers, owners and handoffs. Name the project and next action, ask one short question if needed and keep details private. Use the next cursor for more.',
+        ],
         [
           'follow-up',
           'Prioritize customer follow-up',
