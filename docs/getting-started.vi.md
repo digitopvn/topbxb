@@ -4,6 +4,14 @@
 
 Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu nghiệm thu cho hai công ty](acceptance.vi.md).
 
+## Điều hướng và tìm nhanh
+
+Thanh điều hướng tự điều chỉnh theo công ty, vai trò, quyền và tính năng đang bật. Trên màn hình rộng, **Hôm nay**, **Dự án**, **Khách hàng** và **Nhóm** nằm ở khu vực chính. Nghiệp vụ khác nằm trong nhóm **Nghiệp vụ**. Trên màn hình hẹp, các mục chính chuyển xuống thanh dưới và nghiệp vụ mở từ **Mở rộng**.
+
+Chọn **Tìm nhanh** hoặc nhấn **Ctrl/Cmd + K** để tìm trang, thao tác được phép, công việc, dự án, khách hàng, nhóm hoặc thành viên. Có thể gõ tiếng Việt không dấu. Dùng phím mũi tên để di chuyển, **Enter** để mở và **Esc** để đóng.
+
+Trong menu tài khoản, chọn **Sáng**, **Tối** hoặc **Hệ thống**. Lựa chọn này chỉ lưu trong trình duyệt hiện tại.
+
 ## Nếu bạn quản lý nhóm
 
 1. Mở **Nhóm**, tạo nhóm nếu cần. Xem trước địa chỉ nhận và vai trò trước khi gửi lời mời. Lời mời có hạn 7 ngày. Sau khi đồng nghiệp đăng nhập, thêm họ vào nhóm.

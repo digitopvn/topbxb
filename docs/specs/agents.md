@@ -15,6 +15,19 @@ Background reminder agents use a [dedicated service connection](automation.md#ag
 
 The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. Discover available tools at connection time. The count depends on the active organization and user. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
 
+## Native WebMCP in the workspace
+
+Browsers that expose [`document.modelContext`](https://developer.chrome.com/docs/ai/webmcp/updates) and the required abort-signal support can receive page-local tools from the signed-in workspace. TOPBXB registers them when the current page has a workspace, an active `work:read` grant, a known role and a visible Today route. Registration follows the current organization, role and enabled features, and is cancelled when the page or grant becomes stale. Remote MCP OAuth stays on the usual private connection. Manual navigation and Quick find remain available when the browser capability is absent.
+
+The available tools follow the visible Today queues.
+
+- `get_my_day` returns the current person's open count and nearest deadlines as a read-only result.
+- `find_tasks` searches visible task titles and returns bounded result summaries as a read-only result. Vietnamese accents are optional.
+- `open_task` requires an unambiguous task title and optional full project name. It opens the current task editor, then the existing page controls decide whether the person can save.
+- `open_today` opens a permitted Today queue. Task views support list, board and timeline, with the available personal and deadline filters.
+
+The page validates tool input, checks identity and features before a fresh authorized read, and returns an actionable error when the user is busy, the match is ambiguous or the workspace changed. Result labels stay short and redact values that resemble credentials, contact details, URLs or financial data. Use the Chrome reference above for browser capability details and use the remote endpoint in this guide for cross-client MCP connections.
+
 ## Private department reads
 
 After `whoami`, pass an intent to `guide_find`. Run just the advertised `suggested_read` when it fits the request. The MCP prompts `follow-up`, `design-handoff`, `content-review` and `open-invoices` use the same [access-filtered catalog](../../src/catalog.ts) as the [Today queues](work.md#today-and-department-queues). A paused or denied read requires recovery. Never turn it into a zero balance or a cleared queue.
