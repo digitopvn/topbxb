@@ -42,7 +42,9 @@ test('a due task wakes a restricted agent and sends one fresh private DM after c
   const checked = await client.check(reminder_id)
   assert.equal(checked.status, 'ready')
   assert.equal(checked.progress, 0)
-  assert.ok(checked.revision)
+  assert.equal(checked.revision, 'v1')
+  assert.equal((await client.check(reminder_id)).revision, 'v1')
+  assert.equal((await client.notify(reminder_id, '[REDACTED]')).status, 'stale')
   for (const privateValue of [
     client.route.ref,
     member.email,
@@ -63,7 +65,8 @@ test('a due task wakes a restricted agent and sends one fresh private DM after c
   const fresh = await client.check(reminder_id)
   assert.equal(fresh.status, 'ready')
   assert.equal(fresh.progress, 62)
-  assert.notEqual(fresh.revision, checked.revision)
+  assert.equal(fresh.revision, 'v2')
+  assert.equal((await client.notify(reminder_id, checked.revision)).status, 'stale')
   assert.doesNotMatch(JSON.stringify(fresh), /Private progress note for the project manager/)
   const outcomes = await Promise.all([
     client.notify(reminder_id, fresh.revision),
