@@ -7,9 +7,12 @@ export async function execute(
   t: Tool,
   input: Record<string, unknown>,
   key?: unknown,
+  receiptOnly = false,
 ) {
   const a = { ...actor, feature: t.feature }
-  if (!t.write || key === undefined) return t.run(env, a, input)
+  // An in-tab review can recover a lost response, but must never dispatch a command.
+  const preview = { valid: true, executed: false }
+  if (!t.write || key === undefined) return receiptOnly ? preview : t.run(env, a, input)
   if (typeof key !== 'string' || !key.trim() || key.length > 160)
     throw new AppError('INVALID_KEY', 'Use a short request key.')
   const cmd = { name, key: await digest(key), hash: await digest(JSON.stringify(input)) }
@@ -52,6 +55,7 @@ export async function execute(
   }
   const prior = await lookup()
   if (prior) return replay(prior)
+  if (receiptOnly) return preview
   let data
   try {
     // The unique command and audit entry are part of the same commit as the domain changes.

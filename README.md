@@ -16,6 +16,13 @@ For a two-company rollout, use the [Vietnamese setup and acceptance checklist](d
 
 Switch **Today** between list, board and timeline. The navigation adapts to the active organization, role, permissions and enabled features. On a wide screen, specialist work appears in **Operations**. On a small screen, open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Use **Quick find** or `Ctrl/Cmd+K` to open a permitted page, action or record by name. Choose Light, Dark or System from the account menu. The theme choice stays in the current browser. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
 
+In a browser that supports WebMCP, the signed-in `/app` can expose the same
+currently permitted `/v1/tools` operations in the active tab, plus small
+dashboard helpers. Availability follows the browser, organization, role, grant
+and enabled features; manual navigation and Quick find remain the fallback. See
+the [agent guide](docs/specs/agents.md#native-webmcp-in-the-workspace) and
+[browser-tools decision](docs/adr/0005-browser-tools.md).
+
 ## Use the CLI
 
 Use Node 24 and pnpm 10.27.0. The CLI is included in the repository.

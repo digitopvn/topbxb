@@ -57,9 +57,10 @@ function notice(text,tone='info') {
   byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text))
   if(tone!=='error')noticeTimer=setTimeout(dismissNotice,5000)
 }
-async function call(name,args={},signal,background=false,snapshot=false) {
-  const response=await fetch('/v1/tools/'+name,{
+async function call(name,args={},signal,background=false,snapshot=false,webStamp,validate=false) {
+  const response=await fetch('/v1/tools/'+name+(validate?'?dry_run=true':''),{
     method:'POST',signal,headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
+      ...(webStamp?{'X-WebMCP':webStamp}:{}),
       ...(snapshot?{'X-Work-Snapshot':'1'}:{}),
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
   }).catch(()=>{signal?.throwIfAborted();throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
@@ -88,6 +89,7 @@ async function call(name,args={},signal,background=false,snapshot=false) {
       EMAIL_UNAVAILABLE:t('Chưa cấu hình gửi email. Hãy kiểm tra cài đặt thư.','Email delivery is unavailable. Check the sender settings.')
     }
     const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
+    if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
     if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})

@@ -7,6 +7,12 @@ import { quickFinder } from './search.js'
 
 import { symbols, extraSymbols, glyph, iconPaths } from './icons.js'
 import { shell } from './shell.js'
+import { webDashboard } from './webmcp-dashboard.js'
+import { webCatalogTools } from './webmcp-catalog.js'
+import { webOutput } from './webmcp-output.js'
+import { webReview, webReviewStyles } from './webmcp-review.js'
+import { webTitles } from './webmcp-titles.js'
+import { webFiles } from './webmcp-files.js'
 import { webMCP } from './webmcp.js'
 
 export function workspace(locale: 'vi' | 'en'): string {
@@ -59,7 +65,7 @@ export function workspace(locale: 'vi' | 'en'): string {
     <script>try{const mode=localStorage.getItem('topbxb.theme');if(mode==='light'||mode==='dark')document.documentElement.dataset.theme=mode}catch{}</script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath fill='%23086749' d='M1 1h28v7H18v21h-7V8H1zM1 12h6v12H1zm22 0h6v12h-6z'/%3E%3C/svg%3E">
     <meta name="robots" content="noindex,nofollow"><meta name="description" content="${vi ? 'Công việc, lịch hẹn và chăm sóc khách hàng của nhóm.' : 'Your team’s tasks, calendar and customer follow-ups.'}">
-    <meta name="color-scheme" content="light dark"><title>TOPBXB</title><style>${styles}</style>
+    <meta name="color-scheme" content="light dark"><title>TOPBXB</title><style>${styles}${webReviewStyles}</style>
     </head><body>
     <a class="skip" href="#main">${vi ? 'Đến nội dung chính' : 'Skip to content'}</a>
     <aside class="rail">
@@ -93,6 +99,6 @@ export function workspace(locale: 'vi' | 'en'): string {
       <div class="actions"><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
     </form></dialog><div id="notice" hidden><span role="status" aria-atomic="true" id="notice-text"></span><button type="button" aria-label="${close}">${glyph('close')}</button></div>
     <dialog id="finder" aria-labelledby="finder-title"><form id="finder-form"><div class="finder-heading"><div><small>${vi ? 'Điều hướng nhanh' : 'Quick navigation'}</small><h2 id="finder-title">${finderLabel}</h2></div><button type="button" id="finder-close" aria-label="${vi ? 'Đóng tìm nhanh' : 'Close quick finder'}">${glyph('close')}</button></div><label class="finder-input-wrap"><span class="sr-only">${finderLabel}</span>${glyph('search')}<input id="finder-input" type="search" role="combobox" autocomplete="off" placeholder="${vi ? 'Tìm trang, công việc hoặc người…' : 'Find a page, task or person…'}" aria-controls="finder-results" aria-autocomplete="list" aria-expanded="false"></label><div id="finder-results" role="listbox" aria-label="${vi ? 'Kết quả tìm nhanh' : 'Quick finder results'}"></div><p id="finder-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><p class="finder-hint"><kbd>↑</kbd><kbd>↓</kbd> ${vi ? 'di chuyển' : 'move'} <kbd>Enter</kbd> ${vi ? 'mở' : 'open'} <kbd>Esc</kbd> ${vi ? 'đóng' : 'close'}</p></form></dialog>
-    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${webMCP}\nstart()})()</script>
+    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()</script>
     </body></html>`
 }

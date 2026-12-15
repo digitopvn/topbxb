@@ -1,8 +1,9 @@
 export const csvView = String.raw`
-function csvButton(kind){
+function csvButton(kind,webStamp){
+ const transferCall=(name,args)=>call(name,args,undefined,false,false,webStamp)
  const leads=kind==='leads',canImport=enabled('imports'),canExport=enabled('exports')
- if(!admin||!me.scopes.includes('org:admin')||!enabled('customers')||(leads&&!enabled('crm'))||(!canImport&&!canExport))return null
- const title=leads?t('Khách tiềm năng','Leads'):labels.customers
+ if(!admin||!me.scopes.includes('org:admin')||!enabled(leads?'customers':kind)||(leads&&!enabled('crm'))||(!canImport&&!canExport))return null
+ const title=leads?t('Khách tiềm năng','Leads'):labels[kind]
  const label=canImport&&canExport?t('Nhập / xuất CSV','Import / export CSV'):canImport?labels.imports:labels.exports
  return button(label,openCsv)
 
@@ -16,16 +17,16 @@ function csvButton(kind){
   picker.type='file';picker.accept='.csv,text/csv';picker.hidden=true
   const choose=button(t('Chọn CSV để xem trước','Choose CSV to preview'),()=>{picker.value='';picker.click()},'primary')
   const template=button(t('Tải mẫu','Download template'),()=>run(t('Đang lấy mẫu…','Getting template…'),async()=>{
-   const info=await call('imports_template',{kind})
+   const info=await transferCall('imports_template',{kind})
    download(new Blob(['\uFEFF',info.header,'\r\n'],{type:'text/csv;charset=utf-8'}),kind+'-template.csv')
   }))
   const panel=group('b-detail',node('small',me.organization),
    canImport&&group('b-detail',node('strong',labels.imports),
-    node('small',t('Dùng mẫu UTF-8 với 1–25 dòng. Điền mã riêng và tên ở hai cột đầu.','Use the UTF-8 template with 1–25 rows. Enter a unique code and name in the first two columns.')),
-    source,node('small',t('Giữ nguyên tên nguồn khi nhập tiếp. Khách hàng và khách tiềm năng dùng chung mã trong mỗi nguồn.','Reuse this name for later batches. Customers and leads share codes within each source.')),
+    node('small',!leads&&kind!=='customers'?t('Dùng mẫu UTF-8 với 1–25 dòng và mã riêng cho từng dòng.','Use the UTF-8 template with 1–25 rows and a unique code per row.'):t('Dùng mẫu UTF-8 với 1–25 dòng. Điền mã riêng và tên ở hai cột đầu.','Use the UTF-8 template with 1–25 rows. Enter a unique code and name in the first two columns.')),
+    source,node('small',!leads&&kind!=='customers'?t('Giữ nguyên tên nguồn khi nhập tiếp.','Reuse this source name for later batches.'):t('Giữ nguyên tên nguồn khi nhập tiếp. Khách hàng và khách tiềm năng dùng chung mã trong mỗi nguồn.','Reuse this name for later batches. Customers and leads share codes within each source.')),
     group('b-tools',template,choose,picker),review),
    canExport&&group('b-detail',node('strong',labels.exports),
-    node('small',leads?t('Tất cả khách tiềm năng mới, đã liên hệ hoặc đủ điều kiện bạn được xem, mỗi tệp tối đa 500 dòng.','All visible new, contacted or qualified leads, up to 500 rows per file.'):
+    node('small',!leads&&kind!=='customers'?t('Mỗi tệp chứa tối đa 500 dòng bạn có quyền xem.','Up to 500 visible records per file.'):leads?t('Tất cả khách tiềm năng mới, đã liên hệ hoặc đủ điều kiện bạn được xem, mỗi tệp tối đa 500 dòng.','All visible new, contacted or qualified leads, up to 500 rows per file.'):
       t('Tất cả hồ sơ khách hàng bạn được xem, kể cả khách tiềm năng, mỗi tệp tối đa 500 dòng.','All visible customer records including leads, up to 500 rows per file.')),
     button(t('Tải CSV riêng tư','Download private CSV'),()=>exportPage(0)),pages),
    progress,problem)
@@ -78,10 +79,10 @@ function csvButton(kind){
     review.append(node('strong',file.name))
     let info
     try{
-     info=await call('imports_preview',{kind,source,csv,idempotency_key:key})
+     info=await transferCall('imports_preview',{kind,source,csv,idempotency_key:key})
      // Retry receipts omit the counts. Reconcile them against this user's private batch.
      if(info.replayed){
-      const job=await call('jobs_get',{job_ref:info.job_ref})
+      const job=await transferCall('jobs_get',{job_ref:info.job_ref})
       if(!info.digest||job.status!=='preview'||Date.parse(job.expires_at)<=Date.now()){
        review.append(button(t('Xem trước lại','Preview again'),()=>preview(file)))
        throw Error(stale)
@@ -103,7 +104,7 @@ function csvButton(kind){
     const applyKey=crypto.randomUUID()
     const apply=button(t('Xác nhận nhập '+info.create+' hồ sơ','Confirm import ('+info.create+')'),()=>run(t('Đang nhập…','Importing…'),async()=>{
      try{
-      const result=await call('imports_apply',{job_ref:info.job_ref,digest:info.digest,idempotency_key:applyKey})
+      const result=await transferCall('imports_apply',{job_ref:info.job_ref,digest:info.digest,idempotency_key:applyKey})
       const created=result.created??info.create,skipped=result.skipped??info.skipped
       review.replaceChildren(node('strong',t('Đã tạo '+created+' hồ sơ, bỏ qua '+skipped+' dòng.','Created · '+created+'   Skipped · '+skipped)))
       await refresh()
@@ -120,14 +121,14 @@ function csvButton(kind){
   }
   function exportPage(offset,revision){
    run(t('Đang chuẩn bị tệp…','Preparing file…'),async()=>{
-    const page=await call('exports_create',{kind,offset,idempotency_key:crypto.randomUUID()})
+    const page=await transferCall('exports_create',{kind,offset,idempotency_key:crypto.randomUUID()})
     if(!active())return
     if(offset&&(!page.row_count||!revision||revision!==page.revision)){
      pages.replaceChildren(node('p',t('Danh sách đã thay đổi. Bỏ các trang vừa tải và xuất lại từ đầu.','Records changed. Discard the previous pages and start the export again.'),'red'),button(t('Tải lại từ đầu','Restart export'),()=>exportPage(0)))
      return
     }
     if(!page.row_count){pages.replaceChildren(node('small',t('Không có hồ sơ để xuất.','No records to export.')));return}
-    const headers={'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
+    const headers={...(webStamp?{'X-WebMCP':webStamp}:{}),'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
     const res=await fetch(page.download_path,{headers,mode:'same-origin',redirect:'error',cache:'no-store'})
     if(res.status===401){location.assign('/login');return}
     if(res.status===409&&(await res.json()).error?.code==='WORKSPACE_CHANGED'){location.reload();return}
