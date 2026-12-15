@@ -66,7 +66,7 @@ export async function personalMcp(env: Env, member: Actor) {
     return access_token
   }
   const primary = await grant(member.orgId)
-  return async (token?: string, args = {}, lang = 'vi', org = member.orgId) => {
+  return async (token?: string, args = {}, lang = 'vi', org = member.orgId, tool = 'reminders_connect') => {
     const access_token = org === member.orgId ? primary : await grant(org)
     const response = await app.request(
       resource,
@@ -83,7 +83,7 @@ export async function personalMcp(env: Env, member: Actor) {
           id: 1,
           method: 'tools/call',
           params: {
-            name: 'reminders_connect',
+            name: tool,
             arguments: args,
             _meta: token ? { 'sh.dewee/privateReminder': { token } } : {},
           },

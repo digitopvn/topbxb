@@ -4,6 +4,7 @@ import { getVisibleEntity } from '../work/access.js'
 import { unavailable } from './common.js'
 import { destinationStatus } from './destinations.js'
 import { selectDestination } from './destination-tools.js'
+import { deliveries, snooze } from './reminder-replies.js'
 import { privateChannels } from './private-gateway.js'
 
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
@@ -140,45 +141,23 @@ export const scheduleTools: Record<string, Tool> = {
   },
   reminders_snooze: {
     ...write,
-    description: 'Snooze one of your tasks in all reminders until the specified instant.',
-    input: z.strictObject({ task_ref: z.string().min(1), until: z.iso.datetime({ offset: true }) }),
-    async run(env, actor, a) {
-      const task = await getVisibleEntity(env, actor, 'task', a.task_ref)
-      if (task.assignee_id !== actor.userId) throw unavailable()
-      if (Date.parse(a.until) <= Date.now())
-        throw new AppError('INVALID_TIME', 'Choose a time in the future.')
-      const until = new Date(a.until).toISOString()
-      await mutate(
-        env,
-        actor,
-        [
-          env.DB.prepare(
-            `INSERT INTO snoozes VALUES(?,?,?,?)
-        ON CONFLICT(org_id,user_id,task_id) DO UPDATE SET until_at=excluded.until_at`,
-          ).bind(actor.orgId, actor.userId, task.id, until),
-        ],
-        'task',
-        task.id,
-        'reminders_snooze',
-      )
-      return { task_ref: task.id, until }
-    },
+    description:
+      'Mute one open assignment until a future instant with timezone. Use remind=true only when asked to remind again once in the next allowed window. A new request replaces the previous one. Confirm company, local time and channel privately.',
+    input: z.strictObject({
+      task_ref: z.string().min(1),
+      until: z.iso.datetime({ offset: true }),
+      remind: z.boolean().default(false),
+    }),
+    run: snooze,
   },
   deliveries_status: {
     ...read,
     description:
-      'Show your most recent reminder attempts. Accepted means gateway acceptance, not confirmation by the recipient.',
-    input: z.strictObject({ limit: z.number().int().min(1).max(100).default(20) }),
-    async run(env, actor, a) {
-      const { results } = await env.DB.prepare(
-        `SELECT d.id,d.kind,d.channel,d.status,d.updated_at,d.attempts,d.receipt,
-          e.checked_at AS agent_checked_at,e.decision AS reminder_action
-          FROM deliveries d LEFT JOIN reminder_wake_events e ON e.event_id=d.wake_id AND e.delivery_id=d.id
-          WHERE d.org_id=? AND d.user_id=? ORDER BY d.updated_at DESC LIMIT ?`,
-      )
-        .bind(actor.orgId, actor.userId, a.limit)
-        .all()
-      return { deliveries: results }
-    },
+      'Inspect personal reminder attempts. In private replies use include_task=true for currently visible open assignments. Match the quoted company, project and title. Ask if ambiguous. An accepted receipt only confirms handoff.',
+    input: z.strictObject({
+      limit: z.number().int().min(1).max(100).default(20),
+      include_task: z.boolean().default(false),
+    }),
+    run: deliveries,
   },
 }

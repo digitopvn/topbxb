@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { AppError, mutate, type Tool } from './shared.js'
-import { member, team, validateAssignee, denied } from './work/access.js'
+import { AppError, isEnabled, mutate, type Tool } from './shared.js'
+import { admin, assigneeCanWork, denied, local, member, normalize, team, visibility } from './work/access.js'
 import { ref, tool } from './work/core.js'
 import { sendEmail } from './email.js'
 import { manage } from './manage.js'
@@ -8,17 +8,32 @@ const role = z.enum(['admin', 'lead', 'member', 'viewer'])
 export const people: Record<string, Tool> = {
   members_find: tool(
     'members',
-    'Find active colleagues by name or filter by team.',
+    'Find active colleagues by name, including unaccented Vietnamese, or team. Use visible teams to clarify duplicate names. Never infer a member from a display name alone.',
     { q: ref.optional(), team_ref: ref.optional() },
     false,
     async (e, a, p) => {
+      const teams = await isEnabled(e, a.orgId, 'teams')
+      if (p.team_ref && !teams) denied(a)
       const t = p.team_ref ? await team(e, a, p.team_ref) : null
+      const query = normalize(p.q ?? '')
       const rows = await e.DB.prepare(
-        `SELECT u.id ref,u.name,m.role FROM memberships m JOIN users u ON m.user_id=u.id WHERE m.org_id=? AND m.active=1 AND instr(lower(u.name),lower(?))>0 AND (? IS NULL OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.org_id=m.org_id AND tm.team_id=? AND tm.user_id=u.id)) ORDER BY name LIMIT 100`,
+        `SELECT u.id ref,u.name,m.role,
+          (SELECT json_group_array(t.name)
+           FROM teams t JOIN team_members tm ON tm.org_id=t.org_id AND tm.team_id=t.id
+           WHERE ? AND t.org_id=m.org_id AND t.archived=0 AND tm.user_id=m.user_id
+            AND (? OR EXISTS(SELECT 1 FROM team_members x WHERE x.org_id=t.org_id AND x.team_id=t.id AND x.user_id=?))) teams
+         FROM memberships m JOIN users u ON m.user_id=u.id WHERE m.org_id=? AND m.active=1
+         AND (? IS NULL OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.org_id=m.org_id AND tm.team_id=? AND tm.user_id=u.id))
+         ORDER BY name,u.id LIMIT ?`,
       )
-        .bind(a.orgId, p.q ?? '', t?.id ?? null, t?.id ?? null)
-        .all()
-      return { items: rows.results }
+        .bind(+teams, +admin(a), a.userId, a.orgId, t?.id ?? null, t?.id ?? null, query ? -1 : 100)
+        .all<{ ref: string; name: string; role: string; teams: string }>()
+      return {
+        items: rows.results
+          .filter((r) => normalize(r.name).includes(query))
+          .slice(0, 100)
+          .map((row) => ({ ...row, teams: (JSON.parse(row.teams) as string[]).sort() })),
+      }
     },
   ),
   members_invite: manage(
@@ -82,12 +97,9 @@ export const people: Record<string, Tool> = {
         e,
         a,
         [
-          e.DB.prepare('UPDATE memberships SET role=? WHERE org_id=? AND user_id=? AND active=1 AND role=?').bind(
-            p.role,
-            a.orgId,
-            u.id,
-            u.role,
-          ),
+          e.DB.prepare(
+            'UPDATE memberships SET role=? WHERE org_id=? AND user_id=? AND active=1 AND role=?',
+          ).bind(p.role, a.orgId, u.id, u.role),
         ],
         'member',
         u.id,
@@ -105,15 +117,48 @@ export const people: Record<string, Tool> = {
         v = await member(e, a, p.to_ref)
       if (v.role === 'viewer' || u.id === v.id) denied(a)
       const open = "org_id=? AND assignee_id=? AND archived=0 AND status NOT IN ('done','cancelled')"
-      const projects = await e.DB.prepare('SELECT DISTINCT project_id FROM tasks WHERE ' + open)
-        .bind(a.orgId, u.id)
-        .all<{ project_id: string }>()
-      for (const r of projects.results) await validateAssignee(e, a, r.project_id, v.id, true)
+      // Check the prospective owner against every record, including task-specific denials.
+      // Repeat the test in the write batch so a concurrent policy change aborts the entire handoff.
+      const currentTask = visibility(a, 'task', 'candidate')
+      const currentCustomer = visibility(a, 'customer', 'c', true)
+      const customer = visibility({ ...a, userId: v.id, role: v.role }, 'customer', 'c')
+      const allowed = `NOT EXISTS(SELECT 1 FROM
+        (SELECT org_id,id,project_id,? assignee_id FROM tasks WHERE ${open}) candidate
+        WHERE NOT ${currentTask.sql} OR NOT ${assigneeCanWork('candidate', true)}) AND NOT EXISTS(SELECT 1 FROM
+        (SELECT org_id,id,? owner_id FROM customers WHERE org_id=? AND owner_id=? AND archived=0) c
+        WHERE NOT ${currentCustomer.sql} OR NOT ${customer.sql})`
+      const params = [
+        v.id,
+        a.orgId,
+        u.id,
+        ...currentTask.params,
+        v.id,
+        a.orgId,
+        u.id,
+        ...currentCustomer.params,
+        ...customer.params,
+      ]
+      if (
+        !(await e.DB.prepare('SELECT ' + allowed + ' ok')
+          .bind(...params)
+          .first('ok'))
+      )
+        throw new AppError(
+          'FORBIDDEN',
+          local(
+            a,
+            'Check access for both people to every open task and active customer before handing off.',
+            'Hãy kiểm tra quyền của bạn và người nhận trên các công việc và khách hàng cần bàn giao.',
+          ),
+          403,
+        )
       const at = new Date().toISOString()
       await mutate(
         e,
         a,
         [
+          e.DB.prepare('INSERT INTO write_guard(ok) SELECT ' + allowed).bind(...params),
+          e.DB.prepare('DELETE FROM write_guard'),
           e.DB.prepare('UPDATE tasks SET assignee_id=?,version=version+1,updated_at=? WHERE ' + open).bind(
             v.id,
             at,
@@ -121,7 +166,7 @@ export const people: Record<string, Tool> = {
             u.id,
           ),
           e.DB.prepare(
-            'UPDATE customers SET owner_id=?,version=version+1,updated_at=? WHERE org_id=? AND owner_id=?',
+            'UPDATE customers SET owner_id=?,version=version+1,updated_at=? WHERE org_id=? AND owner_id=? AND archived=0',
           ).bind(v.id, at, a.orgId, u.id),
         ],
         'member',
@@ -140,12 +185,13 @@ export const people: Record<string, Tool> = {
       const u = await member(e, a, p.member_ref)
       if (u.role === 'owner' || (u.role === 'admin' && a.role !== 'owner')) denied(a)
       const db = e.DB
+      const pending = `SELECT 1 FROM tasks WHERE org_id=? AND assignee_id=? AND archived=0 AND status NOT IN ('done','cancelled')
+        UNION ALL SELECT 1 FROM customers WHERE org_id=? AND owner_id=? AND archived=0 LIMIT 1`
+      const owners = [a.orgId, u.id, a.orgId, u.id]
       if (
         await db
-          .prepare(
-            "SELECT 1 FROM tasks WHERE org_id=? AND assignee_id=? AND archived=0 AND status NOT IN ('done','cancelled') UNION SELECT 1 FROM customers WHERE org_id=? AND owner_id=? AND archived=0 LIMIT 1",
-          )
-          .bind(a.orgId, u.id, a.orgId, u.id)
+          .prepare(pending)
+          .bind(...owners)
           .first()
       )
         throw new AppError('HANDOFF_REQUIRED', 'Use members_reassign before revoking access.', 409)
@@ -154,16 +200,21 @@ export const people: Record<string, Tool> = {
         a,
         [
           db
-            .prepare('UPDATE memberships SET active=0 WHERE org_id=? AND user_id=? AND role=?')
-            .bind(a.orgId, u.id, u.role),
+            .prepare(
+              'UPDATE memberships SET active=0 WHERE org_id=? AND user_id=? AND role=? AND NOT EXISTS (' +
+                pending +
+                ')',
+            )
+            .bind(a.orgId, u.id, u.role, ...owners),
           db
             .prepare('DELETE FROM invites WHERE org_id=? AND email=(SELECT email FROM users WHERE id=?)')
             .bind(a.orgId, u.id),
           db
             .prepare("DELETE FROM acl_entries WHERE org_id=? AND subject_id=? AND subject_type='user'")
             .bind(a.orgId, u.id),
-          ...['team_members', 'task_collaborators', 'api_keys', 'schedules', 'notification_targets'].map((table) =>
-            db.prepare('DELETE FROM ' + table + ' WHERE org_id=? AND user_id=?').bind(a.orgId, u.id),
+          ...['team_members', 'task_collaborators', 'api_keys', 'schedules', 'notification_targets'].map(
+            (table) =>
+              db.prepare('DELETE FROM ' + table + ' WHERE org_id=? AND user_id=?').bind(a.orgId, u.id),
           ),
         ],
         'member',

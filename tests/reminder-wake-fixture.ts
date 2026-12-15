@@ -121,5 +121,7 @@ export async function wakeWorkspace(t: TestContext) {
     })
   }
   const tick = (minutes = 0) => runScheduled(env, new Date(now.getTime() + minutes * 60_000))
-  return { env, owner, member, email, arm, task, tick, ...gateway }
+  const personal = async (name: string, args: object, org = 'first') =>
+    (await connect(undefined, args, 'vi', org, name)).structuredContent
+  return { env, owner, member, email, arm, task, tick, personal, ...gateway }
 }

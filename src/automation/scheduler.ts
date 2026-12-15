@@ -1,5 +1,5 @@
 import { type Env, isEnabled } from '../shared.js'
-import { subscribers, messages, currentReminder, type Message, type Schedule } from './reminder-candidates.js'
+import { subscribers, messages, claimedReminder, type Message, type Schedule } from './reminder-candidates.js'
 import { queueWake, recoverWakes } from './reminder-queue.js'
 import { dispatch } from './dispatch.js'
 import { reconcilePrivate } from './private-routes.js'
@@ -22,9 +22,13 @@ async function deliver(env: Env, s: Schedule, msg: Message, clock: () => Date) {
   // Rebuild the claimed occurrence before each transport attempt. A brief
   // may still be due after a task is reassigned, but its contents must change.
   const result = await dispatch(env, reserved.id, async () => {
-    const fresh = await currentReminder(env, s, msg, clock)
+    const fresh = await claimedReminder(env, s, msg, clock, reserved.id)
     if (fresh)
-      return { actor: fresh.actor, content: reminderCompany(fresh.actor.company) + '\n' + fresh.message.text }
+      return {
+        actor: fresh.actor,
+        binding: fresh.message.binding,
+        content: reminderCompany(fresh.actor.company) + '\n' + fresh.message.text,
+      }
   })
   const status = result.status === 'retry' && reserved.attempts >= 3 ? 'failed' : result.status
   const delay = status === 'not_connected' ? 30 : status === 'retry' ? reserved.attempts * 5 : 1

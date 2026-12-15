@@ -1,19 +1,8 @@
 import { z } from 'zod'
-import { AppError, type Actor, type Env } from '../shared.js'
-import { assigneeDetails, getVisibleEntity, local, missing, validateAssignee, type Row } from './access.js'
-import {
-  commit,
-  create,
-  deadline,
-  dueFields,
-  guardProject,
-  invalid,
-  note,
-  patch,
-  ref,
-  tool,
-  version,
-} from './core.js'
+import type { Actor, Env } from '../shared.js'
+import { getVisibleEntity, local, member, missing, type Row } from './access.js'
+import { contributionNote, guardRecipients, taskState } from './task-state.js'
+import { commit, create, dueFields, invalid, note, patch, ref, tool, version } from './core.js'
 import { taskStatus } from './reports.js'
 
 const edit = { task_ref: ref, ...version }
@@ -34,32 +23,6 @@ const progress = {
   blocker: note.nullish(),
 }
 
-async function state(env: Env, a: Actor, args: Row, current?: Row) {
-  let status = args.status ?? current?.status ?? 'todo'
-  let percent = args.progress ?? current?.progress ?? 0
-  if (args.progress !== undefined && !args.status) {
-    if (percent === 100) status = 'done'
-    else if (status === 'todo' && percent > 0) status = 'in_progress'
-  }
-  if (status === 'done') percent = 100
-  if (status === 'todo') percent = 0
-  if (status !== 'done' && percent === 100) percent = 0
-  const blocker = status === 'blocked' ? (args.blocker ?? current?.blocker ?? args.note) : null
-  if (status === 'blocked' && !blocker) invalid(a, 'What is blocking this task?', 'Việc đang vướng ở đâu?')
-  if (current && args.source) {
-    const prior = await env.DB.prepare('SELECT 1 FROM contributions WHERE org_id=? AND task_id=? AND source=?')
-      .bind(a.orgId, current.id, args.source)
-      .first()
-    if (prior)
-      throw new AppError(
-        'DUPLICATE_SOURCE',
-        local(a, 'Already recorded. Refresh this task.', 'Đã ghi nhận. Hãy tải lại việc này.'),
-        409,
-      )
-  }
-  return { status, progress: percent, blocker }
-}
-
 async function save(env: Env, a: Actor, args: Row, action = 'update') {
   const current = args.task_ref
     ? await getVisibleEntity(env, a, 'task', args.task_ref, true, action === 'restore')
@@ -78,35 +41,25 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
       invalid(a, 'Choose a task in the same project.', 'Hãy chọn việc cùng dự án.')
     return other.id as string
   }
-  const person = (key: string) => validateAssignee(env, a, project.id, key)
-  const target = args.assignee_ref ? await assigneeDetails(env, a, project.id, args.assignee_ref) : undefined
+  const next = await taskState(env, a, args, current)
+  const target = args.assignee_ref ? await member(env, a, args.assignee_ref) : undefined
+  const person = async (key: string) => (await member(env, a, key)).id as string
+  const collaborators =
+    args.collaborator_refs && new Set<string>(await Promise.all(args.collaborator_refs.map(person)))
   const assignee = target?.id ?? args.assignee_ref
   const parent = args.parent_ref ? await taskId(args.parent_ref) : args.parent_ref
-  const changeDue = args.due_at !== undefined || args.due_date !== undefined
-  const due = deadline({
-    due_at: changeDue ? args.due_at : current?.due_at,
-    due_date: changeDue ? args.due_date : current?.due_date,
-    timezone: args.timezone ?? current?.timezone,
-  })
-  const start = args.start_on === undefined ? (current?.start_on ?? null) : args.start_on
-  const end =
-    due.due_date ??
-    (due.due_at ? new Date(due.due_at).toLocaleDateString('sv-SE', { timeZone: due.timezone }) : null)
-  if (start && end && start > end)
-    invalid(a, 'Choose a start on or before the due date.', 'Ngày bắt đầu phải trước hoặc trùng ngày đến hạn.')
-  const next = await state(env, a, args, current)
   const title = args.title ?? current?.title
   const data = {
     ...next,
-    ...due,
-    start_on: start,
     title,
     description: args.description,
     assignee_id: assignee,
     parent_id: parent,
     archived: action === 'archive' ? 1 : 0,
   }
-  const guard = manage ? guardProject(a, project.id) : undefined
+  const recipients = [...(collaborators ?? [])]
+  if (target) recipients.push(target.id)
+  const guard = manage ? await guardRecipients(env, a, project.id, id, recipients) : undefined
   const batch = [
     current
       ? patch(env, a, 'task', id, args.expected_version, data, guard)
@@ -135,9 +88,10 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
         ).bind(a.orgId, project.id, id, other),
       )
   }
-  if (args.collaborator_refs !== undefined) {
-    const collaborators = new Set((await Promise.all(args.collaborator_refs.map(person))) as string[])
-    batch.push(env.DB.prepare('DELETE FROM task_collaborators WHERE org_id=? AND task_id=?').bind(a.orgId, id))
+  if (collaborators) {
+    batch.push(
+      env.DB.prepare('DELETE FROM task_collaborators WHERE org_id=? AND task_id=?').bind(a.orgId, id),
+    )
     for (const user of collaborators)
       batch.push(
         env.DB.prepare('INSERT INTO task_collaborators(org_id,task_id,user_id) VALUES(?,?,?)').bind(
@@ -158,7 +112,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
       id,
       a.userId,
       action,
-      args.note ?? null,
+      contributionNote(args),
       args.source ?? null,
       version,
       next.status,
@@ -171,12 +125,10 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     title,
     version,
     ...next,
-    ...due,
-    start_on: start,
     archived: !!data.archived,
     project_ref: project.id,
     project_name: project.name,
-    assignee_name: target?.name,
+    assignee_name: assignee === undefined ? (current?.assignee_name ?? null) : (target?.name ?? null),
     assignee_ref: assignee === undefined ? (current?.assignee_id ?? null) : assignee,
     summary: local(
       a,
@@ -196,7 +148,7 @@ export const taskWrites = {
   ),
   tasks_update: tool(
     'tasks',
-    'Record status, progress or blockers. Managers can replace collaborators, deadlines and dependencies.',
+    'Report progress, pause with blocker or resume with blocker:null. Reopen finished work before changing progress. Managers can change owners, deadlines and dependencies.',
     { ...edit, ...management, ...progress, ...evidence },
     true,
     (e, a, x) => save(e, a, x),
@@ -222,11 +174,19 @@ export const taskWrites = {
     true,
     (e, a, x) => save(e, a, { ...x, status: 'done' }, 'complete'),
   ),
-  tasks_reopen: tool('tasks', 'Reopen a task and retain history.', { ...edit, ...evidence }, true, (e, a, x) =>
-    save(e, a, { ...x, status: 'in_progress', progress: 0 }, 'reopen'),
+  tasks_reopen: tool(
+    'tasks',
+    'Resume a paused task at the same progress or restart completed work at 0%.',
+    { ...edit, ...evidence },
+    true,
+    (e, a, x) => save(e, a, { ...x, status: 'in_progress' }, 'reopen'),
   ),
-  tasks_archive: tool('tasks', 'Archive a task without deleting its history or subtasks.', edit, true, (e, a, x) =>
-    save(e, a, x, 'archive'),
+  tasks_archive: tool(
+    'tasks',
+    'Archive a task without deleting its history or subtasks.',
+    edit,
+    true,
+    (e, a, x) => save(e, a, x, 'archive'),
   ),
   tasks_restore: tool('tasks', 'Restore a task to its project.', edit, true, (e, a, x) =>
     save(e, a, x, 'restore'),

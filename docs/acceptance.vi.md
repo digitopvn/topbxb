@@ -67,6 +67,22 @@ Trưởng nhóm có thể thử thêm “Tạo việc con [THỬ] Kiểm tra âm
 
 Chỉ thử trong nhóm riêng dành cho người kiểm tra. Zalo cá nhân dùng một agent đại diện. Khi chưa chứng minh được quyền của người nói và phạm vi người xem, agent chỉ hướng dẫn tiếp tục trong tin riêng. Không đưa báo cáo, thông tin khách hàng, tệp hay mã xác minh vào nhóm.
 
+### Thử một ca làm việc qua chat riêng
+
+Dùng hai dự án cùng có việc **Duyệt kịch bản**. Chỉ gửi lời nhắc thử đến người đã đồng ý. Đổi vai giữa người nhận và trưởng nhóm.
+
+| Người nói | Tin nhắn | Kết quả cần thấy |
+|---|---|---|
+| Trưởng nhóm | “Họp nhanh nhé, ba việc nào cần hỗ trợ trước?” | Hiện tên dự án, người phụ trách, vướng mắc và bước tiếp theo. Việc đã xong không che việc đang kẹt. |
+| Người nhận | “Duyệt kịch bản được 80%, đang chờ khách duyệt.” | Nếu còn hai việc cùng tên, agent hỏi một câu để chọn dự án. Chỉ việc đã chọn ghi 80% và lý do. |
+| Trưởng nhóm | “Ai đang phải chờ khâu này?” | Chỉ hiện phụ thuộc được phép xem. Không tiết lộ tên hay số việc riêng của người khác. |
+| Người nhận | “Khách duyệt rồi, làm tiếp nhé.” | Giữ 80% và gỡ trạng thái bị kẹt. |
+| Người nhận trả lời tin nhắc | “Nhắc lại sau 30 phút.” | Nhắc lại một lần trong khung giờ làm việc trên kênh riêng đã chọn. “Tạm im lặng 30 phút” chỉ tạm dừng. |
+| Người nhận | “Xong rồi.” | Đối chiếu đúng công ty và lời nhắc. Nếu còn mơ hồ, hỏi lại trước khi hoàn tất đúng một việc. |
+| Hai người sửa cùng lúc | Người thứ nhất đổi hạn, người thứ hai cập nhật tiến độ. | Người lưu sau xem được thay đổi, giữ phần đang gõ, kiểm tra lại rồi lưu. |
+
+Sau khi thử, kiểm tra lại từng công ty, lưu trữ dữ liệu thử và giữ nguyên lịch của người dùng. Biên nhận gửi chỉ chứng minh hệ thống đã tiếp nhận. Ghi riêng xác nhận trên thiết bị của người nhận.
+
 ## 5. Phiếu nghiệm thu
 
 Sao chép bảng vào nơi lưu nội bộ. Ghi **Đạt**, **Chưa đạt** hoặc **Chưa thử** cho từng công ty. Với kênh chat, ghi riêng Zalo và Discord. Mỗi dòng cần người thử, giờ Việt Nam, kết quả thực tế và bằng chứng đã che thông tin cá nhân. Không đăng ảnh hộp thư hay nội dung khách hàng lên GitHub công khai.
