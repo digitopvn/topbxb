@@ -14,7 +14,7 @@ For a two-company rollout, use the [Vietnamese setup and acceptance checklist](d
 
 ## Continue in the workspace
 
-Switch **Today** between list, board and timeline. Open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Visibility follows the active user's permissions. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
+Switch **Today** between list, board and timeline. The navigation adapts to the active organization, role, permissions and enabled features. On a wide screen, specialist work appears in **Operations**. On a small screen, open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Use **Quick find** or `Ctrl/Cmd+K` to open a permitted page, action or record by name. Choose Light, Dark or System from the account menu. The theme choice stays in the current browser. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
 
 ## Use the CLI
 

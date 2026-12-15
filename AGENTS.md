@@ -15,6 +15,8 @@ Help a small team get real work done in a conversation. Own the complexity. One 
 
 Use the [workspace design](docs/DESIGN.md) and [journey checks](docs/REVIEW.md). For changed workflows verify the private conversation and the smallest useful screen together. Preserve drafts on recoverable errors and show the next permitted action. Keep the catalog, skill and guide aligned without hard-coding tool counts.
 
+For browser tools, keep [WebMCP](docs/adr/0005-browser-tools.md) optional. Derive availability from the current signed-in page, recheck each call and abort on context changes. Keep the same workflow usable by keyboard and touch without the browser API.
+
 ## One contract
 
 - Use typed operations for MCP, HTTP, CLI, skills and UI. Authorize in the server. Check authenticated membership, token scopes, role, feature, team and entity rights at execution. Filter both sides of relationships and reports. Deny unknown identities. Never select a tenant or requester from model text.

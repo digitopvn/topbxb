@@ -43,6 +43,7 @@ function field(name,label,type='text',value='',required=true) {
   return wrap
 }
 function openForm(title,controls,submit,action=saveText) {
+  closePanels()
   byId('modal-title').textContent=title
   fields.replaceChildren(...controls.filter(Boolean)); byId('problem').textContent=''
   save.textContent=action; save.hidden=!submit
@@ -59,16 +60,25 @@ function openForm(title,controls,submit,action=saveText) {
     if(save.disabled||!submit)return
     const values=Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))
     save.disabled=cancel.disabled=true
+    save.setAttribute('aria-busy','true')
     save.textContent=t('Đang lưu…','Saving…')
     try {
       const result=await submit(values,write)
       if(result===false)return
       dialog.close()
-      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'))
-      await refresh()
+      const returnTo=document.activeElement?.id
+      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success')
+      const loaded=await refresh()
+      if(loaded&&returnTo&&document.activeElement===document.body){
+        const target=byId(returnTo)||byId('timeline-today')||main.querySelector('h1')
+        target?.focus({preventScroll:true})
+        target?.scrollIntoView({block:'nearest'})
+      }
     } catch(err) {
       byId('problem').textContent=err.message
+      byId('problem').focus()
     } finally {
+      save.removeAttribute('aria-busy')
       save.disabled=cancel.disabled=false
       if(save.textContent===t('Đang lưu…','Saving…')) save.textContent=action
     }

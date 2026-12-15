@@ -8,25 +8,7 @@ function dueToday(row){
   return row.due_date===new Date().toLocaleDateString('sv-SE',{timeZone:row.timezone})
 }
 const dayShift=(key,n)=>new Date(Date.parse(key)+n*86400000).toISOString().slice(0,10)
-function dayIcon(key){
-  const paths={
-    list:'M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11',
-    board:'M3 4h18v16H3zM9 4v16m6-16v16',
-    timeline:'M3 4v16h18M6 7h7m-3 5h9m-5 5h7',
-    person:'M7 20H4v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2H7ZM16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-    search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
-    prev:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',
-    check:'m5 12 4 4L19 6',block:'M6 6l12 12M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
-    calendar:'M7 3v4m10-4v4M4 10h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
-    late:'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
-    close:'M6 6l12 12M18 6 6 18',arrow:'M5 12h14m-6-6 6 6-6 6'
-  }
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-  const path=document.createElementNS(svg.namespaceURI,'path')
-  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
-  svg.setAttribute('class','day-icon');path.setAttribute('d',paths[key]);svg.append(path)
-  return svg
-}
+const dayIcon=icon
 function dayOverview(rows,facets,active,choose) {
   const root=group('day-overview')
   const leaves=rows.filter(row=>row.leaf&&row.status!=='cancelled')
@@ -34,15 +16,20 @@ function dayOverview(rows,facets,active,choose) {
   const percent=leaves.length?Math.round(done*100/leaves.length):0
   const dial=node('span',leaves.length?percent+'%':'—','day-dial')
   dial.style.setProperty('--portion',percent+'%')
-  const all=button('',()=>choose(''),'day-total')
-  all.append(dial,group('day-copy',node('b',t('Tiến độ','Progress')),node('small',
+  const all=button('',()=>choose(''),'day-total day-total-progress')
+  all.id='task-focus-all'
+  all.setAttribute('aria-pressed',String(!active))
+  all.setAttribute('aria-label',t('Tiến độ '+percent+' phần trăm, xem tất cả công việc','Progress '+percent+' percent, show all tasks'))
+  all.append(dial,group('day-copy',group('day-metric-title',dayIcon('timeline'),node('span',t('Tiến độ chung','Overall progress'))),node('b',
     leaves.length?done+'/'+leaves.length+t(' việc hoàn tất',' tasks done'):t('Chưa có việc','No tasks'))))
   all.title=t('Xem tất cả công việc','See all tasks')
   root.append(all)
   for(const [key,{label,match,icon}] of Object.entries(facets)){
     const amount=rows.filter(match).length
     const control=button('',()=>choose(active===key?'':key),'day-total day-'+key)
+    control.id='task-focus-'+key
     control.setAttribute('aria-pressed',String(active===key))
+    control.setAttribute('aria-label',label+' · '+amount)
     control.append(group('day-copy',group('day-metric-title',dayIcon(icon),node('span',label)),node('b',amount,'day-figure')))
     root.append(control)
   }
@@ -72,6 +59,7 @@ function dayWeek(rows,active,choose) {
     for(let i=0;i<7;i++){
       const date=dayShift(first,i),count=times.get(date)||0
       const day=button('',()=>choose(active===date?'':date),'day-date')
+      day.id='day-'+date
       day.setAttribute('aria-label',bDate(date)+' · '+count+t(' việc cần xong',' due'))
       day.setAttribute('aria-pressed',String(active===date))
       if(date===today) day.setAttribute('aria-current','date')
