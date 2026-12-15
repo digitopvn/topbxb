@@ -6,6 +6,16 @@ Use the [sales operations](../../src/sales/index.ts) from a private conversation
 
 Owners and admins maintain the price list, single-use vouchers and spending tiers. They and team leads can use sales. Customer records require current customer management rights, so a lead sees their own customers. The displayed owner follows customer handovers. An explicit denial, customer archive or pause of the customers feature hides the customer's documents, history and totals. The organization-wide price list, vouchers and tier rules stay available. Pause the `sales` feature to hide the whole area. Read operations require `work:read` and changes require `work:write`.
 
+## Account follow-ups
+
+In private chat, ask “Which customers need a follow-up?” or “Tuần này cần liên hệ lại với khách nào?” Call `account_followups` with no arguments, or use `q` to find a customer by name, including Vietnamese names without accents. Both Customer care and Customers must be on. The queue requires `work:read` and sends no messages.
+
+Each customer who needs attention appears once, with the owner, planned step, follow-up date and reasons. Lost and archived records stay out. Overdue and today's follow-ups come first, followed by open support cases, missing owners, missing steps, missing dates and follow-ups due in the next seven days. Dates use Vietnam time and include day seven. Pass `next_cursor` back as `cursor` with the same filter for another page.
+
+Only people with sales access for that customer see the unresolved ticket count. Pausing Sales removes the signal and its effect on the order. To inspect the cases, use `sales_summary` with `customer_ref` and `kind: "ticket"`. The queue omits contact details, ticket notes and financial amounts.
+
+The `action` field suggests a permitted operation. A saved `next_step` describes the plan and never authorizes sending a message. To record a customer's response and next review date, use `crm_update` when authorized with the returned customer reference and version. A complete plan beyond the seven-day window leaves the queue once any open cases are resolved. Clearing the date keeps the customer visible as unscheduled. A read-only user can review the customer's history.
+
 ## Complete a sale
 
 Suppose a customer named Sao Mai is already in the workspace. The examples start with new records at version 1.

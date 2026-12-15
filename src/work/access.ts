@@ -65,6 +65,12 @@ export function assigneeCanWork(taskAlias: string, includeArchived = false) {
     AND me.user_id=${taskAlias}.assignee_id AND me.active=1 AND me.role<>'viewer'
     AND ${policy('task', taskAlias, !includeArchived)})`
 }
+// Compare a stored participant to the live project policy, independent of the requester.
+export function projectParticipant(projectAlias: string, userColumn: string, manage = false) {
+  return `EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${projectAlias}.org_id
+    AND me.user_id=${userColumn} AND me.active=1 AND me.role<>'viewer'
+    AND ${policy('project', projectAlias, manage)})`
+}
 export function visibility(a: Actor, kind: Kind, alias: string, write = false): Filter {
   return {
     sql: `(${alias}.org_id=? AND EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${alias}.org_id

@@ -23,6 +23,27 @@ state for every operation.
 
 ## Content briefs and handoffs
 
+In a private conversation, ask “What needs my review, and which posts have no receipt?” or
+“Bài nào cần tôi duyệt, bài nào chưa có biên nhận?”. Call `briefs_queue` with no arguments or
+narrow it by `project_ref` using a project name. The queue ranks your unconfirmed handoffs,
+access problems and decisions you can make ahead of ordinary drafts. Times are compared as
+instants, including their UTC offsets. Use the returned `next_cursor` with the same filters to
+continue. Recorded and cancelled plans leave the queue.
+
+Each row names the project and assignee. Only a person who can manage that project with an
+edit grant gets a link to review the current version. A returned draft goes back to its author
+and assignee for edits. If access changes, resolve the assignment or approval before continuing.
+A claim without a receipt means delivery is uncertain. Only the assignee can use
+`briefs_resume` to check the handoff privately. The queue omits copy, destinations, receipts
+and handoff payloads. Read the full plan before making a decision.
+
+When returning a draft through `briefs_advance`, a project manager can add an optional
+`feedback` note of 1–1,000 characters after trimming. Omit it to return without a note.
+Only the author, assignee and current project managers with read access can see the note in
+`briefs_list` and `briefs_queue`. It stays with the draft through edits and clears when the
+draft is resubmitted, cancelled or reassigned. The next version needs fresh approval.
+Keep feedback private and separate from the copy that goes to a provider.
+
 Open **Calendar → Content calendar** or use `briefs_create` and `briefs_list`. A brief names
 the project, provider, destination, accountable person and content to review. Its safe path is
 **draft → review → approved → claimed → recorded**. The manager approves the exact version in

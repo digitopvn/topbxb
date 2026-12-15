@@ -2,6 +2,14 @@
 
 The `finance` feature is enabled by default. Only active owners and administrators with `org:admin` can use it. Use a private conversation and keep statements and supporting documents inside the organization. The service records internal activity in whole VND. It does not move funds, send purchase orders or issue official invoices.
 
+## Check what is due
+
+In a private conversation, ask “What is overdue or due in the next seven days?” or “Khoản nào đã quá hạn hoặc đến hạn trong 7 ngày tới?” Call `finance_due` with no arguments, or filter by project or cost center name using `project_ref` or `center_ref`. The list starts with the oldest overdue invoice from any month. It includes invoices due today and on each of the next seven days in Vietnam time.
+
+`remaining` is the invoice amount less payments plus refunds effective through `as_of`. The list excludes invoices whose issue date is still ahead and those already voided or settled. A refund can bring an invoice back. Each row shows the party, center, due date and a private next step. Check actual receipts or payment records before following up. Nothing is sent or paid.
+
+`receivable` and `payable` are separate whole-VND totals for all visible matches before pagination. The `through` field gives the last due date included. Pass `next_cursor` as `cursor` with the same filters until it is null. Each page checks current access and balances. If the cursor is stale, start again without it.
+
 ## Record a month
 
 1. Create a cost center with `cost_centers_create`. Optionally select a project by name. Use `vendors_create` for suppliers or partners. Link a company using `customer_ref`. Changing contact or terms through `vendors_update` preserves the terms version on existing purchases.

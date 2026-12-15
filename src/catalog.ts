@@ -7,7 +7,16 @@ import { crmTools } from './crm/index.js'
 import { salesTools } from './sales/index.js'
 import { execute } from './commands.js'
 import { z } from 'zod'
-import { type Actor, type Env, type Tool, AppError, assertAdmin, digest, isEnabled, mutate } from './shared.js'
+import {
+  type Actor,
+  type Env,
+  type Tool,
+  AppError,
+  assertAdmin,
+  digest,
+  isEnabled,
+  mutate,
+} from './shared.js'
 import { workTools } from './work/index.js'
 import { connectionTools } from './auth/index.js'
 import { automationTools } from './automation/index.js'
@@ -51,10 +60,16 @@ const catalog: Record<string, Tool> = {
     false,
     async (e, a, p) => guide(a, p, await available(e, a)),
   ),
-  features_list: tool('', 'List feature switches. Missing overrides are enabled.', {}, false, async (e, a) => {
-    const disabled = await disabledFeatures(e, a)
-    return { items: features.map((feature) => ({ feature, enabled: !disabled.has(feature) })) }
-  }),
+  features_list: tool(
+    '',
+    'List feature switches. Missing overrides are enabled.',
+    {},
+    false,
+    async (e, a) => {
+      const disabled = await disabledFeatures(e, a)
+      return { items: features.map((feature) => ({ feature, enabled: !disabled.has(feature) })) }
+    },
+  ),
   features_set: {
     ...tool(
       '',
@@ -81,18 +96,24 @@ const catalog: Record<string, Tool> = {
     scope: 'org:admin',
   },
   activity_list: {
-    ...tool('', 'Inspect administrative audit history in this organization.', history, false, async (e, a, p) => {
-      assertAdmin(a)
-      return {
-        items: (
-          await e.DB.prepare(
-            'SELECT seq,action,entity,ref,trace_id,created_at,user_id member_ref FROM audit_events WHERE org_id=? AND seq>? ORDER BY seq LIMIT ?',
-          )
-            .bind(a.orgId, p.after, p.limit)
-            .all()
-        ).results,
-      }
-    }),
+    ...tool(
+      '',
+      'Inspect administrative audit history in this organization.',
+      history,
+      false,
+      async (e, a, p) => {
+        assertAdmin(a)
+        return {
+          items: (
+            await e.DB.prepare(
+              'SELECT seq,action,entity,ref,trace_id,created_at,user_id member_ref FROM audit_events WHERE org_id=? AND seq>? ORDER BY seq LIMIT ?',
+            )
+              .bind(a.orgId, p.after, p.limit)
+              .all()
+          ).results,
+        }
+      },
+    ),
     scope: 'org:admin',
   },
   events_poll: {
@@ -128,15 +149,16 @@ function permitted(t: Tool, a: Actor) {
     (!t.write || a.role !== 'viewer')
   )
 }
+function dependsOn(name: string, t: Tool) {
+  if (t.feature === 'campaigns' || name === 'tasks_handoff') return 'projects'
+  if (t.feature === 'crm') return 'customers'
+  if (name === 'sales_forecast') return 'sales'
+  return ''
+}
 export async function available(e: Env, a: Actor) {
   const disabled = await disabledFeatures(e, a)
   return Object.entries(catalog).filter(
-    ([name, t]) =>
-      permitted(t, a) &&
-      !disabled.has(t.feature) &&
-      !(name === 'sales_forecast' && disabled.has('sales')) &&
-      !(t.feature === 'crm' && disabled.has('customers')) &&
-      !(t.feature === 'campaigns' && disabled.has('projects')),
+    ([name, t]) => permitted(t, a) && !disabled.has(t.feature) && !disabled.has(dependsOn(name, t)),
   )
 }
 export function schema(t: Tool) {
@@ -170,7 +192,15 @@ export async function invoke(env: Env, a: Actor, name: string, body: unknown, ke
       ),
       403,
     )
-  if (t.feature && !(await isEnabled(env, a.orgId, t.feature)))
+  // Older list operations represent a paused parent as an empty list.
+  // An action queue must distinguish a paused source from a cleared backlog.
+  const dependency = ['tasks_handoff', 'briefs_queue', 'account_followups'].includes(name)
+    ? dependsOn(name, t)
+    : ''
+  if (
+    (t.feature && !(await isEnabled(env, a.orgId, t.feature))) ||
+    (dependency && !(await isEnabled(env, a.orgId, dependency)))
+  )
     throw new AppError('FEATURE_DISABLED', lang('This feature is paused.', 'Tính năng đang tạm dừng.'), 403)
   const parsed = schema(t).safeParse(body)
   if (!parsed.success)
