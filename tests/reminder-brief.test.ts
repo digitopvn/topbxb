@@ -55,3 +55,22 @@ test('disarming a full batch never starves later reminders or changes the old de
   assert.equal(calls.length, 1)
   assert.match(calls[0].content, /New reminder after service rollback/)
 })
+
+test('a check finishing on an older worker cannot transfer an issued version to changed work', async (t) => {
+  const { env, arm, tick, task, calls } = await wakeWorkspace(t)
+  const service = await arm()
+  const { cursor } = await service.poll(null)
+  await task('Prepare briefing')
+  await tick()
+  const event = (await service.poll(cursor)).events[0].eventId
+  const before = await service.check(event)
+  await env.DB.prepare('UPDATE reminder_wake_events SET checked_revision=? WHERE event_id=?')
+    .bind('older-worker-fingerprint', event)
+    .run()
+  assert.equal((await service.notify(event, before.revision)).status, 'stale')
+  assert.equal(calls.length, 0)
+  const after = await service.check(event)
+  assert.equal(after.revision, 'v3')
+  assert.equal((await service.notify(event, after.revision)).status, 'accepted')
+  assert.equal(calls.length, 1)
+})
