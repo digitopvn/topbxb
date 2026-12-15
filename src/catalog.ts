@@ -44,6 +44,8 @@ const ownerOnly = new Set([
 ])
 for (const [key, t] of Object.entries(domain)) {
   if (ownerOnly.has(key)) t.roles = ['owner']
+  if (key === 'schedules_workday' || key === 'briefs_reassign') t.roles = ['owner', 'admin', 'lead']
+  if (key === 'briefs_resume') t.roles = ['owner', 'admin', 'lead', 'member']
   if (key.startsWith('access_')) t.scope = 'org:admin'
   if (key.startsWith('relations_')) t.feature = 'relations'
 }
@@ -152,6 +154,7 @@ function permitted(t: Tool, a: Actor) {
   return (
     (!t.roles || t.roles.includes(a.role)) &&
     a.scopes.includes(t.scope) &&
+    (t !== domain.briefs_resume || a.scopes.includes('work:write')) &&
     (!(t.scope === 'org:admin' || t.scope === 'events:read') || admin(a)) &&
     (!t.write || a.role !== 'viewer')
   )
@@ -181,7 +184,14 @@ export function definition([name, t]: [string, Tool]) {
     inputSchema: z.toJSONSchema(schema(t), { io: 'input' }),
   }
 }
-export async function invoke(env: Env, a: Actor, name: string, body: unknown, key?: string, dry = false) {
+export async function invoke(
+  env: Env,
+  a: Actor,
+  name: string,
+  body: unknown,
+  key?: string,
+  dry: boolean | 'receipt' = false,
+) {
   const t = Object.hasOwn(catalog, name) ? catalog[name] : null
   const lang = (en: string, vi: string) => (a.locale === 'vi' ? vi : en)
   if (!t)
@@ -218,8 +228,8 @@ export async function invoke(env: Env, a: Actor, name: string, body: unknown, ke
       parsed.error.issues.map((i) => ({ field: i.path.join('.'), code: i.code, message: i.message })),
     )
   const { idempotency_key, ...input } = parsed.data
-  if (dry) return { valid: true, executed: false }
-  return execute(env, a, name, t, input, key ?? idempotency_key)
+  if (dry === true) return { valid: true, executed: false }
+  return execute(env, a, name, t, input, key ?? idempotency_key, dry === 'receipt')
 }
 export function problem(err: unknown) {
   return err instanceof AppError

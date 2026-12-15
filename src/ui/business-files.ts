@@ -1,5 +1,6 @@
 export const filesView = String.raw`
-function attachmentButton(kind,record){
+function attachmentButton(kind,record,webStamp){
+ const transferCall=(name,args)=>call(name,args,undefined,false,false,webStamp)
  if(!enabled('files')||!enabled(kind+'s')||!me.scopes.includes('work:read'))return null
  const name=record.title||record.name,context={kind,ref:record.ref}
  const trigger=button(t('Tệp','Files'),openFiles)
@@ -46,7 +47,7 @@ function attachmentButton(kind,record){
    }
   }
   async function transfer(path,body,mime){
-   const headers={'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
+   const headers={...(webStamp?{'X-WebMCP':webStamp}:{}),'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
    if(body)headers['Content-Type']=mime
    const response=await fetch(path,{method:body?'PUT':'GET',body,headers,mode:'same-origin',redirect:'error',cache:'no-store'})
    if(response.status===401)location.assign('/login')
@@ -71,10 +72,10 @@ function attachmentButton(kind,record){
      if(!upload){
       const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
       const sha256=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')
-      upload=await call('files_prepare_upload',{...context,name:file.name,mime,size:file.size,sha256,version_of:previousFile?.file_ref,idempotency_key:prepareKey})
+      upload=await transferCall('files_prepare_upload',{...context,name:file.name,mime,size:file.size,sha256,version_of:previousFile?.file_ref,idempotency_key:prepareKey})
      }
      if(!sent)sent=(await transfer(upload.upload_path,file,mime)).ok
-     await call('files_finalize',{file_ref:upload.file_ref,idempotency_key:finalizeKey})
+     await transferCall('files_finalize',{file_ref:upload.file_ref,idempotency_key:finalizeKey})
      await load()
      return t('Đã tải lên ','Uploaded ')+file.name
     })
@@ -82,14 +83,14 @@ function attachmentButton(kind,record){
    picker.click()
   }
   async function load(before){
-   const page=await call('files_list',{...context,before})
+   const page=await transferCall('files_list',{...context,before})
    upload.hidden=!page.can_upload
    if(!before)list.replaceChildren()
    else list.lastChild.remove()
    for(const f of page.files){
     const version=t('Phiên bản ','Version ')+f.version,caption=f.name+' · '+version
     const download=button(t('Tải xuống','Download'),()=>run(t('Đang tải xuống…','Downloading…'),async()=>{
-     const info=await call('files_open',{file_ref:f.file_ref})
+     const info=await transferCall('files_open',{file_ref:f.file_ref})
      const blob=await (await transfer(info.download_path)).blob()
      if(!dialog.open||!panel.isConnected)return
      const url=URL.createObjectURL(blob),a=link(info.name,url)

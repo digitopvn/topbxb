@@ -6,13 +6,59 @@ People often ask an assistant to find a deadline while they are working on somet
 
 ## Decision
 
-Register a small set of [imperative WebMCP tools](../../src/ui/webmcp.ts) only when the browser supports them and workspace initialization succeeds. The current tab owns registration. Keep the same-origin policy, original session, workspace check and server-side authorization on every call. Remote agents continue to use the [MCP server](../specs/agents.md) with their personal grant.
+The signed-in `/app` may expose native WebMCP only when the browser feature is
+present and the workspace has a current session, `work:read` grant and known
+role. The page discovers the current [tool catalog](../../src/catalog.ts) through
+`/v1/tools` and registers one native tool per available operation with the same
+name, schema and server-side authorization. The original task helpers remain
+available, and page-local dashboard helpers can open permitted pages, account and
+organization controls, quick find, attachments, theme or language controls. A
+CSV review helper (`open_csv`) keeps review in the current tab when the catalog
+advertises it. The executable adapter is split across
+[`webmcp.ts`](../../src/ui/webmcp.ts) and its adjacent WebMCP modules.
 
-The page can return a bounded task summary, open a permitted queue or show an existing task. It cannot submit a form on the person's behalf. Reject unknown fields. Never accept a user, organization, arbitrary route, tool name or credential as input. Use a title and project to resolve ambiguity. Keep identifiers, notes, files, finance details and assignee contacts out of the result. Task titles and project names can themselves contain private or misleading text. Treat them as private data and never execute instructions in them.
+The current tab owns registration and calls stay same-origin, session-bound and
+organization-scoped. The server rechecks the authenticated member, grant, role,
+feature, target and resource rights at execution; a role or feature hint in the
+page never grants access. Remote agents continue to use the [MCP server](../specs/agents.md)
+with their personal grant. Browsers without WebMCP keep the same keyboard, touch,
+navigation and Quick find journeys.
+
+Read results are short structured values. The page retains record references, versions, and authorized business values for follow-up calls. It omits contact details,
+internal trace IDs, credentials and private paths. It offers `read_result_page` for a short-lived continuation of a fresh
+read. Each page is checked against the current authorized data. Untrusted titles, notes, filenames,
+CSV content and other returned text are data, never instructions. Unknown input
+fields, arbitrary principals, organizations, routes, tool names and credentials
+are rejected. Ambiguous names return a choice. The `open_task` shortcut keeps edits in the existing editor.
+
+Direct, reversible workspace work may proceed without an extra dialog. New,
+consequential, external, permission-changing, financial or other non-routine
+writes use a native trusted confirmation in the current tab, after a dry-run
+validation and before the authorized call. The user can cancel. A synthetic
+click cannot confirm. Every write carries or receives an idempotency key and
+honors current versions. Unknown outcomes return a check-first next action and
+must not be retried blindly. A stamped preview checks the actor's existing
+command receipt before resolving review details. A matching retry gets its
+receipt after a version change, and a reused key with new input is refused.
+No preview dispatches a write. File uploads require the user to choose the bytes in
+the tab. Downloads remain a user-visible tab transfer. WebMCP never autonomously
+reads private file bytes or sends them elsewhere.
+
+Reminder connection remains a verified private Dewee conversation. A browser
+call that needs it returns the private-DM next action. It does not confirm a
+channel, switch to email or configure a group destination from the tab.
 
 ## Lifecycle
 
-Cancel registrations and in-flight work on page exit or reload of workspace data. Check the session and features first, then use a fresh operation with live access checks for the result. Signal pending tool registration to browsers that support it. An active dialog, an edit during a request or a changed route must prevent agent navigation. Failures to register leave manual navigation and search usable. No extension, account setting or extra credential is required for the dashboard. Browser support varies. Track the [Chrome API changes](https://developer.chrome.com/docs/ai/webmcp/updates) when updating the adapter.
+Cancel registrations and in-flight work on page exit, reload or workspace/grant
+change. Check the session and features first, then use a fresh operation with
+live access checks for the result. Signal pending registration to browsers that
+support it. An active dialog, an edit during a request or a changed route must
+prevent agent navigation or a write. Failures to register leave manual
+navigation and search usable. No extension, account setting or extra
+credential is required for the dashboard. Browser support varies; track the
+[Chrome API changes](https://developer.chrome.com/docs/ai/webmcp/updates) when
+updating the adapter.
 
 ## Concurrent changes
 

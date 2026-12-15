@@ -12,6 +12,16 @@ Chọn **Tìm nhanh** hoặc nhấn **Ctrl/Cmd + K** để tìm trang, thao tác
 
 Trong menu tài khoản, chọn **Sáng**, **Tối** hoặc **Hệ thống**. Lựa chọn này chỉ lưu trong trình duyệt hiện tại.
 
+Khi đã đăng nhập, bạn có thể nhờ trợ lý trình duyệt hỗ trợ ngay trên trang làm việc.
+Ví dụ, hãy thử “Tìm dự án Ra mắt, thêm việc duyệt thiết kế và giao cho tôi”.
+Nếu trình duyệt hỗ trợ WebMCP, trợ lý có thể dùng các công cụ theo quyền của bạn
+trong công ty hiện tại. Bạn vẫn có thể dùng **Tìm nhanh**, bàn phím và cảm ứng.
+
+Đổi quyền, duyệt bài, ghi nhận tiền và xuất dữ liệu cần bạn xem lại trong tab.
+Bạn có thể hủy bằng phím Esc. Với tệp trên máy, bạn tự chọn tệp sau khi trợ lý
+mở đúng hồ sơ. Tệp tải về cũng nằm trong trình duyệt. Để kết nối nhắc việc,
+hãy nhắn riêng cho Dewee. Khi đổi công ty, tải lại trang trước khi tiếp tục.
+
 ## Nếu bạn quản lý nhóm
 
 1. Mở **Nhóm**, tạo nhóm nếu cần. Xem trước địa chỉ nhận và vai trò trước khi gửi lời mời. Lời mời có hạn 7 ngày. Sau khi đồng nghiệp đăng nhập, thêm họ vào nhóm.

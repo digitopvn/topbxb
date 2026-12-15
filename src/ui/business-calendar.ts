@@ -72,6 +72,18 @@ function exportCalendar(r){
  const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
  const a=link('',url);a.download='topbxb.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
+function copyAction(label,value){
+  const status=node('small');status.setAttribute('role','status')
+  const control=button(label,async()=>{
+   try{await navigator.clipboard.writeText(value);status.textContent=t('Đã sao chép.','Copied.')}
+   catch{
+    const input=node('input');input.readOnly=true;input.value=value;input.setAttribute('aria-label',label)
+    status.replaceChildren(node('span',t('Chọn Sao chép trên thiết bị.','Use Copy on your device.')),input)
+    input.select()
+   }
+  })
+  return group('b-detail',control,status)
+ }
 async function contentPage(root,top){
  const rows=await readAll('briefs_list')
  const channels=[['zernio','Zernio'],['studix','Studix'],['multix','Multix'],['google_workspace','Google Workspace'],['ak_render','AK Render']]
@@ -98,18 +110,6 @@ async function contentPage(root,top){
   ],(v,w)=>w(r?'briefs_update':'briefs_create',{...v,scheduled_at:bIso(v.scheduled_at),...(r?{brief_ref:r.ref,expected_version:r.version}:{})}))
  }
  if(canEdit&&projects.length)top.append(button(t('+ Lên lịch','+ Plan content'),()=>edit(),'primary'))
- function copyAction(label,value){
-  const status=node('small');status.setAttribute('role','status')
-  const control=button(label,async()=>{
-   try{await navigator.clipboard.writeText(value);status.textContent=t('Đã sao chép.','Copied.')}
-   catch{
-    const input=node('input');input.readOnly=true;input.value=value;input.setAttribute('aria-label',label)
-    status.replaceChildren(node('span',t('Chọn Sao chép trên thiết bị.','Use Copy on your device.')),input)
-    input.select()
-   }
-  })
-  return group('b-detail',control,status)
- }
  function recover(r){
   const detail=group('b-detail')
   const control=button(t('Kiểm tra bàn giao','Check handoff'),async()=>{

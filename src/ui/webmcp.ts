@@ -8,7 +8,7 @@ const webError=(error,vn,en)=>({ok:false,error,message:t(vn,en)})
 const webStale=()=>webError('WORKSPACE_CHANGED','Quyền hoặc công ty đã thay đổi. Hãy tải lại trang.','Workspace or access changed. Reload the page.')
 const webFold=value=>dayFold(value).trim().replace(/\s+/g,' ')
 const webQueues=()=>dayQueueRoutes().map(([key])=>key).filter(key=>
-  key==='tasks'?enabled('projects'):['handoffs','clients','content'].includes(key))
+  key!=='tasks'||enabled('projects'))
 
 function stopWebMCP(){
   webSession?.abort()
@@ -17,17 +17,31 @@ function stopWebMCP(){
 function syncWebMCP(){
   stopWebMCP()
   if(!('modelContext' in document)||typeof window.AbortSignal?.any!=='function'||!webWorkspace()||
-     !me?.scopes.includes('work:read')||!Object.hasOwn(roles,me.role)||byId('nav-work').hidden)return
+     !me?.scopes.includes('work:read')||!Object.hasOwn(roles,me.role))return
   const session=webSession=new AbortController()
   const scope={signal:session.signal,stamp:revision,workspace:webWorkspace(),grant:webGrant(me,features)}
   // Wait for prior registrations to settle before reusing their names after a refresh.
   webPending=webPending.then(async()=>{
     if(session.signal.aborted||typeof document.modelContext?.registerTool!=='function')return
-    const results=await Promise.allSettled(webTools(scope).map(async tool=>
+    let tools
+    try{
+      const catalog=await webCatalog(scope)
+      tools=[...webTools(scope),...catalog]
+    }catch(err){
+      if(session.signal.aborted)return
+      session.abort()
+      webRegistrationNotice()
+      return
+    }
+    if(session.signal.aborted)return
+    const results=await Promise.allSettled(tools.map(async tool=>
       document.modelContext.registerTool(tool,{signal:session.signal})))
-    if(results.some(r=>r.status==='rejected'))session.abort()
+    if(!session.signal.aborted&&results.some(r=>r.status==='rejected'))webRegistrationNotice()
   }).catch(()=>session.abort())
   return webPending
+}
+function webRegistrationNotice(){
+  notice(t('Một số công cụ trình duyệt chưa sẵn sàng. Hãy tải lại trang.','Some browser tools are unavailable. Reload the page to retry.'),'error')
 }
 function webTools(scope){
   const tools=[]
@@ -39,6 +53,11 @@ function webTools(scope){
     tools.push({name,title,description,inputSchema,annotations,
       execute:(input,{signal=new AbortController().signal}={})=>webExecute(scope,name,input,inputSchema,readOnlyHint,signal)})
   }
+  webDashboardTools(scope,(name,title,description,properties,required,run)=>{
+    const inputSchema={type:'object',properties,required,additionalProperties:false}
+    tools.push({name,title,description,inputSchema,annotations:{readOnlyHint:false,consequentialHint:name==='upload_attachment',untrustedContentHint:true},
+      execute:(input,{signal=new AbortController().signal}={})=>webExecute(scope,name,input,inputSchema,false,signal,run)})
+  })
   if(!queues.length)return tools
   const nav={queue:{type:'string',enum:queues,description:t('Danh sách cần mở.','Today queue to open.')}}
   if(hasTasks){
@@ -71,16 +90,18 @@ function webValid(input,{properties,required}){
     return rule.type==='boolean'||v.length<=rule.maxLength&&!/\p{Cc}/u.test(v)&&!!webFold(v)
   })
 }
-async function webExecute(scope,name,input,schema,readOnly,caller){
+function webDraft(){
+  return save.disabled||document.querySelector('dialog[open],main form :is(input,textarea,select),main [contenteditable=true]')
+}
+async function webExecute(scope,name,input,schema,readOnly,caller,run){
   if(!webValid(input,schema))return webError('INVALID_INPUT','Kiểm tra tên và bộ lọc rồi thử lại.','Check the name and supported filters, then retry.')
   const interaction=new AbortController(),hash=location.hash
   const signal=AbortSignal.any([scope.signal,caller,interaction.signal])
   const stale=()=>scope.signal.aborted||revision!==scope.stamp||!me||webWorkspace()!==scope.workspace
-  const busy=()=>!readOnly&&(interaction.signal.aborted||hash!==location.hash||save.disabled||
-    document.querySelector('dialog[open],main form :is(input,textarea,select),main [contenteditable=true]'))
+  const busy=()=>!readOnly&&(interaction.signal.aborted||hash!==location.hash||scope.writing||webDraft())
   const paused=()=>webError('BUSY','Hãy hoàn tất thao tác đang mở rồi thử lại.','Finish the current interaction, then try again.')
   const snapshot=name==='open_today'&&['tasks','handoffs'].includes(input.queue||'tasks')
-  const read=(op,args={})=>call(op,args,signal,true,snapshot&&op==='whoami')
+  const read=(op,args={})=>call(op,args,signal,true,snapshot&&op==='whoami',scope.catalog)
   try{
     caller.throwIfAborted()
     if(stale())return webStale()
@@ -94,6 +115,12 @@ async function webExecute(scope,name,input,schema,readOnly,caller){
     if(stale())return webStale()
     if(webGrant(actor,flags.items)!==scope.grant){stopWebMCP();return webStale()}
     if(busy())return paused()
+    if(run)return await run(input,async(op,args)=>{
+      const data=await read(op,args)
+      caller.throwIfAborted()
+      if(stale()||busy())throw Object.assign(Error(),{code:'WORKSPACE_CHANGED'})
+      return data
+    })
     let before=actor.workRevision
     for(let attempt=0;attempt<2;attempt++){
       const commit=await webPrepare(name,input,read,signal)

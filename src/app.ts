@@ -114,7 +114,7 @@ app.all('/mcp', (c) => mcp(c.req.raw, c.env, c.get('actor')))
 app.all('/mcp/reminders', (c) => reminderMcp(c.req.raw, c.env))
 // Optional consistency check for registrations held by a browser tab. The stamp
 // grants no access. The cookie, origin, workspace and record rules still apply.
-async function browserCatalog(c: RequestContext<Context>, discover: boolean) {
+async function browserCatalog(c: RequestContext<Context>, operation?: string) {
   const actor = c.get('actor')
   const marker = c.req.header('X-WebMCP')
   const changed = () => new AppError('WORKSPACE_CHANGED', 'Reload the current workspace.', 409)
@@ -131,21 +131,19 @@ async function browserCatalog(c: RequestContext<Context>, discover: boolean) {
       entries.map(([name, tool]) => [name, tool.scope, !!tool.write]),
     ]),
   )
-  if (discover) {
+  if (operation === undefined) {
     if (marker !== 'discover') throw changed()
     c.header('X-WebMCP', stamp)
   } else {
     if (marker !== stamp) throw changed()
-    if (!entries.some(([name]) => name === c.req.param('name')))
+    if (!entries.some(([name]) => name === operation))
       throw new AppError('FORBIDDEN', 'Refresh the available actions in this workspace.', 403)
   }
   return entries
 }
 app.get('/v1/tools', async (c) => {
   const entries =
-    c.req.header('X-WebMCP') === undefined
-      ? await available(c.env, c.get('actor'))
-      : await browserCatalog(c, true)
+    c.req.header('X-WebMCP') === undefined ? await available(c.env, c.get('actor')) : await browserCatalog(c)
   return c.json({ tools: entries.map(definition) })
 })
 app.use('/v1/tools/*', bodyLimit({ maxSize: 1024 * 1024 }))
@@ -153,14 +151,14 @@ app.post('/v1/tools/:name', async (c) => {
   const body = await c.req.json().catch(() => {
     throw new AppError('INVALID_INPUT', 'Expected a JSON object.')
   })
-  if (c.req.header('X-WebMCP') !== undefined) await browserCatalog(c, false)
+  if (c.req.header('X-WebMCP') !== undefined) await browserCatalog(c, c.req.param('name'))
   const data = await invoke(
     c.env,
     c.get('actor'),
     c.req.param('name'),
     body,
     c.req.header('idempotency-key'),
-    c.req.query('dry_run') === 'true',
+    c.req.query('dry_run') === 'true' ? (c.req.header('X-WebMCP') !== undefined ? 'receipt' : true) : false,
   )
   const actor = c.get('actor')
   if (
@@ -177,6 +175,18 @@ app.post('/v1/tools/:name', async (c) => {
 app.get('/v1/me/today', async (c) =>
   c.json({ data: await invoke(c.env, c.get('actor'), 'my_day', {}), trace_id: c.get('trace') }),
 )
+app.use('/v1/:bucket/:id/content', async (c, next) => {
+  if (c.req.header('X-WebMCP') !== undefined) {
+    const operation =
+      c.req.param('bucket') === 'exports'
+        ? 'exports_create'
+        : c.req.method === 'PUT'
+          ? 'files_prepare_upload'
+          : 'files_open'
+    await browserCatalog(c, operation)
+  }
+  await next()
+})
 app.route('/v1', automationRoutes)
 
 app.get('/app', async (c) => {

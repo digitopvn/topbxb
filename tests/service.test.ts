@@ -238,12 +238,38 @@ test('WebMCP calls require the current browser session and advertised tool catal
   assert.ok(initial.names.includes('teams_create'))
   assert.ok(initial.names.includes('tasks_handoff'))
   const team = { name: 'Studio', idempotency_key: 'webmcp-team' }
+  const preview = (payload: object) => call('teams_create?dry_run=true', payload, initial.revision)
+  for (const proposal of [team, { name: 'Without a key' }]) {
+    const check = await preview(proposal)
+    assert.equal(check.status, 200)
+    assert.deepEqual(((await check.json()) as { data: unknown }).data, { valid: true, executed: false })
+  }
   const created = await call('teams_create', team, initial.revision)
   assert.equal(created.status, 200)
+  const first = ((await created.json()) as { data: { ref: string; replayed?: boolean } }).data
+  assert.ok(first.ref && !first.replayed)
+  const recovered = ((await (await preview(team)).json()) as { data: { ref: string; replayed?: boolean } })
+    .data
+  assert.equal(recovered.replayed, true)
+  assert.equal(recovered.ref, first.ref)
+  await expectError(await preview({ ...team, name: 'Different request' }), 409, 'IDEMPOTENCY_CONFLICT')
   const retried = await call('teams_create', team, initial.revision)
   assert.equal(retried.status, 200)
   const replay = (await retried.json()) as { data: { replayed?: boolean } }
   assert.equal(replay.data.replayed, true)
+
+  const exported = await call('exports_create', { kind: 'customers' }, initial.revision)
+  assert.equal(exported.status, 200)
+  const { data } = (await exported.json()) as { data: { download_path: string } }
+  const download = (sessionCookie: string) =>
+    app.request(
+      env.PUBLIC_URL + data.download_path,
+      {
+        headers: { cookie: sessionCookie, 'x-workspace': workspace, 'x-webmcp': initial.revision },
+      },
+      env,
+    )
+  assert.equal((await download(cookie)).status, 200)
 
   // The second device signs in after the resend cooldown in this isolated database.
   await env.DB.prepare('UPDATE otp_limits SET last_sent=last_sent-61000').run()
@@ -256,9 +282,11 @@ test('WebMCP calls require the current browser session and advertised tool catal
       409,
       'WORKSPACE_CHANGED',
     )
+    if (actor === owner) await expectError(await download(nextCookie), 409, 'WORKSPACE_CHANGED')
     if (actor === member) {
       const current = await discover(nextCookie, nextWorkspace)
-      assert.ok(!current.names.includes('teams_create'))
+      for (const action of ['teams_create', 'briefs_reassign', 'schedules_workday'])
+        assert.ok(!current.names.includes(action))
       await expectError(
         await call('teams_create', attempt, current.revision, nextCookie, nextWorkspace),
         403,
