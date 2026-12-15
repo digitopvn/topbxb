@@ -36,7 +36,14 @@ const domain: Record<string, Tool> = {
   ...automationTools,
   ...connectionTools,
 }
+const ownerOnly = new Set([
+  'organizations_create',
+  'organizations_update',
+  'finance_policy_set',
+  'finance_period_set',
+])
 for (const [key, t] of Object.entries(domain)) {
+  if (ownerOnly.has(key)) t.roles = ['owner']
   if (key.startsWith('access_')) t.scope = 'org:admin'
   if (key.startsWith('relations_')) t.feature = 'relations'
 }

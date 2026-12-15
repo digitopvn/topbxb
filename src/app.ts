@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context as RequestContext } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
@@ -45,7 +45,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.6.0' })
+  return c.json({ status: 'ok', version: '0.7.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -112,12 +112,48 @@ for (const path of ['/v1/*', '/mcp', '/app'])
 app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024 }))
 app.all('/mcp', (c) => mcp(c.req.raw, c.env, c.get('actor')))
 app.all('/mcp/reminders', (c) => reminderMcp(c.req.raw, c.env))
-app.get('/v1/tools', async (c) => c.json({ tools: (await available(c.env, c.get('actor'))).map(definition) }))
+// Optional consistency check for registrations held by a browser tab. The stamp
+// grants no access. The cookie, origin, workspace and record rules still apply.
+async function browserCatalog(c: RequestContext<Context>, discover: boolean) {
+  const actor = c.get('actor')
+  const marker = c.req.header('X-WebMCP')
+  const changed = () => new AppError('WORKSPACE_CHANGED', 'Reload the current workspace.', 409)
+  if (!actor.sessionId || c.req.header('Authorization') || !c.req.header('X-Workspace')) throw changed()
+  const entries = await available(c.env, actor)
+  const stamp = await digest(
+    JSON.stringify([
+      'webmcp:1',
+      actor.sessionId,
+      actor.orgId,
+      actor.userId,
+      actor.role,
+      [...actor.scopes].sort(),
+      entries.map(([name, tool]) => [name, tool.scope, !!tool.write]),
+    ]),
+  )
+  if (discover) {
+    if (marker !== 'discover') throw changed()
+    c.header('X-WebMCP', stamp)
+  } else {
+    if (marker !== stamp) throw changed()
+    if (!entries.some(([name]) => name === c.req.param('name')))
+      throw new AppError('FORBIDDEN', 'Refresh the available actions in this workspace.', 403)
+  }
+  return entries
+}
+app.get('/v1/tools', async (c) => {
+  const entries =
+    c.req.header('X-WebMCP') === undefined
+      ? await available(c.env, c.get('actor'))
+      : await browserCatalog(c, true)
+  return c.json({ tools: entries.map(definition) })
+})
 app.use('/v1/tools/*', bodyLimit({ maxSize: 1024 * 1024 }))
 app.post('/v1/tools/:name', async (c) => {
   const body = await c.req.json().catch(() => {
     throw new AppError('INVALID_INPUT', 'Expected a JSON object.')
   })
+  if (c.req.header('X-WebMCP') !== undefined) await browserCatalog(c, false)
   const data = await invoke(
     c.env,
     c.get('actor'),

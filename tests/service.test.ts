@@ -128,14 +128,13 @@ test('An interrupted CSV response can be recovered from the same command key', a
   assert.equal(retry.job_ref, first.job_ref)
 })
 
-test('Dashboard tools reject an old tab after a different user or organization signs in', async () => {
-  const { env, owner, member, other } = await setup()
+function browserSignIn(env: Env) {
   const base = env.PUBLIC_URL
   let otp = ''
   env.EMAIL_TRANSPORT = async (_, __, text) => {
     otp = text.match(/\d{6}/)?.[0] ?? ''
   }
-  async function session({ email }: Actor) {
+  return async ({ email }: Actor) => {
     const post = (values: Record<string, string>) =>
       app.request(
         base + '/login',
@@ -156,11 +155,23 @@ test('Dashboard tools reject an old tab after a different user or organization s
     assert.equal(settings.status, 303)
     return cookie
   }
-  const original = await session(owner)
-  const page = await app.request(base + '/app', { headers: { cookie: original } }, env)
+}
+
+async function workspaceMarker(env: Env, cookie: string) {
+  const page = await app.request(env.PUBLIC_URL + '/app', { headers: { cookie } }, env)
+  assert.equal(page.status, 200)
   assert.equal(page.headers.get('x-frame-options'), 'DENY')
   const workspace = (await page.text()).match(/<meta name="workspace" content="([^"]+)"/)?.[1]
   assert.ok(workspace)
+  return workspace
+}
+
+test('Dashboard tools reject an old tab after a different user or organization signs in', async () => {
+  const { env, owner, member, other } = await setup()
+  const base = env.PUBLIC_URL
+  const session = browserSignIn(env)
+  const original = await session(owner)
+  const workspace = await workspaceMarker(env, original)
   const read = (cookie: string) =>
     app.request(
       base + '/v1/tools/my_day',
@@ -178,6 +189,97 @@ test('Dashboard tools reject an old tab after a different user or organization s
     const error = (await stale.json()) as { error: { code: string }; data?: unknown }
     assert.equal(error.error.code, 'WORKSPACE_CHANGED')
     assert.equal(error.data, undefined)
+  }
+})
+
+test('WebMCP calls require the current browser session and advertised tool catalog', async () => {
+  const { env, owner, member, other } = await setup()
+  const session = browserSignIn(env)
+  const cookie = await session(owner)
+  const workspace = await workspaceMarker(env, cookie)
+  const endpoint = env.PUBLIC_URL + '/v1/tools'
+  async function discover(activeCookie = cookie, marker = workspace) {
+    const response = await app.request(
+      endpoint,
+      { headers: { cookie: activeCookie, 'x-workspace': marker, 'x-webmcp': 'discover' } },
+      env,
+    )
+    assert.equal(response.status, 200)
+    const revision = response.headers.get('x-webmcp')
+    assert.ok(revision)
+    const { tools } = (await response.json()) as { tools: { name: string }[] }
+    return { revision, names: tools.map(({ name }) => name) }
+  }
+  function call(name: string, args: object, revision: string, activeCookie = cookie, marker = workspace) {
+    return app.request(
+      endpoint + '/' + name,
+      {
+        method: 'POST',
+        headers: {
+          cookie: activeCookie,
+          origin: env.PUBLIC_URL,
+          'content-type': 'application/json',
+          'x-workspace': marker,
+          'x-webmcp': revision,
+        },
+        body: JSON.stringify(args),
+      },
+      env,
+    )
+  }
+  async function expectError(response: Response, status: number, code: string) {
+    assert.equal(response.status, status)
+    const body = (await response.json()) as { error: { code: string }; data?: unknown }
+    assert.equal(body.error.code, code)
+    assert.equal(body.data, undefined)
+  }
+
+  const initial = await discover()
+  assert.ok(initial.names.includes('teams_create'))
+  assert.ok(initial.names.includes('tasks_handoff'))
+  const team = { name: 'Studio', idempotency_key: 'webmcp-team' }
+  const created = await call('teams_create', team, initial.revision)
+  assert.equal(created.status, 200)
+  const retried = await call('teams_create', team, initial.revision)
+  assert.equal(retried.status, 200)
+  const replay = (await retried.json()) as { data: { replayed?: boolean } }
+  assert.equal(replay.data.replayed, true)
+
+  // The second device signs in after the resend cooldown in this isolated database.
+  await env.DB.prepare('UPDATE otp_limits SET last_sent=last_sent-61000').run()
+  for (const actor of [owner, member, other]) {
+    const nextCookie = await session(actor)
+    const nextWorkspace = await workspaceMarker(env, nextCookie)
+    const attempt = { name: 'Unexpected' }
+    await expectError(
+      await call('teams_create', attempt, initial.revision, nextCookie, nextWorkspace),
+      409,
+      'WORKSPACE_CHANGED',
+    )
+    if (actor === member) {
+      const current = await discover(nextCookie, nextWorkspace)
+      assert.ok(!current.names.includes('teams_create'))
+      await expectError(
+        await call('teams_create', attempt, current.revision, nextCookie, nextWorkspace),
+        403,
+        'FORBIDDEN',
+      )
+    }
+  }
+
+  await invoke(env, owner, 'features_set', { feature: 'projects', enabled: false })
+  await expectError(await call('tasks_handoff', {}, initial.revision), 409, 'WORKSPACE_CHANGED')
+  const current = await discover()
+  assert.notEqual(current.revision, initial.revision)
+  assert.ok(!current.names.includes('tasks_handoff'))
+  await expectError(await call('tasks_handoff', {}, current.revision), 403, 'FORBIDDEN')
+
+  for (const actor of [owner, other]) {
+    const { items } = await invoke(env, actor, 'teams_list', {})
+    assert.deepEqual(
+      items.map((team: { name: string }) => team.name),
+      actor === owner ? ['Studio'] : [],
+    )
   }
 })
 
