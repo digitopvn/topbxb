@@ -1,11 +1,21 @@
 import { z } from 'zod'
 import { AppError, type Actor, type Env } from '../shared.js'
 import { orderDeadlines } from './deadline-order.js'
-import { admin, denied, getVisibleEntity, local, member, team, visibility } from './access.js'
+import {
+  admin,
+  assigneeCanWork,
+  denied,
+  getVisibleEntity,
+  local,
+  member,
+  team,
+  visibility,
+} from './access.js'
 import { normalize, page, paginate, ref, search, tool } from './core.js'
+import { openDependencies, standup } from './standup.js'
 
 export const taskStatus = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled'])
-type Task = {
+export type Task = {
   ref: string
   title: string
   project_ref: string
@@ -13,7 +23,8 @@ type Task = {
   parent_ref: string | null
   assignee_ref: string | null
   assignee_name: string | null
-  active: number | null
+  can_work: number
+  dependency_ids?: string
   status: string
   progress: number
   blocker: string | null
@@ -26,8 +37,16 @@ type Task = {
   manageable: number
   archived: number
 }
-type Range = { actions?: boolean; project?: string; team?: string; customer?: string; archived?: boolean }
+type Range = {
+  actions?: boolean
+  project?: string
+  team?: string
+  customer?: string
+  archived?: boolean
+  standup?: boolean
+}
 type Rollup = { done: number; total: number }
+const isOpen = (row: Task) => row.status !== 'done' && row.status !== 'cancelled'
 
 // Compute leaf counts after applying visibility. A hidden child must not change
 // either the displayed count or the parent's contribution to the progress bar.
@@ -48,10 +67,17 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
       args.push(value)
     }
   }
+  // Fetch prerequisites in the same read as both endpoints. Never return the raw IDs.
+  const graph = range.standup
+    ? `(SELECT json_group_array(d.depends_on_id) FROM task_dependencies d
+        WHERE d.org_id=t.org_id AND d.task_id=t.id AND d.project_id=t.project_id) dependency_ids,`
+    : ''
   const { results } = await env.DB.prepare(
     `SELECT t.id ref,t.title,t.project_id project_ref,p.name project_name,
-    t.parent_id parent_ref,t.assignee_id assignee_ref,u.name assignee_name,am.active,t.status,t.progress,t.blocker,
+    t.parent_id parent_ref,t.assignee_id assignee_ref,u.name assignee_name,t.status,t.progress,t.blocker,
     t.start_on,t.due_at,t.due_date,t.timezone,t.version,t.archived,
+    ${graph} CASE WHEN t.assignee_id IS NOT NULL AND t.status NOT IN ('done','cancelled')
+      THEN ${assigneeCanWork('t', range.archived)} ELSE 0 END can_work,
     ${edit.sql} editable,${manage.sql} manageable FROM tasks t
     JOIN projects p ON p.org_id=t.org_id AND p.id=t.project_id
     LEFT JOIN memberships am ON am.org_id=t.org_id AND am.user_id=t.assignee_id LEFT JOIN users u ON u.id=am.user_id
@@ -92,9 +118,10 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
   }
   const now = new Date()
   const today = new Map<string, string>()
+  const links = range.standup ? openDependencies(results.filter(isOpen)) : undefined
   return orderDeadlines(results).map((row) => {
-    const { active, editable, manageable, ...fields } = row
-    const open = !['done', 'cancelled'].includes(row.status)
+    const { can_work, dependency_ids, editable, manageable, ...fields } = row
+    const open = isOpen(row)
     if (row.due_date && !today.has(row.timezone))
       today.set(row.timezone, now.toLocaleDateString('sv-SE', { timeZone: row.timezone }))
     const overdue =
@@ -107,11 +134,12 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
     const leaf = !children.has(row.ref)
     return {
       ...fields,
+      ...links?.get(row.ref),
       ...(range.actions ? { can_update: !!editable, can_manage: !!editable && !!manageable } : {}),
       open,
       overdue,
       leaf,
-      needs_reassignment: open && active === 0,
+      needs_reassignment: open && !!row.assignee_ref && !can_work,
       progress: leaf ? row.progress : total ? Math.round((100 * done) / total) : null,
     }
   })
@@ -149,7 +177,14 @@ export function metrics(a: Actor, rows: Awaited<ReturnType<typeof taskRows>>) {
 export async function brief(
   env: Env,
   a: Actor,
-  args: { project_ref?: string; team_ref?: string; member_ref?: string; limit: number; cursor?: string },
+  args: {
+    project_ref?: string
+    team_ref?: string
+    member_ref?: string
+    limit: number
+    cursor?: string
+    view?: 'standup'
+  },
 ) {
   const paused = await env.DB.prepare(
     "SELECT 1 FROM feature_overrides WHERE org_id=? AND feature IN ('tasks','projects') AND enabled=0 LIMIT 1",
@@ -159,7 +194,11 @@ export async function brief(
   if (paused) {
     throw new AppError(
       'FEATURE_DISABLED',
-      local(a, 'Enable projects and tasks to run work reports.', 'Hãy bật dự án và công việc để xem báo cáo.'),
+      local(
+        a,
+        'Enable projects and tasks to run work reports.',
+        'Hãy bật dự án và công việc để xem báo cáo.',
+      ),
       403,
     )
   }
@@ -167,10 +206,12 @@ export async function brief(
   const group = args.team_ref ? await team(env, a, args.team_ref) : undefined
   const person = args.member_ref ? await member(env, a, args.member_ref) : undefined
   if (person && !admin(a) && a.role !== 'lead' && person.id !== a.userId) denied(a)
-  const rows = (await taskRows(env, a, { project: project && project.id, team: group && group.id })).filter(
-    (row) => !person || row.assignee_ref === person.id,
-  )
-  return { ...metrics(a, rows), ...paginate(rows, args), name: project?.name ?? group?.name ?? person?.name }
+  const range = { project: project?.id, team: group?.id, standup: args.view === 'standup' }
+  const all = await taskRows(env, a, range)
+  const rows = person ? all.filter((row) => row.assignee_ref === person.id) : all
+  const report = { ...metrics(a, rows), name: project?.name ?? group?.name ?? person?.name }
+  if (range.standup) return { ...report, ...standup(a, rows, report, args) }
+  return { ...report, ...paginate(rows, args) }
 }
 export const reportTools = {
   reports_project: tool(
@@ -191,11 +232,18 @@ export const reportTools = {
   reports_overview: tool('reports', 'Summarize all work you can access.', page, false, brief),
   reports_render: tool(
     'reports',
-    'Render a private text briefing from current authorized work.',
-    { ...page, project_ref: ref.optional(), team_ref: ref.optional(), member_ref: ref.optional() },
+    'Render a private work briefing. Use view=standup for prioritized open tasks, owners, dependencies and next steps.',
+    {
+      ...page,
+      view: z.literal('standup').optional(),
+      project_ref: ref.optional(),
+      team_ref: ref.optional(),
+      member_ref: ref.optional(),
+    },
     false,
     async (env, a, args) => {
       const report = await brief(env, a, args)
+      if ('text' in report) return report
       const lines = report.items.map((r) =>
         [r.title, r.assignee_name, r.due_at ?? r.due_date, r.blocker].filter(Boolean).join(' · '),
       )

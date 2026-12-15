@@ -3,6 +3,8 @@ import { AppError, type Actor, type Env } from '../shared.js'
 export type Kind = 'task' | 'project' | 'customer'
 export type Row = Record<string, any>
 export type Filter = { sql: string; params: string[] }
+export const normalize = (value: string) =>
+  value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd').trim().replace(/\s+/g, ' ')
 export const admin = (a: Actor) => a.role === 'owner' || a.role === 'admin'
 export const local = (a: Actor, en: string, vi: string) => (a.locale === 'vi' ? vi : en)
 export function denied(a: Actor): never {
@@ -57,6 +59,12 @@ function policy(kind: Kind, alias: string, write: boolean): string {
   const paused = `EXISTS (SELECT 1 FROM feature_overrides f WHERE f.org_id=me.org_id AND f.feature='${kind}s' AND f.enabled=0)`
   return `(NOT ${paused} AND NOT ${acl(kind, alias, 'deny')} AND (${base}))`
 }
+// Both existing assignments and proposed handoffs use the recipient's own live access.
+export function assigneeCanWork(taskAlias: string, includeArchived = false) {
+  return `EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${taskAlias}.org_id
+    AND me.user_id=${taskAlias}.assignee_id AND me.active=1 AND me.role<>'viewer'
+    AND ${policy('task', taskAlias, !includeArchived)})`
+}
 export function visibility(a: Actor, kind: Kind, alias: string, write = false): Filter {
   return {
     sql: `(${alias}.org_id=? AND EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${alias}.org_id
@@ -69,10 +77,43 @@ function unique(a: Actor, ref: string, rows: Row[]): Row {
   const exact = rows.find((r) => r.id === ref)
   if (exact) return exact
   if (!rows.length) return missing(a)
-  if (rows.length > 1)
-    throw new AppError('AMBIGUOUS_MATCH', local(a, 'Choose a match by name.', 'Hãy chọn một kết quả theo tên.'), 409, {
-      choices: rows.map((r) => ({ ref: r.id, name: r.name ?? r.title })),
-    })
+  if (rows.length > 1) {
+    const tasks = rows[0].title !== undefined
+    if (tasks && !a.scopes.includes('work:read'))
+      throw new AppError(
+        'AMBIGUOUS_MATCH',
+        local(
+          a,
+          'Reconnect with read access to choose a task.',
+          'Hãy kết nối lại với quyền xem để chọn việc.',
+        ),
+        409,
+      )
+    const choices = rows.map((r) =>
+      tasks
+        ? {
+            ref: r.id,
+            name: r.title,
+            project_name: r.project_name,
+            assignee_name: r.assignee_name,
+            due_date: r.due_date,
+            due_at: r.due_at,
+            timezone: r.timezone,
+            status: r.status,
+            version: r.version,
+            archived: !!r.archived,
+          }
+        : { ref: r.id, name: r.name },
+    )
+    const message = tasks
+      ? local(
+          a,
+          'Choose a task by project, assignee or deadline.',
+          'Hãy chọn việc theo dự án, người phụ trách hoặc hạn chót.',
+        )
+      : local(a, 'Choose a match by name.', 'Hãy chọn một kết quả theo tên.')
+    throw new AppError('AMBIGUOUS_MATCH', message, 409, { choices })
+  }
   return rows[0]
 }
 export async function getVisibleEntity(
@@ -83,21 +124,24 @@ export async function getVisibleEntity(
   write = false,
   includeArchived = false,
 ) {
-  const v = visibility(a, kind, 'w', write)
-  const active = includeArchived
-    ? ''
-    : `AND w.archived=0 ${
-        kind === 'task'
-          ? 'AND EXISTS (SELECT 1 FROM projects px WHERE px.org_id=w.org_id AND px.id=w.project_id AND px.archived=0)'
-          : ''
-      }`
+  // Resolve names across every readable task before deciding if the selected one is writable.
+  const task = kind === 'task'
+  const v = visibility(a, kind, 'w', write && !task)
+  const edit = task && write ? visibility(a, kind, 'w', true) : { sql: '1', params: [] }
+  const context = task ? `,p.name project_name,u.name assignee_name,${edit.sql} editable` : ''
+  const joins = task
+    ? 'JOIN projects p ON p.org_id=w.org_id AND p.id=w.project_id LEFT JOIN users u ON u.id=w.assignee_id'
+    : ''
+  const active = includeArchived ? '' : `AND w.archived=0 ${task ? 'AND p.archived=0' : ''}`
   const { results } = await env.DB.prepare(
-    `SELECT w.* FROM ${kind}s w WHERE ${v.sql} ${active}
+    `SELECT w.*${context} FROM ${kind}s w ${joins} WHERE ${v.sql} ${active}
     AND (w.id=? OR w.${kind === 'task' ? 'title' : 'name'}=? COLLATE NOCASE) ORDER BY w.id=? DESC,w.id LIMIT 20`,
   )
-    .bind(...v.params, ref, ref, ref)
+    .bind(...edit.params, ...v.params, ref, ref, ref)
     .all<Row>()
-  return unique(a, ref, results)
+  const row = unique(a, ref, results)
+  if (task && write && !row.editable) missing(a)
+  return row
 }
 export async function team(env: Env, a: Actor, ref: string, manage = false) {
   if (manage && !admin(a) && a.role !== 'lead') denied(a)
@@ -113,14 +157,21 @@ export async function team(env: Env, a: Actor, ref: string, manage = false) {
 }
 export async function member(env: Env, a: Actor, ref: string) {
   const key = ['me', 'tôi'].includes(ref.toLowerCase()) ? a.userId : ref
-  const { results } = await env.DB.prepare(
-    `SELECT u.id,u.name,m.role FROM memberships m JOIN users u ON u.id=m.user_id
-    WHERE m.org_id=? AND m.active=1 AND (u.id=? OR u.email=? COLLATE NOCASE OR u.name=? COLLATE NOCASE)
-    ORDER BY u.id=? DESC LIMIT 20`,
+  const active = `SELECT u.id,u.name,m.role FROM memberships m JOIN users u ON u.id=m.user_id
+    WHERE m.org_id=? AND m.active=1`
+  const exact = await env.DB.prepare(
+    active + ' AND (u.id=? OR u.email=? COLLATE NOCASE) ORDER BY u.id=? DESC',
   )
-    .bind(a.orgId, key, key, key, key)
+    .bind(a.orgId, key, key, key)
+    .first<Row>()
+  if (exact) return exact
+  if (key === a.userId || key.includes('@')) missing(a)
+  // SQLite NOCASE only folds ASCII. Resolve accented names in the active organization.
+  const { results } = await env.DB.prepare(active + ' ORDER BY u.id')
+    .bind(a.orgId)
     .all<Row>()
-  return unique(a, key, results)
+  const folded = normalize(key)
+  return unique(a, key, results.filter((u) => normalize(u.name) === folded).slice(0, 20))
 }
 export async function assigneeDetails(
   env: Env,

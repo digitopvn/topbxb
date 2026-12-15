@@ -9,11 +9,13 @@ export const tasksGet = tool(
   false,
   async (env, a, args) => {
     const task = await getVisibleEntity(env, a, 'task', args.task_ref, false, true)
-    const all = await taskRows(env, a, { project: task.project_id, archived: !!task.archived })
+    const all = await taskRows(env, a, { project: task.project_id, archived: !!task.archived, actions: true })
     const row = all.find((r) => r.ref === task.id)
     if (!row) missing(a)
     // One snapshot and one round trip for all detail rows of the visible task.
-    const [{ results: edges }, { results: collaborators }, { results: history }] = await env.DB.batch<Record<string, unknown>>([
+    const [{ results: edges }, { results: collaborators }, { results: history }] = await env.DB.batch<
+      Record<string, unknown>
+    >([
       env.DB.prepare(
         `SELECT task_id,depends_on_id FROM task_dependencies
       WHERE org_id=? AND (task_id=? OR depends_on_id=?)`,
