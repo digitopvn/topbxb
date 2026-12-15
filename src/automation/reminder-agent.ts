@@ -1,5 +1,5 @@
 import type { Env } from '../shared.js'
-import { currentReminder, currentSchedule } from './reminder-candidates.js'
+import { claimedReminder, currentReminder, currentSchedule } from './reminder-candidates.js'
 import { renderReminder, summary, type Action } from './reminder-content.js'
 import { privateGateway } from './private-gateway.js'
 import { resolveDestination } from './destinations.js'
@@ -146,7 +146,7 @@ export async function sendWake(
   const destination = await resolveDestination(env, schedule, true)
   const target = destination?.target
   if (target?.kind !== 'private' || target.route.ref !== c.ref) return finish('cancelled')
-  const fresh = await currentReminder(env, c, row, clock)
+  const fresh = await claimedReminder(env, c, row, clock, row.id)
   if (!fresh || (await job(env, c, event))?.status !== 'sending') return finish('cancelled')
   if (fresh.message.binding && fresh.message.binding !== target.digest) return finish('cancelled')
   if (!choice.fallback && (await summary(event, fresh)).revision !== row.checked_revision)

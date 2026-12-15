@@ -30,11 +30,12 @@ export interface Message {
   occurrence: string
   text: string
   tasks: Task[]
+  covers?: { kind: string; deadline: string }
   binding?: string
 }
 
-function deadlineKey(t: Pick<Task, 'id' | 'due_at' | 'due_date' | 'timezone'>, followup?: string) {
-  return JSON.stringify([t.id, t.due_at, t.due_date, t.timezone, ...(followup ? [followup] : [])])
+function deadlineKey(t: Task) {
+  return JSON.stringify([t.id, t.due_at, t.due_date, t.timezone])
 }
 
 function taskLabel(t: Task, brief = false) {
@@ -77,9 +78,9 @@ export async function messages(env: Env, s: Schedule, now: Date): Promise<Messag
   const { results } = await env.DB.prepare(
     `SELECT t.id,t.title,p.name project_name,t.status,t.progress,t.version,t.due_at,t.due_date,t.timezone,
       f.until_at followup_at, f.binding,
-      (SELECT group_concat(DISTINCT d.kind) FROM deliveries d
+      (SELECT group_concat(DISTINCT d.covered_kind) FROM deliveries d
        WHERE d.org_id=t.org_id AND d.user_id=t.assignee_id
-       AND d.covered_deadline=json_array(t.id,t.due_at,t.due_date,t.timezone)) covered
+       AND d.status IN ('accepted','unknown','failed') AND d.covered_deadline=json_array(t.id,t.due_at,t.due_date,t.timezone)) covered
     FROM tasks t JOIN projects p ON p.org_id=t.org_id AND t.project_id=p.id
     LEFT JOIN snoozes z ON z.org_id=t.org_id AND z.user_id=t.assignee_id AND z.task_id=t.id
     LEFT JOIN reminder_followups f ON f.org_id=z.org_id AND f.user_id=z.user_id AND f.task_id=z.task_id AND f.until_at=z.until_at
@@ -129,8 +130,9 @@ export async function messages(env: Env, s: Schedule, now: Date): Promise<Messag
     candidates.push({
       tasks: [t],
       ...(again && t.binding ? { binding: t.binding } : {}),
-      kind,
-      occurrence: deadlineKey(t, again ?? undefined),
+      kind: again ? 'followup' : kind,
+      occurrence: again ? JSON.stringify([t.id, again]) : deadlineKey(t),
+      ...(again && kind !== 'followup' ? { covers: { kind, deadline: deadlineKey(t) } } : {}),
       text: [title, taskLabel(t), when].filter(Boolean).join(' · '),
     })
   }
@@ -160,4 +162,29 @@ export async function currentReminder(
     (m) => m.kind === msg.kind && m.occurrence === msg.occurrence,
   )
   if (fresh) return { actor: current, message: fresh }
+}
+
+// Only the transport holding the claim can mark which deadline this repeat
+// also covers. A progress check remains read-only. Recheck after queueing,
+// since the task may have changed while waiting for its agent.
+export async function claimedReminder(
+  env: Env,
+  who: Pick<Actor, 'orgId' | 'userId'>,
+  msg: Pick<Message, 'kind' | 'occurrence'>,
+  clock: () => Date,
+  deliveryId: string,
+) {
+  const fresh = await currentReminder(env, who, msg, clock)
+  if (!fresh || msg.kind !== 'followup') return fresh
+  const { covers } = fresh.message
+  const claim = await env.DB.prepare(
+    `UPDATE deliveries SET covered_kind=?,covered_deadline=?
+     WHERE org_id=? AND user_id=? AND id=? AND kind='followup' AND occurrence=? AND status='sending'
+       AND EXISTS (SELECT 1 FROM reminder_followups f WHERE f.org_id=deliveries.org_id
+        AND f.user_id=deliveries.user_id AND f.task_id=json_extract(deliveries.occurrence,'$[0]')
+        AND f.until_at=json_extract(deliveries.occurrence,'$[1]'))`,
+  )
+    .bind(covers?.kind ?? null, covers?.deadline ?? null, who.orgId, who.userId, deliveryId, msg.occurrence)
+    .run()
+  if (claim.meta.changes) return fresh
 }

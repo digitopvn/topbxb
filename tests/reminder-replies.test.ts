@@ -203,3 +203,48 @@ test('an older claim cannot consume a later request or retry after its replaceme
   assert.equal(email.length, 3)
   assert.equal(await env.DB.prepare('SELECT COUNT(*) n FROM reminder_followups').first('n'), 0)
 })
+
+test('a follow-up stays one claim when the due time moves during transport', async () => {
+  const { env, member } = await setup()
+  await env.DB.exec(`INSERT INTO teams(id,org_id,name) VALUES('t','first','Studio');
+    INSERT INTO team_members VALUES('first','t','member');
+    INSERT INTO projects(id,org_id,name,team_id) VALUES('p','first','Launch','t');
+    INSERT INTO tasks(id,org_id,project_id,assignee_id,title,due_at)
+      VALUES('t','first','p','member','Cut','2030-06-17T02:31:00.000Z')`)
+  let start!: () => void, finish!: () => void
+  const started = new Promise<void>((resolve) => {
+    start = resolve
+  })
+  const receipt = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let calls = 0
+  env.EMAIL_TRANSPORT = async () => {
+    if (++calls > 1) return
+    start()
+    await receipt
+  }
+  await invoke(env, member, 'schedules_set', { brief_at: '17:00' })
+  await invoke(env, member, 'reminders_snooze', {
+    task_ref: 't',
+    until: '2030-06-17T02:30:00.000Z',
+    remind: true,
+  })
+  const tick = (minute: number) => runScheduled(env, new Date(Date.UTC(2030, 5, 17, 2, minute)))
+  const first = tick(30)
+  await Promise.race([
+    started,
+    first.then(() => {
+      throw Error('First send did not start')
+    }),
+  ])
+  try {
+    await env.DB.exec("UPDATE tasks SET due_at='2030-06-17T02:32:00.000Z',version=version+1")
+    await tick(31)
+    await tick(32)
+  } finally {
+    finish()
+    await first
+  }
+  assert.equal(calls, 1)
+})
