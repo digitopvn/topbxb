@@ -6,6 +6,7 @@ import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
 import { available, definition, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
+import { reminderMcp } from './automation/reminder-mcp.js'
 import { workspace } from './ui/index.js'
 import { skill } from './skill.js'
 
@@ -22,7 +23,8 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin')
   c.header('X-Frame-Options', 'DENY')
-  if (!['/llms.txt', '/skills/topbxb/SKILL.md'].includes(c.req.path)) c.header('X-Robots-Tag', 'noindex, nofollow')
+  if (!['/llms.txt', '/skills/topbxb/SKILL.md'].includes(c.req.path))
+    c.header('X-Robots-Tag', 'noindex, nofollow')
   const path = c.req.path
   const route =
     path.startsWith('/v1/tools/') && /^\/v1\/tools\/[a-z_]{1,52}$/.test(path)
@@ -32,7 +34,8 @@ app.use('*', async (c, next) => {
 })
 app.onError((e, c) => {
   const err = problem(e)
-  if (err.status >= 500) console.error(JSON.stringify({ trace: c.get('trace'), type: e.name, code: err.code }))
+  if (err.status >= 500)
+    console.error(JSON.stringify({ trace: c.get('trace'), type: e.name, code: err.code }))
   return c.json(
     { error: { code: err.code, message: err.message, details: err.details }, trace_id: c.get('trace') },
     err.status as 400,
@@ -41,7 +44,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.2.7' })
+  return c.json({ status: 'ok', version: '0.3.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -84,7 +87,11 @@ for (const path of ['/v1/*', '/mcp', '/app'])
       const audience = isMcp ? '/mcp' : '/v1'
       c.header(
         'WWW-Authenticate',
-        'Bearer resource_metadata="' + publicOrigin + '/.well-known/oauth-protected-resource' + audience + '"',
+        'Bearer resource_metadata="' +
+          publicOrigin +
+          '/.well-known/oauth-protected-resource' +
+          audience +
+          '"',
       )
       return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
     }
@@ -103,6 +110,7 @@ for (const path of ['/v1/*', '/mcp', '/app'])
   })
 app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024 }))
 app.all('/mcp', (c) => mcp(c.req.raw, c.env, c.get('actor')))
+app.all('/mcp/reminders', (c) => reminderMcp(c.req.raw, c.env))
 app.get('/v1/tools', async (c) => c.json({ tools: (await available(c.env, c.get('actor'))).map(definition) }))
 app.use('/v1/tools/*', bodyLimit({ maxSize: 1024 * 1024 }))
 app.post('/v1/tools/:name', async (c) => {

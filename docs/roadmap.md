@@ -12,6 +12,10 @@ The [pilot epic](https://github.com/digitopvn/topbxb/issues/1) targets **21 Dece
 | [Operations](https://github.com/digitopvn/topbxb/issues/14) | Cash, invoices, expenses, budgets, cost centers, financial planning, reporting, purchasing and vendors or partners. | 320–540 |
 | [People and insight](https://github.com/digitopvn/topbxb/issues/15) | Attendance, payroll, KPIs, OKRs, signals, classifications and forecasts. | 200–340 |
 
+## Agent review in 0.3.0
+
+[Reminder events](specs/automation.md#agent-review-via-mcp-events) wake a dedicated Dewee agent to check current work before a personal reminder. A live acceptance run needs a correlated event, a completed run, a progress read and a single observed private message. [Track the rollout](https://github.com/digitopvn/topbxb/issues/29) separately from the earlier delivery-only pilot.
+
 ## Private reminders in 0.2.7
 
 The [Discord pilot](https://github.com/digitopvn/topbxb/issues/11) matched four scheduled deliveries to four gateway receipts and four messages in the same private conversation. Each organization received one reminder before the gateway restarted and one afterwards. Both destinations survived the restart. When one schedule resumed, the other stayed silent until its own schedule resumed. The [schedule response](specs/automation.md#reminders) includes the effective channel, time zone, quiet hours and weekend setting.
