@@ -22,11 +22,22 @@ const body = {
   destination: ref,
   scheduled_at: z.iso.datetime({ offset: true }).optional(),
 }
+// Feedback is private to the people revising or managing this visible project brief.
+export function readableFeedback(a: Actor) {
+  const manager = visibility(a, 'project', 'p', true)
+  return {
+    sql: `CASE WHEN b.status='draft' AND b.feedback IS NOT NULL
+      AND (? IN (b.creator_id,b.assignee_id) OR ${manager.sql}) THEN b.feedback END`,
+    params: [a.userId, ...manager.params],
+  }
+}
 async function drafts(e: Env, a: Actor, key?: string, project?: string) {
   const v = visibility(a, 'project', 'p')
+  const feedback = key ? { sql: 'NULL', params: [] } : readableFeedback(a)
   const { results } = await e.DB.prepare(
     `SELECT b.id ref,b.title,b.body,b.provider,b.destination,b.scheduled_at,b.version,b.status,
- b.project_id project_ref,p.name project_name,u.name assignee_name,b.assignee_id=? mine,b.creator_id=? created_by_me,b.receipt
+ b.project_id project_ref,p.name project_name,u.name assignee_name,b.assignee_id=? mine,b.creator_id=? created_by_me,b.receipt,
+ ${feedback.sql} feedback
  FROM creative_briefs b JOIN projects p ON p.id=b.project_id AND p.org_id=b.org_id JOIN users u ON b.assignee_id=u.id
  WHERE ${v.sql} AND p.archived=0 AND (? IS NULL OR b.id=? OR b.title=? COLLATE NOCASE)
  AND (? IS NULL OR p.id=?) ORDER BY b.id=? DESC,b.updated_at DESC,b.id`,
@@ -34,6 +45,7 @@ async function drafts(e: Env, a: Actor, key?: string, project?: string) {
     .bind(
       a.userId,
       a.userId,
+      ...feedback.params,
       ...v.params,
       key ?? null,
       key ?? null,
@@ -118,9 +130,11 @@ export const briefTools = {
       const result = paginate(await drafts(e, a, undefined, project?.id), p)
       return {
         ...result,
-        items: result.items.map((b) =>
-          b.status === 'review' ? { ...b, review_url: reviewUrl(e, b.ref, b.version) } : b,
-        ),
+        items: result.items.map(({ feedback, ...b }) => ({
+          ...b,
+          ...(feedback ? { feedback } : {}),
+          ...(b.status === 'review' ? { review_url: reviewUrl(e, b.ref, b.version) } : {}),
+        })),
       }
     },
   ),
@@ -167,7 +181,8 @@ export const briefTools = {
     false,
     async (e, a, p) => {
       const b = await one(e, a, p.brief_ref)
-      if (!b.mine || b.status !== 'claimed' || a.role === 'viewer' || !a.scopes.includes('work:write')) denied(a)
+      if (!b.mine || b.status !== 'claimed' || a.role === 'viewer' || !a.scopes.includes('work:write'))
+        denied(a)
       const guard = await reviewer(e, a, b)
       if (
         !(await e.DB.prepare('SELECT 1 FROM projects p WHERE p.id=? AND p.archived=0 AND ' + guard.sql)
@@ -205,7 +220,7 @@ export const briefTools = {
         a,
         [
           e.DB.prepare(
-            `UPDATE creative_briefs SET assignee_id=?,version=version+1,updated_at=?,status=CASE WHEN status='claimed' THEN status ELSE 'draft' END,
+            `UPDATE creative_briefs SET assignee_id=?,feedback=NULL,version=version+1,updated_at=?,status=CASE WHEN status='claimed' THEN status ELSE 'draft' END,
     reviewer_id=CASE WHEN status='claimed' THEN reviewer_id END WHERE org_id=? AND id=? AND version=? AND status NOT IN ('delivered','cancelled')
     AND EXISTS(SELECT 1 FROM projects p WHERE p.id=creative_briefs.project_id AND p.archived=0 AND ${v.sql} AND ${v2.sql})`,
           ).bind(
@@ -233,9 +248,18 @@ export const briefTools = {
       action: z.enum(['submit', 'return', 'approve', 'claim', 'record', 'cancel']),
       confirm: z.boolean().optional(),
       receipt: ref.optional(),
+      feedback: z
+        .string()
+        .trim()
+        .min(1)
+        .max(1000)
+        .optional()
+        .describe('Private revision note for return only. Keep it separate from the release copy.'),
     },
     true,
     async (e, a, p) => {
+      if (p.feedback !== undefined && p.action !== 'return')
+        invalid(a, 'Add feedback only when returning a brief.', 'Chỉ thêm góp ý khi trả lại bản nháp.')
       const b = await one(e, a, p.brief_ref)
       if (p.action === 'approve') requireReview(e, a, b)
       const review = ['approve', 'return', 'cancel'].includes(p.action)
@@ -265,12 +289,13 @@ export const briefTools = {
         a,
         [
           e.DB.prepare(
-            `UPDATE creative_briefs SET status=?,version=version+1,receipt=?,updated_at=?,
+            `UPDATE creative_briefs SET status=?,version=version+1,receipt=?,feedback=?,updated_at=?,
  reviewer_id=CASE WHEN ?='approved' THEN ? ELSE reviewer_id END
  WHERE org_id=? AND id=? AND version=? AND status=? AND EXISTS(SELECT 1 FROM projects p WHERE p.id=creative_briefs.project_id AND p.archived=0 AND ${v.sql})`,
           ).bind(
             next,
             p.receipt ?? null,
+            p.feedback ?? null,
             new Date().toISOString(),
             next,
             a.userId,

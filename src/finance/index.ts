@@ -4,6 +4,7 @@ import { purchaseTools } from './purchases.js'
 import { invoiceTools } from './invoices.js'
 import { cashTools } from './cash.js'
 import { financeList } from './list.js'
+import { financeDue } from './due.js'
 import { reportTools } from './report.js'
 
 export const financeTools: Record<string, Tool> = {
@@ -12,6 +13,7 @@ export const financeTools: Record<string, Tool> = {
   ...invoiceTools,
   ...cashTools,
   finance_list: financeList,
+  finance_due: financeDue,
   ...reportTools,
 }
 

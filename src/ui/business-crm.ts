@@ -1,9 +1,9 @@
 export const crmView = String.raw`
 async function crmPage(root,top) {
  const p=params(),stages={new:t('Mới','New'),contacted:t('Đã liên hệ','Contacted'),qualified:t('Tiềm năng','Qualified'),customer:t('Đã mua','Customer'),retained:t('Quay lại','Returning'),lost:t('Đã mất','Lost')}
- const filters={q:p.get('q')||undefined,stage:Object.hasOwn(stages,p.get('stage'))?p.get('stage'):undefined,segment:p.get('segment')||undefined,needs_follow_up:p.has('follow')||undefined}
+ const filters={customer_ref:p.get('customer')||undefined,q:p.get('q')||undefined,stage:Object.hasOwn(stages,p.get('stage'))?p.get('stage'):undefined,segment:p.get('segment')||undefined,needs_follow_up:p.has('follow')||undefined}
  const data=await call('crm_overview',{...filters,limit:30,cursor:p.get('cursor')||undefined})
- const set=update=>bParam({...update,cursor:null})
+ const set=update=>bParam({...update,cursor:null,customer:null})
  const name=t('Họ tên hoặc công ty','Name or company'),source=t('Nguồn','Source'),next=t('Bước tiếp theo','Next step'),date=t('Ngày cần liên hệ','Follow-up date')
  const add=()=>openForm(t('Khách tiềm năng mới','New lead'),[
   field('name',name),field('phone',t('Điện thoại','Phone'),'tel','',false),field('email','Email','email','',false),
@@ -91,9 +91,10 @@ async function crmPage(root,top) {
  }))
  root.append(chart,group('b-tools',search,segment,button(t('Cần theo dõi','Follow-up'),()=>set({follow:filters.needs_follow_up?null:1}),filters.needs_follow_up?'selected':''),p.size&&link(t('Xóa bộ lọc','Reset'),'#crm')))
  const signal={due:t('Đến hẹn','Due'),unassigned:t('Chưa giao','Unassigned'),no_next_step:t('Chưa có bước tiếp','No next step')}
+ if(filters.customer_ref)root.append(link(t('Xem tất cả khách hàng','View all customers'),'#crm'))
  const list=bSection(t('Danh sách chăm sóc','Customer follow-up'),...data.items.map(r=>bRow(r.name,
   [r.owner_name,r.next_step,bDate(r.next_on)].filter(Boolean).join(' · ')||t('Chưa có kế hoạch','No plan yet'),
-  bPill(r.signal?signal[r.signal]:stages[r.stage],r.signal?'amber':'green'),button(r.score+'/100 · '+t('Chi tiết','Details'),()=>detail(r)),manager&&button(t('Cập nhật','Update'),()=>update(r)))))
+  bPill(r.signal?signal[r.signal]:r.follow_up_done?t('Đã liên hệ xong','Follow-up complete'):stages[r.stage],r.signal?'amber':'green'),button(r.score+'/100 · '+t('Chi tiết','Details'),()=>detail(r)),manager&&button(t('Cập nhật','Update'),()=>update(r)))))
  if(!data.items.length)list.append(bEmpty(p.size?t('Chưa có kết quả phù hợp.','No matches.'):t('Thêm khách tiềm năng để lên kế hoạch liên hệ.','Add a lead to plan your first follow-up.'),p.size&&link(t('Xóa bộ lọc','Reset'),'#crm')))
  root.append(list,group('b-tools',data.next_cursor&&button(t('Tiếp theo','Next'),()=>bParam('cursor',data.next_cursor)),button(t('Kiểm tra trùng','Check duplicates'),duplicates),admin&&button(t('+ Phân khúc','+ Segment'),saved),admin&&button(t('+ Trường dữ liệu','+ Field'),extra)))
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { manage } from '../manage.js'
-import { local, missing, visibility, type Row } from '../work/access.js'
+import { customerOwnerCanRead, local, missing, visibility, type Row } from '../work/access.js'
 import { invalid, normalize, page, paginate, ref, tool } from '../work/core.js'
 import type { Env, Actor } from '../shared.js'
 import { definitions, scalar, stage, validateFields } from './journey.js'
@@ -23,7 +23,7 @@ export async function profiles(e: Env, a: Actor): Promise<(Row & { ref: string }
   const v = visibility(a, 'customer', 'c')
   const { results } = await e.DB.prepare(
     `SELECT c.id ref,c.name,c.email,c.phone,c.version,c.next_step,c.last_contact_at,
- u.name owner_name,p.next_on,COALESCE(p.stage,'customer') stage,COALESCE(p.source,'direct') source,p.extras,
+ CASE WHEN ${customerOwnerCanRead('c')} THEN u.name END owner_name,p.next_on,p.follow_up_done,COALESCE(p.stage,'customer') stage,COALESCE(p.source,'direct') source,p.extras,
  (SELECT min(h.happened_at) FROM crm_history h WHERE h.org_id=c.org_id AND h.customer_id=c.id AND h.stage='new') entered,
  (SELECT min(h.happened_at) FROM crm_history h WHERE h.org_id=c.org_id AND h.customer_id=c.id AND h.stage='customer') converted
  FROM customers c LEFT JOIN crm_profiles p ON p.org_id=c.org_id AND p.customer_id=c.id LEFT JOIN users u ON u.id=c.owner_id
@@ -55,12 +55,13 @@ export async function profiles(e: Env, a: Actor): Promise<(Row & { ref: string }
     const due = r.next_on && r.next_on <= today
     return {
       ...r,
+      follow_up_done: !!r.follow_up_done,
       fields: JSON.parse(extras ?? '{}'),
       score,
       reasons,
       classification:
         r.stage === 'lost' ? 'lost' : score >= 65 ? 'engaged' : score >= 40 ? 'developing' : 'incomplete',
-      needs_follow_up: r.stage !== 'lost' && !!(due || !r.next_step || !r.owner_name),
+      needs_follow_up: r.stage !== 'lost' && !!(due || (!r.next_step && !r.follow_up_done) || !r.owner_name),
       signal:
         r.stage === 'lost'
           ? null
@@ -68,7 +69,7 @@ export async function profiles(e: Env, a: Actor): Promise<(Row & { ref: string }
             ? 'due'
             : !r.owner_name
               ? 'unassigned'
-              : !r.next_step
+              : !r.next_step && !r.follow_up_done
                 ? 'no_next_step'
                 : null,
     }
@@ -86,7 +87,7 @@ export const crmReads = {
   crm_overview: tool(
     'crm',
     'Find a visible prospect or customer, next step, reasons for its readiness score, saved segments and conversion gaps. Filters combine.',
-    { ...page, ...filters, q: ref.optional(), segment: ref.optional() },
+    { ...page, ...filters, q: ref.optional(), segment: ref.optional(), customer_ref: ref.optional() },
     false,
     async (e, a, p) => {
       const [rows, fields, { results: saved }] = await Promise.all([
@@ -104,13 +105,16 @@ export const crmReads = {
       if (p.field) await validateFields(e, a, { [p.field]: p.equals })
       const items = rows.filter(
         (r) =>
+          (!p.customer_ref || r.ref === p.customer_ref) &&
           matches(r, p) &&
           (!rule || matches(r, rule.criteria)) &&
           (!p.q || normalize(r.name).includes(normalize(p.q))),
       )
       const leads = items.filter((c) => c.entered),
         converted = leads.filter((c) => c.converted)
-      const counts = Object.fromEntries(stage.options.map((k) => [k, items.filter((c) => c.stage === k).length]))
+      const counts = Object.fromEntries(
+        stage.options.map((k) => [k, items.filter((c) => c.stage === k).length]),
+      )
       const attention = items.filter((c) => c.needs_follow_up).length
       return {
         ...paginate(items, p),

@@ -1,4 +1,7 @@
-export const dayWork = String.raw`
+import { workQueue } from './work-queue.js'
+export const dayWork =
+  workQueue +
+  String.raw`
 const dayFold=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d')
 function dayRow(task,board) {
   const lead=node('strong',task.title)
@@ -53,6 +56,7 @@ function dayBoard(rows){
   return board
 }
 function workView(top){
+  if(dayQueues(top))return
   const action=createAction('work')
   if(!enabled('projects')){
     main.append(group('empty',node('h2',t('Dự án đang tạm dừng','Projects are paused')),

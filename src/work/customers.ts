@@ -1,7 +1,29 @@
 import { z } from 'zod'
 import type { Actor, Env } from '../shared.js'
-import { admin, denied, getVisibleEntity, local, member, missing, visibility, type Row } from './access.js'
-import { commit, create, invalid, normalize, note, paginate, patch, ref, search, tool, version } from './core.js'
+import {
+  admin,
+  customerOwnerCanRead,
+  denied,
+  getVisibleEntity,
+  local,
+  member,
+  missing,
+  visibility,
+  type Row,
+} from './access.js'
+import {
+  commit,
+  create,
+  invalid,
+  normalize,
+  note,
+  paginate,
+  patch,
+  ref,
+  search,
+  tool,
+  version,
+} from './core.js'
 import { projects } from './projects.js'
 import { metrics, taskRows } from './reports.js'
 
@@ -44,6 +66,27 @@ async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
   const email = args.email?.toLowerCase() ?? args.email
   const owner = args.owner_ref && (await member(env, a, args.owner_ref))
   if (owner?.role === 'viewer') denied(a)
+  // Check a proposed owner as the recipient after assignment. Their current
+  // lack of ownership is fine, but a live user or team deny still applies.
+  const guard =
+    current && owner
+      ? {
+          sql: `EXISTS (SELECT 1 FROM (SELECT ? org_id, ? id, ? owner_id) candidate
+      WHERE ${customerOwnerCanRead('candidate')})`,
+          params: [a.orgId, id, owner.id],
+        }
+      : undefined
+  if (
+    guard &&
+    !(await env.DB.prepare('SELECT 1 WHERE ' + guard.sql)
+      .bind(...guard.params)
+      .first())
+  )
+    invalid(
+      a,
+      'Choose an owner who can access this customer.',
+      'Chọn người phụ trách có quyền xem khách hàng này.',
+    )
   const duplicates =
     archived === undefined
       ? (await list(env, a))
@@ -65,13 +108,15 @@ async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
     notes: args.notes,
     owner_id: args.owner_ref === null ? null : owner?.id,
     next_step: args.next_step,
-    last_contact_at: args.last_contact_at ? new Date(args.last_contact_at).toISOString() : args.last_contact_at,
+    last_contact_at: args.last_contact_at
+      ? new Date(args.last_contact_at).toISOString()
+      : args.last_contact_at,
     archived: archived === undefined ? undefined : +archived,
   }
   if (!Object.values(data).some((v) => v !== undefined))
     invalid(a, 'Provide a field to update.', 'Hãy chọn trường cần sửa.')
   const statement = current
-    ? patch(env, a, 'customer', id, args.expected_version, data)
+    ? patch(env, a, 'customer', id, args.expected_version, data, guard)
     : create(env, a, 'customer', {
         id,
         name,
@@ -117,17 +162,26 @@ export const customerTools = {
     (e, a, x) => save(e, a, x, true),
   ),
   customers_restore: tool('customers', 'Restore a customer.', edit, true, (e, a, x) => save(e, a, x, false)),
-  customers_find: tool('customers', 'Find customers by name, phone or email.', search, false, async (env, a, args) => {
-    const q = normalize(args.q ?? '')
-    const rows = (await list(env, a, args.archived)).filter(
-      (r) =>
-        !q ||
-        normalize(r.name).includes(q) ||
-        r.email?.toLowerCase().includes(q) ||
-        (phoneKey(q) && r.phone && phoneKey(r.phone).includes(phoneKey(q))),
-    )
-    return { ...paginate(rows, args), summary: local(a, `${rows.length} customers.`, `${rows.length} khách hàng.`) }
-  }),
+  customers_find: tool(
+    'customers',
+    'Find customers by name, phone or email.',
+    search,
+    false,
+    async (env, a, args) => {
+      const q = normalize(args.q ?? '')
+      const rows = (await list(env, a, args.archived)).filter(
+        (r) =>
+          !q ||
+          normalize(r.name).includes(q) ||
+          r.email?.toLowerCase().includes(q) ||
+          (phoneKey(q) && r.phone && phoneKey(r.phone).includes(phoneKey(q))),
+      )
+      return {
+        ...paginate(rows, args),
+        summary: local(a, `${rows.length} customers.`, `${rows.length} khách hàng.`),
+      }
+    },
+  ),
   customers_get: tool(
     'customers',
     'Get contacts, recent activity and current project progress.',
@@ -188,7 +242,8 @@ export const customerTools = {
           .first()
         if (!allowed) missing(a)
       } else {
-        if (!args.name) invalid(a, 'Provide a name or an existing contact.', 'Cần tên hoặc người liên hệ đã có.')
+        if (!args.name)
+          invalid(a, 'Provide a name or an existing contact.', 'Cần tên hoặc người liên hệ đã có.')
         batch.push(
           env.DB.prepare('INSERT INTO contacts(id,org_id,name,email,phone) VALUES(?,?,?,?,?)').bind(
             id,

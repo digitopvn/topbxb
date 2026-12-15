@@ -53,6 +53,21 @@ test('Modern discovery, skills and resumable events stay within the approved com
     name: 'deliveries_status',
     arguments: { include_task: true },
   })
+  for (const [phrase, tool] of [
+    ['thiết kế bàn giao file cho dev', 'tasks_handoff'],
+    ['coding pull request đang chờ phần thiết kế', 'tasks_handoff'],
+    ['account chăm sóc khách và ticket', 'account_followups'],
+    ['marketing bài chờ duyệt', 'briefs_queue'],
+    ['kế toán công nợ sắp đến hạn', 'finance_due'],
+  ]) {
+    const { suggested_read } = await help(phrase)
+    assert.equal(suggested_read?.name, tool, phrase)
+    const output = await rpc('tools/call', suggested_read)
+    assert.deepEqual(output.structuredContent.items, [])
+  }
+  const privatePrompts = await rpc('prompts/list', {}, member)
+  assert.doesNotMatch(JSON.stringify(privatePrompts), /open-invoices/)
+  assert.match(JSON.stringify(privatePrompts), /design-handoff/)
   const restricted = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } }, member)
   assert.ok(!JSON.stringify(restricted.structuredContent).includes('quotes_create'))
   const { name } = (await rpc('events/list')).events[0]

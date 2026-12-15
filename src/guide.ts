@@ -20,6 +20,13 @@ const paths = [
     'reports_render tasks_find tasks_get members_find tasks_assign tasks_update',
   ],
   [
+    'handoff',
+    'Bàn giao thiết kế và lập trình',
+    'Design and development handoffs',
+    'designer mockup figma coding developer dev code pull request kỹ thuật bản vẽ file nhận bàn giao',
+    'tasks_handoff tasks_get files_list files_open tasks_comment tasks_update',
+  ],
+  [
     'reply',
     'Trả lời tin nhắc',
     'Reply to a private reminder',
@@ -37,8 +44,8 @@ const paths = [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',
-    'lead cơ hội khách tiềm năng chăm sóc liên hệ follow up crm',
-    'crm_overview customers_find leads_create crm_update crm_history',
+    'account client followup lead cơ hội khách tiềm năng chăm sóc liên hệ follow up crm',
+    'account_followups crm_overview customers_find leads_create crm_update crm_history',
   ],
   [
     'quality',
@@ -65,8 +72,8 @@ const paths = [
     'content',
     'Duyệt nội dung',
     'Content review',
-    'zernio multix studix social marketing post duyệt bài bàn giao chiến dịch',
-    'briefs_list briefs_create briefs_update briefs_advance briefs_resume briefs_reassign',
+    'zernio multix studix social marketing post publish publication review content duyệt bài đăng bàn giao chiến dịch',
+    'briefs_queue briefs_list briefs_create briefs_update briefs_advance briefs_resume briefs_reassign',
   ],
   [
     'sales',
@@ -86,8 +93,8 @@ const paths = [
     'cash',
     'Thu chi và công nợ',
     'Cash and invoices',
-    'chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu',
-    'finance_report finance_list invoices_create cash_record invoices_void',
+    'kế toán accounting receivable payable balance balances debt invoice công nợ phải thu phải trả chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu',
+    'finance_due finance_report finance_list invoices_create cash_record invoices_void',
   ],
   [
     'budget',
@@ -125,6 +132,12 @@ const paths = [
     'files_list files_open files_prepare_upload files_finalize imports_template imports_preview imports_apply jobs_get exports_create',
   ],
 ]
+const queueReads = new Map([
+  ['handoff', 'tasks_handoff'],
+  ['cash', 'finance_due'],
+  ['customers', 'account_followups'],
+  ['content', 'briefs_queue'],
+])
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(16).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
@@ -144,19 +157,22 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
         (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
+      const queue = queueReads.get(key)
       const hint =
-        key === 'standup' && allowed.has('reports_render')
-          ? { name: 'reports_render', arguments: { view: 'standup' } }
-          : key === 'reply' && allowed.has('deliveries_status')
-            ? { name: 'deliveries_status', arguments: { include_task: true } }
-            : undefined
+        queue && allowed.has(queue)
+          ? { name: queue, arguments: { limit: 3 } }
+          : key === 'standup' && allowed.has('reports_render')
+            ? { name: 'reports_render', arguments: { view: 'standup' } }
+            : key === 'reply' && allowed.has('deliveries_status')
+              ? { name: 'deliveries_status', arguments: { include_task: true } }
+              : undefined
       return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
     })
     .filter(
       (r) =>
         r.steps.length &&
         (!terms.length || r.rank > 0) &&
-        (!['standup', 'reply'].includes(r.key) || (terms.length && r.suggested_read)),
+        (!['standup', 'reply', 'handoff'].includes(r.key) || (terms.length && r.suggested_read)),
     )
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)

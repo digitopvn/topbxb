@@ -7,7 +7,9 @@ export const stage = z.enum(['new', 'contacted', 'qualified', 'customer', 'retai
 export const scalar = z.union([z.string().trim().min(1).max(500), z.number().finite()])
 const follow = { next_step: note.nullish(), next_on: z.iso.date().nullish(), source: ref.optional() }
 export async function definitions(e: Env, a: Actor) {
-  const { results } = await e.DB.prepare('SELECT name,kind,choices FROM crm_fields WHERE org_id=? ORDER BY name')
+  const { results } = await e.DB.prepare(
+    'SELECT name,kind,choices FROM crm_fields WHERE org_id=? ORDER BY name',
+  )
     .bind(a.orgId)
     .all<Row>()
   return results.map((r) => ({
@@ -113,11 +115,12 @@ export const journeyTools = {
     roles: managers,
     ...tool(
       'crm',
-      'Move a customer through the lifecycle, set next action or patch custom fields by name. Null clears a field. Give a reason for a loss.',
+      'Move a customer through the lifecycle, set next action or patch custom fields by name. Set follow_up_done=true to finish a follow-up and clear its date and step. A new plan reopens it. Give a reason for a loss.',
       {
         customer_ref: ref,
         ...version,
         stage: stage.optional(),
+        follow_up_done: z.boolean().optional(),
         reason: note.optional(),
         ...follow,
         fields: z.record(z.string().max(60), scalar.nullable()).optional(),
@@ -132,6 +135,9 @@ export const journeyTools = {
           next = p.stage ?? before
         if (next === 'lost' && before !== next && !p.reason)
           invalid(a, 'Provide a reason for the loss.', 'Nhập lý do mất cơ hội.')
+        if (p.follow_up_done && (p.next_on || p.next_step))
+          invalid(a, 'Complete this follow-up or set the next one.', 'Chọn hoàn tất hoặc đặt lịch tiếp theo.')
+        const done = p.follow_up_done ?? (!p.next_on && !p.next_step && !!prev?.follow_up_done)
         if (p.fields) await validateFields(e, a, p.fields)
         const values = new Map(Object.entries(JSON.parse(prev?.extras ?? '{}')))
         for (const [k, v] of Object.entries(p.fields ?? {})) v === null ? values.delete(k) : values.set(k, v)
@@ -139,28 +145,39 @@ export const journeyTools = {
           p.stage === undefined &&
           !p.fields &&
           p.next_on === undefined &&
+          p.follow_up_done === undefined &&
           p.next_step === undefined &&
           !p.source &&
           !p.reason
         )
           invalid(a, 'Choose an update.', 'Chọn nội dung cần sửa.')
         const batch = [
-          patch(e, a, 'customer', c.id, p.expected_version, { next_step: p.next_step }),
+          patch(e, a, 'customer', c.id, p.expected_version, { next_step: done ? null : p.next_step }),
           e.DB.prepare(
-            `INSERT INTO crm_profiles(org_id,customer_id,stage,source,extras,next_on) VALUES(?,?,?,?,?,?)
- ON CONFLICT(org_id,customer_id) DO UPDATE SET stage=excluded.stage,source=excluded.source,extras=excluded.extras,next_on=excluded.next_on`,
+            `INSERT INTO crm_profiles(org_id,customer_id,stage,source,extras,next_on,follow_up_done) VALUES(?,?,?,?,?,?,?)
+ ON CONFLICT(org_id,customer_id) DO UPDATE SET stage=excluded.stage,source=excluded.source,extras=excluded.extras,next_on=excluded.next_on,follow_up_done=excluded.follow_up_done`,
           ).bind(
             a.orgId,
             c.id,
             next,
             p.source ?? prev?.source ?? 'direct',
             JSON.stringify(Object.fromEntries(values)),
-            p.next_on === undefined ? (prev?.next_on ?? null) : p.next_on,
+            done ? null : p.next_on === undefined ? (prev?.next_on ?? null) : p.next_on,
+            +done,
           ),
         ]
-        if (next !== before || p.reason) batch.push(history(e, a, c.id, next, p.reason))
+        const completion =
+          done && !prev?.follow_up_done
+            ? [local(a, 'Follow-up completed', 'Đã hoàn tất theo dõi'), prev?.next_on, c.next_step]
+                .filter(Boolean)
+                .join(' · ')
+            : ''
+        if (next !== before || p.reason || completion)
+          batch.push(
+            history(e, a, c.id, next, [completion, p.reason].filter(Boolean).join(' · ') || undefined),
+          )
         await mutate(e, a, batch, 'customer', c.id, 'crm_update')
-        return { ref: c.id, name: c.name, version: p.expected_version + 1, stage: next }
+        return { ref: c.id, name: c.name, version: p.expected_version + 1, stage: next, follow_up_done: done }
       },
     ),
   },

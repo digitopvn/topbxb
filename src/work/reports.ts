@@ -44,6 +44,7 @@ type Range = {
   customer?: string
   archived?: boolean
   standup?: boolean
+  handoff?: boolean
 }
 type Rollup = { done: number; total: number }
 const isOpen = (row: Task) => row.status !== 'done' && row.status !== 'cancelled'
@@ -68,10 +69,11 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
     }
   }
   // Fetch prerequisites in the same read as both endpoints. Never return the raw IDs.
-  const graph = range.standup
-    ? `(SELECT json_group_array(d.depends_on_id) FROM task_dependencies d
+  const graph =
+    range.standup || range.handoff
+      ? `(SELECT json_group_array(d.depends_on_id) FROM task_dependencies d
         WHERE d.org_id=t.org_id AND d.task_id=t.id AND d.project_id=t.project_id) dependency_ids,`
-    : ''
+      : ''
   const { results } = await env.DB.prepare(
     `SELECT t.id ref,t.title,t.project_id project_ref,p.name project_name,
     t.parent_id parent_ref,t.assignee_id assignee_ref,u.name assignee_name,t.status,t.progress,t.blocker,
@@ -135,6 +137,13 @@ export async function taskRows(env: Env, a: Actor, range: Range = {}) {
     return {
       ...fields,
       ...links?.get(row.ref),
+      ...(range.handoff
+        ? {
+            prerequisites: (JSON.parse(dependency_ids ?? '[]') as string[])
+              .filter((id) => ids.has(id))
+              .sort(),
+          }
+        : {}),
       ...(range.actions ? { can_update: !!editable, can_manage: !!editable && !!manageable } : {}),
       open,
       overdue,

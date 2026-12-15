@@ -80,3 +80,45 @@ test('A supplier linked to a customer survives both direct archive and duplicate
   assert.equal((await run('finance_list', { kind: 'vendor' })).items.length, 1)
   assert.equal((await run('crm_overview', {})).items.length, 2)
 })
+
+test('Completing one client follow-up survives unrelated edits and reopens for a new plan without closing tickets', async () => {
+  const { env, owner } = await setup()
+  const call = (op: string, p: object = {}) => invoke(env, owner, op, p)
+  const { ref: customer_ref } = await call('leads_create', {
+    name: 'Spring',
+    next_step: 'Confirm photos',
+    next_on: '2020-01-01',
+  })
+  await call('leads_create', { name: 'Spring studio', next_step: 'Separate account', next_on: '2020-01-01' })
+  const finish = { customer_ref, expected_version: 1, follow_up_done: true }
+  await assert.rejects(call('crm_update', { ...finish, next_step: 'More work' }))
+  await call('crm_update', finish)
+  await assert.rejects(call('crm_update', finish), { code: 'VERSION_CONFLICT' })
+  const overview = await call('crm_overview', { customer_ref })
+  assert.equal(overview.total, 1)
+  const [row] = overview.items
+  assert.deepEqual(
+    [row.next_on, row.next_step, row.follow_up_done, row.needs_follow_up],
+    [null, null, true, false],
+  )
+  assert.equal((await call('account_followups')).count, 1)
+  const history = await call('crm_history', { customer_ref })
+  assert.ok(history.items.some((item: { reason?: string }) => item.reason?.includes('Confirm photos')))
+  await call('crm_update', { customer_ref, expected_version: 2, source: 'Event' })
+  assert.equal((await call('account_followups')).count, 1)
+  const ticket = await call('tickets_create', { customer_ref, name: 'Unresolved', body: 'Check assets' })
+  const waiting = (await call('account_followups')).items.find((c: { ref: string }) => c.ref === customer_ref)
+  assert.deepEqual(waiting.signals, ['open_tickets'])
+  assert.equal(waiting.can_finish, false)
+  await call('tickets_update', {
+    ticket_ref: ticket.ref,
+    expected_version: 1,
+    status: 'resolved',
+    note: 'Received',
+  })
+  await call('customers_update', { customer_ref, expected_version: 3, next_step: 'Check photos' })
+  assert.equal((await call('account_followups')).count, 2)
+  await call('crm_update', { ...finish, expected_version: 4 })
+  await call('crm_update', { customer_ref, expected_version: 5, next_on: '2020-01-02' })
+  assert.equal((await call('account_followups')).count, 2)
+})
