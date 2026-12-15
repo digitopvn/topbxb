@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { invoke } from '../src/catalog.js'
+import { wakeWorkspace } from './reminder-wake-fixture.js'
+
+test('a paused brief keeps its cursor, reviews current work and reports a retention gap after pruning', async (t) => {
+  const { env, arm, tick, task, member, calls } = await wakeWorkspace(t)
+  const service = await arm()
+  const { cursor } = await service.poll(null)
+  await task('Review the plan')
+  await task('Last-minute removal')
+  await env.DB.exec("UPDATE tasks SET due_at=NULL; UPDATE schedules SET brief_at='08:00'")
+  await tick()
+  await env.DB.exec('UPDATE schedules SET paused=1')
+  const paused = await service.poll(cursor)
+  assert.equal(paused.cursor, cursor)
+  assert.deepEqual(paused.events, [])
+  await env.DB.exec('UPDATE schedules SET paused=0')
+  const { events } = await service.poll(paused.cursor)
+  assert.equal(events.length, 1)
+  const event = events[0].eventId
+  const read = await service.check(event)
+  assert.equal(read.kind, 'brief')
+  assert.equal(read.count, 2)
+  await env.DB.exec("UPDATE tasks SET archived=1 WHERE title='Last-minute removal'")
+  assert.equal((await service.notify(event, read.revision)).status, 'stale')
+  const fresh = await service.check(event)
+  assert.equal(fresh.count, 1)
+  assert.equal((await service.notify(event, fresh.revision)).status, 'accepted')
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].content, /Review the plan/)
+  assert.doesNotMatch(calls[0].content, /Last-minute removal/)
+  const [{ agent_checked_at, reminder_action }] = (await invoke(env, member, 'deliveries_status', {}))
+    .deliveries
+  assert.ok(agent_checked_at)
+  assert.equal(reminder_action, 'progress')
+  await env.DB.exec("UPDATE reminder_wake_events SET expires_at='2000-01-01T00:00:00.000Z'")
+  await tick()
+  const catchUp = await service.poll(cursor)
+  assert.equal(catchUp.truncated, true)
+  assert.deepEqual(catchUp.events, [])
+  assert.equal((await service.poll(catchUp.cursor)).truncated, false)
+})
+
+test('disarming a full batch never starves later reminders or changes the old delivery owner', async (t) => {
+  const { env, arm, tick, task, calls } = await wakeWorkspace(t)
+  await arm()
+  for (let i = 0; i < 5; i++) await task('Original reminder ' + i)
+  await tick()
+  await env.DB.exec('UPDATE reminder_wake_connections SET armed_at=NULL')
+  await tick(6)
+  await task('New reminder after service rollback')
+  await tick(8)
+  await tick(10)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].content, /New reminder after service rollback/)
+})

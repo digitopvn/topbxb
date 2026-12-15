@@ -4,6 +4,8 @@ Use `https://topbxb.digitop.vn/mcp` as a remote [Streamable HTTP](https://modelc
 
 If two connections have the same name, use `connections_list` on the affected connection. Match `is_current`, the company returned by `whoami`, the grant time and the permissions. Stop on any mismatch. Disconnect only a grant the person intended to remove. Never infer a company from a server name.
 
+Background reminder agents use a [dedicated service connection](automation.md#agent-review-via-mcp-events) with a single confirmed destination. Keep personal OAuth and the administration event feed on the usual endpoint.
+
 ## First useful call
 
 1. Discover tools, call `whoami` and check the company with the person before making changes. Use `my_day` or the `daily-brief` prompt. Reply in the person's language. Clients can send `Accept-Language: vi` or `en`.

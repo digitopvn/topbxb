@@ -9,3 +9,9 @@ Use a private authenticated conversation or the hosted workspace whenever the ho
 TOPBXB owns deadlines, deduplication, quiet hours and opt-in. In a private conversation, a member can choose email or one approved private chat route and can pause their own reminders. Scheduled work uses that scoped destination and rechecks membership. Keep personal grants out of cron. Use connected email when an approved chat route is unavailable or definitively refused; never silently retry an ambiguous external send on another channel.
 
 This decision records integration constraints. A configured route and a transport receipt are separate from evidence that an external recipient received or read a message.
+
+## Agent review for a pinned private route
+
+Accepted on 2026-12-15. Bind each background MCP Events subscription to one verified member, company and private destination. Pass an opaque occurrence ID to Dewee. A dedicated agent reads a minimal progress summary and chooses a follow-up question. TOPBXB retains control of the message, recipient and delivery claim. This avoids exposing a personal OAuth grant or a general messaging tool to a background run.
+
+For these occurrences the original pin takes precedence over email recovery. If the agent misses its window, the scheduler may claim the same occurrence on that pin only. Losing the destination stops delivery. See the [setup, receipt and rollback contract](../specs/automation.md#agent-review-via-mcp-events).

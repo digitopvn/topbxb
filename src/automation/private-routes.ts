@@ -112,17 +112,22 @@ export const privateReminderTools: Record<string, Tool> = {
         env,
         actor,
         [
+          // REPLACE deletes the previous row and its service subscription.
+          // An offer for the same verified chat must update that row in place.
           env.DB.prepare(
             `INSERT OR REPLACE INTO private_reminder_routes(org_id,user_id,channel,ref,state,credential)
-           SELECT ?,?,?,?,?,? WHERE NOT EXISTS (
-             SELECT 1 FROM private_reminder_routes WHERE ref=?
-             AND (org_id<>? OR user_id<>? OR channel<>? OR unlinking=1 OR (state<>'pending' AND ?='pending'))
-           )`,
-          ).bind(orgId, userId, channel, ref, state, credential, ref, orgId, userId, channel, state),
+             SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM private_reminder_routes WHERE ref=?)`,
+          ).bind(orgId, userId, channel, ref, state, credential, ref),
+          env.DB.prepare(
+            `UPDATE OR REPLACE private_reminder_routes SET state=?,credential=?
+             WHERE ref=? AND org_id=? AND user_id=? AND channel=? AND unlinking=0
+             AND (state='pending' OR ?='active')`,
+          ).bind(state, credential, ref, orgId, userId, channel, state),
         ],
         'private_reminder',
         channel,
         'reminders_connect',
+        1,
       )
       const code = ref.slice(0, 8)
       const label = company + ' · ' + channelName[channel]

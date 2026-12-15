@@ -27,6 +27,25 @@ The [Gateway client](../../src/automation/private-gateway.ts) accepts the servic
 
 When the origin has multiple replicas, route requests to the channel worker. A replica without the channel lease may explicitly decline a request before touching a delivery by returning HTTP 503 with `Dewee-Delivery-State: not-attempted`. Control requests have up to three attempts within one ten-second deadline. A declined delivery returns to the scheduler. Before sending with the same delivery ID, the scheduler rechecks membership, task visibility, pause state and destination. A plain 503 after a send is still an unknown outcome. Do not replay it.
 
+### Agent review via MCP Events
+
+Starting in 0.3.0, a member who has already chosen a verified Dewee DM can receive a progress question with a deadline reminder or morning brief. Ask in that DM to inspect `schedules_list` (`agent_review`), pause reminders or snooze one task. Personal OAuth grants and the normal `/mcp` tools stay unchanged.
+
+**Operator setup for each verified destination**
+
+1. Back up the database, apply [migration 0018](../../migrations/0018-reminder-wake.sql) and deploy the service. Confirm the member is active and the selected destination is the exact active private route. Never look up a destination by display name alone.
+2. Create a separate Streamable HTTP connection at `/mcp/reminders`. Generate a service bearer with prefix `tbw_` followed by 32 cryptographically random bytes encoded as lowercase hex. Store it only in the encrypted MCP credential store. Insert the SHA-256 hex digest of the entire bearer, the verified `route_ref` and UTC `created_at` in `reminder_wake_connections`. Leave `armed_at` null during setup. Keep secrets out of chat, arguments, logs and source control.
+3. Grant only `reminder_check` and `reminder_notify` to a dedicated agent for this connection. Subscribe to `reminder.due` using [MCP Events](https://modelcontextprotocol.io/extensions/events/overview) polling, with `reminder_id` as the subject. Create an enabled agent-run rule with a separate session per occurrence and no automatic reply destination. Confirm the initial poll persisted a cursor. The first poll starts at the current end of the feed.
+4. Set `armed_at` to the current UTC timestamp for this connection and confirm the row is in `active_reminder_wakes`. Verify one eligible task through the event, run, progress check, provider receipt and the original private conversation. Repeat independently for each company.
+
+The event carries an opaque reminder ID. Have the agent call `reminder_check` with that ID. For `ready`, use the returned revision in `reminder_notify`. Choose `unblock` for blocked work, `reschedule` for overdue work, `finish` when nearly done, or `progress` otherwise. Recheck once for `stale` and stop for other outcomes. The model sees counts, state and progress. TOPBXB checks live eligibility again, supplies the text and selects the original verified private destination.
+
+**Recovery and rollback**
+
+Inspect `deliveries_status` for the agent check time, action and transport result. If the agent does not claim the reminder within five minutes, the scheduler can send a basic reminder after rechecking the same destination. An uncertain send stays unknown pending reconciliation. The scheduler prunes finished event records seven days after expiry. Delivery history still prevents replay.
+
+Clear `armed_at` to return new occurrences to ordinary delivery. Disable the associated rule and source, then remove the connection and revoke its credential to retire it. Pause the schedule first to stop all reminders. A replacement chat requires a new connection.
+
 ### Existing administrator-managed webhooks
 
 Use a dedicated Standard message webhook in the correct Dewee workspace. The operator must verify the channel instance and private conversation for each person, including after restart. Leave ambiguous destinations and group conversations unconfigured. The [dispatcher](../../src/automation/dispatch.ts) expects a secret named `DEWEE_DESTINATIONS` keyed first by organization and then by member. The current shape may name `dewee`, `zalo_personal` and `discord` routes under that member; each route has `kind` set to `dm`, an HTTPS `url` ending in `/v1/webhooks/message`, `channel`, `chatId` and a bearer `token`. A bare route object remains the legacy alias for `dewee` during upgrade. Configure the secret in the deployment secret store. Keep credentials out of tool arguments, URLs and logs.

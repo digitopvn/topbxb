@@ -71,6 +71,12 @@ Quản trị viên đặt `DEWEE_CCP_URL` trên **Dewee Gateway** bằng địa 
 
 **Cấu hình một lần cho bản triển khai.** Sao lưu cơ sở dữ liệu trước khi áp dụng [migration cho tin riêng](../migrations/0017-private-reminder-routes.sql). Đặt `DEWEE_REMINDER_ORIGIN` là địa chỉ gốc HTTPS của Gateway, không thêm đường dẫn hoặc tham số. Lưu `DEWEE_REMINDER_KEY` là chuỗi ngẫu nhiên riêng dài ít nhất 32 ký tự trong kho bí mật. Giữ nguyên khóa, địa chỉ Gateway và `PUBLIC_URL` để đọc được các kết nối đã mã hóa. Không đưa khóa vào chat, tham số công cụ hay nhật ký. Với luồng này, quản trị viên không phải tạo webhook cho từng người.
 
+### Khi Dewee kiểm tra tiến độ trước khi nhắc
+
+Nhắn riêng “Lịch của tôi ở công ty này có kiểm tra tiến độ trước khi nhắc không?”. Agent xem `schedules_list` và báo lại theo từng công ty. Với kết nối đã cấu hình, agent kiểm tra việc sắp đến hạn, quá hạn và bản tin đầu ngày. Agent chọn câu hỏi theo tình trạng công việc. TOPBXB gửi tên công ty và nội dung vào đúng cuộc trò chuyện riêng đã xác nhận.
+
+Nếu vừa cập nhật tiến độ, bạn có thể hỏi “Việc nào vừa được nhắc và lúc nào?”. Khi lời nhắc còn chờ, không gửi thêm bằng tay. Sau năm phút, nếu agent chưa nhận gửi, TOPBXB kiểm tra lại và có thể chuyển lời nhắc qua chính kênh riêng đó. Bạn có thể nhắn “Hoãn việc này một giờ” hoặc “Tạm dừng lịch nhắc của tôi ở công ty này”. Xem [hướng dẫn cấu hình dịch vụ](specs/automation.md#agent-review-via-mcp-events).
+
 ### Webhook đã được quản trị viên thiết lập
 
 Giữ cách này cho những kết nối cũ. Nếu webhook chưa sẵn sàng hoặc từ chối dứt khoát, TOPBXB có thể dùng email đã kết nối. Khi không nhận được phản hồi, TOPBXB ghi `unknown` và không tự chuyển kênh hay gửi lại.

@@ -13,7 +13,7 @@ const write = { ...read, scope: 'work:write', write: true }
 export const scheduleTools: Record<string, Tool> = {
   schedules_list: {
     ...read,
-    description: 'Show your private reminder settings. Set a schedule to start.',
+    description: 'Show your private schedule and whether a Dewee agent checks progress before reminders.',
     input: z.strictObject({}),
     async run(env, actor) {
       const schedule = await env.DB.prepare(
@@ -22,7 +22,13 @@ export const scheduleTools: Record<string, Tool> = {
       )
         .bind(actor.orgId, actor.userId)
         .first()
-      return { schedule, active: schedule?.paused === 0, destination: await destinationStatus(env, actor) }
+      const destination = await destinationStatus(env, actor)
+      const review = await env.DB.prepare(
+        'SELECT 1 FROM active_reminder_wakes WHERE org_id=? AND user_id=? AND channel=?',
+      )
+        .bind(actor.orgId, actor.userId, destination.effective)
+        .first()
+      return { schedule, active: schedule?.paused === 0, destination, agent_review: !!review }
     },
   },
   schedules_set: {
@@ -165,8 +171,10 @@ export const scheduleTools: Record<string, Tool> = {
     input: z.strictObject({ limit: z.number().int().min(1).max(100).default(20) }),
     async run(env, actor, a) {
       const { results } = await env.DB.prepare(
-        `SELECT id,kind,channel,status,updated_at,attempts,receipt FROM deliveries
-        WHERE org_id=? AND user_id=? ORDER BY updated_at DESC LIMIT ?`,
+        `SELECT d.id,d.kind,d.channel,d.status,d.updated_at,d.attempts,d.receipt,
+          e.checked_at AS agent_checked_at,e.decision AS reminder_action
+          FROM deliveries d LEFT JOIN reminder_wake_events e ON e.event_id=d.wake_id AND e.delivery_id=d.id
+          WHERE d.org_id=? AND d.user_id=? ORDER BY d.updated_at DESC LIMIT ?`,
       )
         .bind(actor.orgId, actor.userId, a.limit)
         .all()

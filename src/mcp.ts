@@ -32,14 +32,14 @@ addEventListener('message',e=>{
  if(!d||!Array.isArray(d.items))return
  document.querySelector('h2').textContent=d.summary||'TOPBXB';rows=d.items;draw()
  }})
-send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.2.7'},appCapabilities:{}}})
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.3.0'},appCapabilities:{}}})
 </script></html>`
 let skills: ReturnType<typeof SkillsExtension.load> | undefined
 export function mcp(req: Request, env: Env, actor: Actor) {
   return createMcpHandler(
     async () => {
       const server = new McpServer(
-        { name: 'topbxb', version: '0.2.7' },
+        { name: 'topbxb', version: '0.3.0' },
         {
           extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:
