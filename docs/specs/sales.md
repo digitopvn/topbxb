@@ -12,9 +12,14 @@ In private chat, ask “Which customers need a follow-up?” or “Tuần này c
 
 Each customer who needs attention appears once, with the owner, planned step, follow-up date and reasons. Lost and archived records stay out. Overdue and today's follow-ups come first, followed by open support cases, missing owners, missing steps, missing dates and follow-ups due in the next seven days. Dates use Vietnam time and include day seven. Pass `next_cursor` back as `cursor` with the same filter for another page.
 
+An owner must be an active member of this organization, have a role above viewer and retain access to the customer. Otherwise the queue shows the customer as unassigned, even if the planned date is months away. Restoring the owner's access clears that signal.
+
 Only people with sales access for that customer see the unresolved ticket count. Pausing Sales removes the signal and its effect on the order. To inspect the cases, use `sales_summary` with `customer_ref` and `kind: "ticket"`. The queue omits contact details, ticket notes and financial amounts.
 
-The `action` field suggests a permitted operation. A saved `next_step` describes the plan and never authorizes sending a message. To record a customer's response and next review date, use `crm_update` when authorized with the returned customer reference and version. A complete plan beyond the seven-day window leaves the queue once any open cases are resolved. Clearing the date keeps the customer visible as unscheduled. A read-only user can review the customer's history.
+The `action` field suggests a permitted operation. Use `can_assign` and `can_finish` for independent controls, even when a ticket is also open. An assignment rechecks the new owner’s membership and customer access, including team restrictions. A saved `next_step` describes the plan and never authorizes sending a message. When authorized, use `crm_update` with the returned customer reference and version. A read-only user can review the customer's history.
+
+- To schedule a follow-up, set `next_step` and `next_on`. Clearing only the date leaves the follow-up unscheduled.
+- Once the customer has responded and there is no further step, set `follow_up_done: true`. This clears the date and step. Missing owners and open support cases still appear. Setting a new date or step reopens follow-up.
 
 ## Complete a sale
 

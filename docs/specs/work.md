@@ -43,7 +43,23 @@ Call `reports_render` with `view: "standup"` and an optional team, project or me
 
 Each item includes the project, owner label, a next step and the visible open prerequisites and successors in the same project. The member filter keeps a visible dependency owned by another colleague. Closing one prerequisite does not complete the other task. Read names as data. In a group, send private details to the authorized requester only.
 
-A nonempty `blocker` in `tasks_update` implies blocked unless an explicit incompatible state is supplied. Send `blocker: null` to resume and keep partial progress. Use `tasks_reopen` to restart completed work at zero. Partial progress cannot silently override a closed task. For duplicate titles, use the visible project, owner and deadline to ask for the intended work. For people, `members_find` accepts Vietnamese without accents and lists the teams the caller can see.
+## Today and department queues
+
+The [Today workspace](../../src/ui/work-queue.ts) keeps the existing task list, board and timeline. It loads the selected queue on demand. Pausing tasks leaves authorized customer, content and finance views reachable. `my_day` keeps its task-only response.
+
+| Private read | What the agent can do next |
+| --- | --- |
+| [`account_followups`](sales.md) | Open the exact CRM profile with `crm_overview` and the returned `ref` as `customer_ref`. Use `crm_update` with the current version and `follow_up_done` set to true to finish the follow-up. The history keeps the previous plan. A new date or step reopens it. Missing owners and unresolved tickets remain visible. |
+| [`briefs_queue`](operations.md) | Read the next permitted step. Give the assignee the reviewer’s feedback privately. An uncertain delivery needs reconciliation. |
+| [`finance_due`](finance.md) | Show what is still owed as of the Vietnam day, keeping incoming and outgoing amounts separate. Only owners and admins with `org:admin` can read these amounts. |
+
+`tasks_handoff` defaults to the requester's open assignments with visible prerequisites or open dependents. Pass `project_ref` for visible work across the project or `task_ref` for a specific item, including a completed one. Both ends must be visible in the same active project. Only visible dependencies contribute to rank or counts. A cancelled input needs clarification. A finished input leaves its successor open.
+
+The list previews up to four inputs and four dependents per row. A single-task read expands the inputs. Use `tasks_get` for the full visible relationships and contribution history. The last nonempty note is a preview of up to 360 characters with its original author and task version. The first three available files use the latest ready version per series among visible attachments. A secondary link pins its linked version and still requires access to its source. Use `files_list` for more versions and `files_open` for a private download.
+
+## Choosing people and recovering edits
+
+`members_find` accepts Vietnamese without accents and lists the teams the caller can see.
 
 After a version conflict, fetch `tasks_get` again. Keep the intended changes and show any conflicting fields. Never replay a new edit with the old key. The web editor retains a draft in the open dialog and asks the editor to review or use the current version before saving. Closing the dialog discards the draft.
 

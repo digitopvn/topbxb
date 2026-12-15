@@ -60,6 +60,11 @@ function policy(kind: Kind, alias: string, write: boolean): string {
   return `(NOT ${paused} AND NOT ${acl(kind, alias, 'deny')} AND (${base}))`
 }
 // Both existing assignments and proposed handoffs use the recipient's own live access.
+export function customerOwnerCanRead(alias: string) {
+  return `EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${alias}.org_id
+    AND me.user_id=${alias}.owner_id AND me.active=1 AND me.role<>'viewer'
+    AND ${policy('customer', alias, false)})`
+}
 export function assigneeCanWork(taskAlias: string, includeArchived = false) {
   return `EXISTS (SELECT 1 FROM memberships me WHERE me.org_id=${taskAlias}.org_id
     AND me.user_id=${taskAlias}.assignee_id AND me.active=1 AND me.role<>'viewer'

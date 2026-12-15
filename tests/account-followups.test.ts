@@ -78,6 +78,66 @@ test('Vietnam midnight moves follow-ups across the seven-day window before pagin
   await assert.rejects(call('account_followups', { cursor: late.ref }), { code: 'INVALID_CURSOR' })
 })
 
+test('A future follow-up resurfaces while its owner lacks customer access', async () => {
+  const { env, owner, member, other } = await setup()
+  const call = (name: string, p: object = {}) => invoke(env, owner, name, p)
+  const member_ref = member.userId
+  const customer = await call('leads_create', {
+    name: 'Spring launch',
+    owner_ref: member_ref,
+    next_step: 'Confirm delivery',
+    next_on: '2099-05-01',
+  })
+  const checkUnassigned = async () => {
+    const { count, items } = await call('account_followups')
+    assert.equal(count, 1)
+    const { ref, owner, signals, action, context } = items[0]
+    assert.deepEqual([ref, owner, signals, action], [customer.ref, null, ['unassigned'], 'customers_update'])
+    assert.ok(!context.includes(member_ref))
+    assert.equal((await invoke(env, other, 'account_followups', {})).count, 0)
+  }
+  const checkAssigned = async () => assert.equal((await call('account_followups')).count, 0)
+  await checkAssigned()
+  // Membership in another company must not keep the owner eligible here.
+  await env.DB.prepare("INSERT INTO memberships(org_id,user_id,role) VALUES(?,?,'member')")
+    .bind(other.orgId, member_ref)
+    .run()
+  const active = (value: number) =>
+    env.DB.prepare('UPDATE memberships SET active=? WHERE org_id=? AND user_id=?')
+      .bind(value, owner.orgId, member_ref)
+      .run()
+  await active(0)
+  await checkUnassigned()
+  await active(1)
+  await checkAssigned()
+  await call('members_set_role', { member_ref, role: 'viewer' })
+  await checkUnassigned()
+  await call('members_set_role', { member_ref, role: 'member' })
+  await checkAssigned()
+  const target = { kind: 'customer', ref: customer.ref, subject_type: 'user', subject_ref: member_ref }
+  await call('access_grant', { ...target, effect: 'deny', expected_version: 1 })
+  await checkUnassigned()
+  const guardedAssignment = (expected_version: number) =>
+    call('customers_update', { customer_ref: customer.ref, owner_ref: member_ref, expected_version })
+  await assert.rejects(guardedAssignment(2), { code: 'INVALID_INPUT' })
+  await call('access_revoke', { ...target, expected_version: 2 })
+  await checkAssigned()
+  await call('teams_create', { name: 'Launch' })
+  await call('teams_set_member', { member_ref, team_ref: 'Launch' })
+  await call('access_grant', {
+    ...target,
+    subject_type: 'team',
+    subject_ref: 'Launch',
+    effect: 'deny',
+    expected_version: 3,
+  })
+  await checkUnassigned()
+  await assert.rejects(guardedAssignment(4), { code: 'INVALID_INPUT' })
+  await call('teams_set_member', { member_ref, team_ref: 'Launch', enabled: false })
+  await guardedAssignment(4)
+  await checkAssigned()
+})
+
 test('Only customer managers see unresolved tickets. Sales pauses and live ACL changes also remove their signals.', async () => {
   const { env, owner, member, other } = await setup()
   const call = (name: string, p: object = {}, actor = owner) => invoke(env, actor, name, p)
@@ -110,10 +170,24 @@ test('Only customer managers see unresolved tickets. Sales pauses and live ACL c
   assert.equal(paused.items[0].action, 'crm_update')
   const readOnly = await call('account_followups', {}, { ...owner, scopes: ['work:read'] })
   assert.equal(readOnly.items[0].action, 'crm_history')
+  assert.equal(readOnly.items[0].can_finish, false)
   await call('features_set', { feature: 'sales', enabled: true })
   await call('tickets_update', { ticket_ref: second.ref, expected_version: 1, status: 'resolved' })
   const merged = await call('account_followups')
   assert.deepEqual([merged.count, merged.items[0].open_tickets], [1, 1])
+  assert.equal(merged.items[0].can_finish, true)
+  await call('customers_update', {
+    customer_ref: customer.ref,
+    expected_version: merged.items[0].version,
+    owner_ref: null,
+  })
+  const [needsOwner] = (await call('account_followups')).items
+  assert.deepEqual([needsOwner.can_assign, needsOwner.can_finish, needsOwner.open_tickets], [true, true, 1])
+  await call('customers_update', {
+    customer_ref: customer.ref,
+    expected_version: needsOwner.version,
+    owner_ref: 'me',
+  })
   await call('tickets_update', { ticket_ref: first.ref, expected_version: 2, status: 'resolved' })
   assert.deepEqual((await call('account_followups')).items[0].signals, ['no_date'])
   await ticket('Private third')
@@ -126,7 +200,7 @@ test('Only customer managers see unresolved tickets. Sales pauses and live ACL c
   assert.notEqual(read.summary, paused.summary)
   assert.deepEqual(read.items[0].signals, ['no_date'])
   assert.ok(!('open_tickets' in read.items[0]))
-  await call('access_grant', { ...access, effect: 'deny', expected_version: 3 })
+  await call('access_grant', { ...access, effect: 'deny', expected_version: read.items[0].version })
   assert.equal((await call('account_followups', {}, lead)).count, 0)
   await assert.rejects(call('account_followups', {}, { ...owner, scopes: ['work:write'] }), {
     code: 'FORBIDDEN',

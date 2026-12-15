@@ -119,7 +119,7 @@ async function refresh() {
     byId('account-avatar').textContent=me.name.split(/\s+/).filter(Boolean).slice(0,2).map(name=>name[0]).join('').toLocaleUpperCase()||'•'
     byId('account-link').setAttribute('aria-label',t('Mở cài đặt tài khoản của '+me.name,'Open account settings for '+me.name))
     byId('company').textContent=me.organization
-    byId('nav-work').hidden=!active('tasks')
+    byId('nav-work').hidden=!dayQueueRoutes().length
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
     byId('nav-calendar').hidden=!active('calendar')&&(!active('campaigns')||!active('projects'))

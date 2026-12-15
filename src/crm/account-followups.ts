@@ -37,7 +37,16 @@ export const accountFollowups = tool(
     const q = normalize(p.q ?? '')
     const [customers, managed] = await Promise.all([profiles(e, a), managedCustomers(e, a)])
     const ranked = customers.flatMap(
-      ({ ref, name: title, owner_name: owner, next_on: due_date, next_step, stage, version }) => {
+      ({
+        ref,
+        name: title,
+        owner_name: owner,
+        next_on: due_date,
+        next_step,
+        follow_up_done,
+        stage,
+        version,
+      }) => {
         if (stage === 'lost' || (q && !normalize(title).includes(q))) return []
         const tickets = managed.get(ref) ?? 0
         const reasons = {
@@ -51,8 +60,8 @@ export const accountFollowups = tool(
               `${tickets} yêu cầu hỗ trợ đang mở`,
             ),
           unassigned: !owner && local(a, 'Unassigned', 'Chưa có người phụ trách'),
-          no_next_step: !next_step && local(a, 'No next step', 'Chưa có bước tiếp theo'),
-          no_date: !due_date && local(a, 'No follow-up date', 'Chưa hẹn ngày'),
+          no_next_step: !follow_up_done && !next_step && local(a, 'No next step', 'Chưa có bước tiếp theo'),
+          no_date: !follow_up_done && !due_date && local(a, 'No follow-up date', 'Chưa hẹn ngày'),
           upcoming: due_date > as_of && due_date <= through && local(a, 'Upcoming', 'Sắp đến hạn'),
         }
         const priority = Object.values(reasons).findIndex(Boolean)
@@ -84,6 +93,8 @@ export const accountFollowups = tool(
             signals: visible.map(([signal]) => signal),
             ...(tickets ? { open_tickets: tickets } : {}),
             action,
+            can_assign: canEdit && !owner,
+            can_finish: canEdit && !follow_up_done,
             next_step: next_step || hint[action],
           },
         ]

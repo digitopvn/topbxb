@@ -134,7 +134,9 @@ async function financePage(root,top){
     bStats([[t('Thực thu','Net receipts'),cash(info.inflow),t('Dự thu ','Plan ')+cash(info.planned_inflow)],
       [t('Thực chi','Net expenses'),cash(info.expenses),t('Ngân sách ','Budget ')+cash(info.budget)],
       [t('Dòng tiền ròng','Net cash flow'),cash(info.net),t('Còn lại sau cam kết ','After commitments ')+cash(info.uncommitted)]]),
-    bTabs(tabs,tab,key=>bParam('tab',key)))
+    bTabs(tabs,tab,key=>bParam({tab:key,invoice:null})))
+  const focus=tab==='invoice'&&params().get('invoice')
+  if(focus)root.append(group('b-detail',hint(t('Hôm nay chỉ tính giao dịch đến hết hôm nay. Số dư và trạng thái ở đây bao gồm cả giao dịch đã ghi cho ngày sau.','Today counts movements effective through today. This balance and status include entries recorded for future dates.')),link(t('Xem tất cả hóa đơn','View all invoices'),'#finance?tab=invoice')))
   const results=[]
   if(tab==='budget'){
     if(owner)results.push(bRow(t('Hạn mức quản trị viên','Admin approval limit'),cash(info.approval_threshold),
@@ -155,6 +157,7 @@ async function financePage(root,top){
       !r.invoice_ref&&!r.original_ref&&(r.version===1?button(t('Ghi đảo','Reverse entry'),()=>reverse(r)):bPill(t('Đã ghi đảo','Reversed')))))
     if(tab==='vendor')results.push(bRow(r.name,meta(r.kind==='vendor'?partnerLabel:t('Đối tác','Partner'),r.contact,r.terms),button(t('Chỉnh sửa','Edit'),()=>editVendor(r))))
     if(tab==='invoice'){
+      if(focus&&r.ref!==focus)continue
       const controls=[]
       if(!locked&&r.status!=='void'){
         if(r.outstanding)controls.push(button(r.direction==='receivable'?t('Ghi thu','Record receipt'):t('Ghi chi','Record expense'),()=>entry(r)))

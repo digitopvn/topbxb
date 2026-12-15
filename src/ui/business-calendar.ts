@@ -77,8 +77,16 @@ async function contentPage(root,top){
  const channels=[['zernio','Zernio'],['studix','Studix'],['multix','Multix'],['google_workspace','Google Workspace'],['ak_render','AK Render']]
  const states={draft:t('Đang soạn','Draft'),review:t('Chờ duyệt','In review'),approved:t('Đã duyệt','Approved'),claimed:t('Đã nhận việc','Claimed'),delivered:t('Có biên nhận','Recorded'),cancelled:statuses.cancelled}
  const actions={submit:t('Gửi duyệt','Submit'),return:t('Trả lại','Return'),approve:t('Duyệt nội dung','Approve'),claim:t('Nhận việc','Claim'),record:t('Ghi biên nhận','Record receipt'),cancel:t('Hủy kế hoạch','Cancel plan')}
+ const changes=r=>r?.feedback&&group('b-detail queue-note',node('strong',t('Góp ý cần sửa','Requested changes')),node('p',r.feedback))
+ function feedbackField(){
+  const box=bText('feedback',t('Bạn muốn sửa điều gì?','What should change?'),'',false)
+  box.lastChild.maxLength=1000
+  box.append(node('small',t('Người soạn, người phụ trách và quản lý dự án có thể xem đến khi gửi duyệt lại hoặc đổi người.','The author, assignee and project managers can see this until resubmission or reassignment.')))
+  return box
+ }
  function edit(r){
   openForm(r?r.title:t('Lên lịch nội dung','Plan content'),[
+   changes(r),
    !r&&field('project_ref',t('Dự án','Project'),choices(projects)),
    field('title',t('Tiêu đề','Title'),'text',r?.title),
    field('provider',t('Công cụ','Provider'),channels,r?.provider),
@@ -123,6 +131,7 @@ async function contentPage(root,top){
  const show=r=>{
  const summary=[r.destination,channels.find(x=>x[0]===r.provider)[1],bDate(r.scheduled_at,true),r.assignee_name].filter(Boolean).join(' · ')
  const step=action=>button(actions[action],()=>openForm(actions[action],[group('b-detail',node('strong',r.title),node('p',summary),node('p',r.body)),
+  action==='return'&&feedbackField(),
   action==='record'&&field('receipt',t('Mã biên nhận từ nơi gửi','Provider receipt')),
   node('p',t('Bước này chỉ cập nhật kế hoạch, không gửi ra ngoài.','This only updates the plan. Nothing will be sent.'))],
   async(v,w)=>{
@@ -132,18 +141,19 @@ async function contentPage(root,top){
    return result
   },actions[action]))
  const view=()=>openForm(r.title,[group('b-detail',node('small',r.project_name),node('p',summary),node('p',r.body),r.receipt&&node('small',r.receipt)),
+  changes(r),
   r.review_url&&copyAction(t('Sao chép liên kết duyệt','Copy review link'),r.review_url),
   canEdit&&r.mine&&r.status==='claimed'&&recover(r),
   manager&&members.length>0&&!['delivered','cancelled'].includes(r.status)&&button(t('Bàn giao công việc','Reassign'),()=>openForm(r.title,[field('assignee_ref',t('Người tiếp nhận','Assign to'),choices(members)),node('p',r.status==='claimed'?t('Kiểm tra biên nhận trước khi thử gửi lại.','Check delivery before retrying.'):t('Cần duyệt lại sau khi đổi người.','This returns to draft for another review.'))],(v,w)=>w('briefs_reassign',{...v,brief_ref:r.ref,expected_version:r.version}))),
   canEdit&&group('b-tools',r.status==='draft'&&(r.mine||r.created_by_me)&&button(t('Sửa','Edit'),()=>edit(r)),r.status==='draft'&&(r.mine||r.created_by_me)&&step('submit'),
   manager&&r.status==='review'&&step('approve'),manager&&r.status==='review'&&step('return'),r.status==='approved'&&r.mine&&step('claim'),
   r.status==='claimed'&&r.mine&&step('record'),manager&&['review','draft','approved'].includes(r.status)&&step('cancel'))])
- if(params().get('review')===r.ref&&Number(params().get('version'))===r.version)review=view
+ if((params().get('review')||params().get('plan'))===r.ref&&Number(params().get('version'))===r.version)review=view
  return bRow(r.title,summary,bPill(states[r.status],r.status==='review'?'amber':'green'),button(t('Xem','Open'),view))
  }
  rows.sort((a,b)=>(a.scheduled_at||'z').localeCompare(b.scheduled_at||'z'))
  root.append(bSection(t('Kế hoạch theo dự án','Project plans'),...rows.map(show)))
- if(params().has('review')&&root.isConnected){
+ if((params().has('review')||params().has('plan'))&&root.isConnected){
  if(review)review();else root.prepend(node('p',t('Kế hoạch đã thay đổi hoặc không còn khả dụng. Kiểm tra bản mới nhất.','This plan has changed or is unavailable. Check its latest version.')))
  }
  if(!rows.length)root.append(bEmpty(projects.length?t('Tạo bản nháp đầu tiên để nhóm cùng duyệt trước khi đăng.','Plan a first draft for the team to review.'):t('Tạo dự án để bắt đầu lên lịch nội dung.','Start with a project to plan content.'),!projects.length&&link(t('Mở dự án','Open projects'),'#projects')))

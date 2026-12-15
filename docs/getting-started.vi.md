@@ -32,6 +32,20 @@ Bạn có thể hỏi agent trong phiên riêng, hoặc mở đúng mục trên 
 - **Brief nội dung:** “Tạo brief cho dự án này, giao cho người phụ trách, chờ quản lý duyệt trước khi thực hiện.” Hãy kiểm tra nơi nhận và nội dung trong trang duyệt riêng. TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài hay gửi ra ngoài.
 - **Mục tiêu:** “Tạo mục tiêu tháng này: hoàn tất 3 dự án” hoặc “Cập nhật mục tiêu lên 2, ghi chú căn cứ.” Số liệu nhập tay sẽ chờ quản trị viên duyệt; số việc tự động chỉ đếm việc hoàn tất mà người xem được phép thấy.
 
+### Một chiến dịch, năm phòng ban
+
+Trong tin riêng với Dewee, nêu tên công ty nếu bạn làm ở nhiều nơi. Trên web, mở **Hôm nay** và chọn danh sách bên dưới tiêu đề. Trên điện thoại, chạm vào tên danh sách để chuyển.
+
+| Bạn đang làm gì? | Câu có thể gửi cho Dewee | Tiếp theo |
+| --- | --- | --- |
+| Account | “Khách nào cần gọi lại hôm nay? Có ai còn chờ hỗ trợ?” | Chọn **Chăm sóc khách**. Vào hồ sơ để hẹn lại hoặc chọn **Đã liên hệ xong** để kết thúc lần này. Phiếu hỗ trợ còn mở vẫn hiện. |
+| Marketing | “Bài nào cần sửa trước giờ đăng? Cho tôi xem góp ý.” | Chọn **Nội dung**. Hãy gửi duyệt lại sau khi sửa. Nếu lần đăng trước chưa có biên nhận, kiểm tra lịch sử kênh trước khi thử lại. |
+| Design | “Tôi đang giữ phần việc của ai? Họ cần bản nào?” | Chọn **Bàn giao**. Gắn tệp vào việc và ghi rõ cách dùng bản mới trước khi hoàn tất. |
+| Lập trình | “Trang đăng ký còn chờ ai? Cho tôi xem bản thiết kế và ghi chú mới nhất.” | Chọn **Bàn giao**. Mở **Tệp** để xem các phiên bản. Việc làm xong chưa thay thế bước duyệt phát hành. |
+| Kế toán | “Tách tiền còn phải thu và phải trả trong bảy ngày tới, kể cả nợ cũ.” | Chủ công ty hoặc quản trị viên có quyền phù hợp chọn **Công nợ**. Đối chiếu theo ngày hiệu lực trước khi ghi nhận thu chi. |
+
+Chỉ người có quyền mới xem được chi tiết. Các danh sách này không tự gửi cho khách hàng, đăng bài, triển khai phần mềm hay chuyển tiền.
+
 Nếu thao tác báo bản ghi đã thay đổi, đọc lại mục hiện tại rồi gửi lại với phiên bản mới. Không gửi mã đăng nhập, token, nội dung khách hàng riêng tư hoặc thông tin thanh toán vào nhóm chat.
 
 ## Dùng Dewee
