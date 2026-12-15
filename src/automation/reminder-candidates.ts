@@ -1,4 +1,5 @@
 import { type Actor, type Env, isEnabled } from '../shared.js'
+import { orderDeadlines } from '../work/deadline-order.js'
 import { visibility } from '../work/access.js'
 
 export interface Schedule extends Actor {
@@ -16,6 +17,10 @@ interface Task {
   progress: number
   version: number
   title: string
+  project_name: string
+  followup_at: string | null
+  covered: string | null
+  binding: string | null
   due_at: string | null
   due_date: string | null
   timezone: string
@@ -25,6 +30,18 @@ export interface Message {
   occurrence: string
   text: string
   tasks: Task[]
+  binding?: string
+}
+
+function deadlineKey(t: Pick<Task, 'id' | 'due_at' | 'due_date' | 'timezone'>, followup?: string) {
+  return JSON.stringify([t.id, t.due_at, t.due_date, t.timezone, ...(followup ? [followup] : [])])
+}
+
+function taskLabel(t: Task, brief = false) {
+  // Keep a project or task name on one line even when copied from a spreadsheet.
+  return (brief ? [t.title, t.project_name] : [t.project_name, t.title])
+    .map((name) => name.replace(/\s+/g, ' ').trim())
+    .join(' · ')
 }
 
 function local(now: Date, timeZone: string) {
@@ -58,37 +75,63 @@ export async function messages(env: Env, s: Schedule, now: Date): Promise<Messag
   if (clock < s.quiet_end || clock >= s.quiet_start) return []
   const v = visibility(s, 'task', 't')
   const { results } = await env.DB.prepare(
-    `SELECT t.id,t.title,t.status,t.progress,t.version,t.due_at,t.due_date,t.timezone
+    `SELECT t.id,t.title,p.name project_name,t.status,t.progress,t.version,t.due_at,t.due_date,t.timezone,
+      f.until_at followup_at, f.binding,
+      (SELECT group_concat(DISTINCT d.kind) FROM deliveries d
+       WHERE d.org_id=t.org_id AND d.user_id=t.assignee_id
+       AND d.covered_deadline=json_array(t.id,t.due_at,t.due_date,t.timezone)) covered
     FROM tasks t JOIN projects p ON p.org_id=t.org_id AND t.project_id=p.id
+    LEFT JOIN snoozes z ON z.org_id=t.org_id AND z.user_id=t.assignee_id AND z.task_id=t.id
+    LEFT JOIN reminder_followups f ON f.org_id=z.org_id AND f.user_id=z.user_id AND f.task_id=z.task_id AND f.until_at=z.until_at
+      AND (f.binding NOT LIKE 'private:%' OR EXISTS(SELECT 1 FROM reminder_preferences rp
+         WHERE rp.org_id=f.org_id AND rp.user_id=f.user_id AND rp.binding_digest=f.binding))
     WHERE ${v.sql} AND t.assignee_id=? AND t.status NOT IN ('done','cancelled') AND t.archived=0 AND p.archived=0
       AND (? OR EXISTS (SELECT 1 FROM project_workdays w WHERE w.org_id=t.org_id AND w.project_id=p.id AND w.work_date=?))
-      AND NOT EXISTS (SELECT 1 FROM snoozes z WHERE z.org_id=t.org_id AND z.user_id=t.assignee_id
-        AND z.task_id=t.id AND z.until_at>?) ORDER BY COALESCE(t.due_at,t.due_date,'9999'),t.id`,
+      AND (z.until_at IS NULL OR z.until_at<=?) ORDER BY t.id`,
   )
     .bind(...v.params, s.userId, Number(!weekend || s.weekends), day, now.toISOString())
     .all<Task>()
+  const ordered = orderDeadlines(results)
   const candidates: Message[] = []
   const vi = s.locale === 'vi'
   if (clock >= s.brief_at && results.length) {
     const intro = vi ? `Bạn còn ${results.length} việc đang mở.` : `You have ${results.length} open tasks.`
-    const lines = results.slice(0, 4).map((t) => '• ' + t.title)
-    candidates.push({ kind: 'brief', tasks: results, occurrence: day, text: [intro, ...lines].join('\n') })
+    const lines = ordered.slice(0, 4).map((t) => '• ' + taskLabel(t, true))
+    candidates.push({ kind: 'brief', tasks: ordered, occurrence: day, text: [intro, ...lines].join('\n') })
   }
-  for (const t of results) {
-    if (!t.due_at && !t.due_date) continue
+  const format = new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-GB', {
+    timeZone: s.timezone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+  for (const t of ordered) {
     const remaining = t.due_at ? Date.parse(t.due_at) - now.getTime() : null
-    const late = remaining === null ? t.due_date! < local(now, t.timezone).day : remaining <= 0
-    // All-day work has no clock deadline. It appears in the brief, then becomes overdue the following day.
-    if (!late && (remaining === null || remaining > 7200000)) continue
-    const title = late ? (vi ? 'Đã quá hạn' : 'Overdue') : vi ? 'Sắp đến hạn' : 'Due soon'
-    const when = t.due_at
-      ? new Date(t.due_at).toLocaleString(vi ? 'vi-VN' : 'en-GB', { timeZone: s.timezone })
-      : t.due_date
+    const late = remaining === null ? !!t.due_date && t.due_date < local(now, t.timezone).day : remaining <= 0
+    const soon = remaining !== null && remaining <= 7200000
+    const kind = late ? 'overdue' : soon ? 'upcoming' : 'followup'
+    if (kind === 'followup' && !t.followup_at) continue
+    // Rebuild this decision for both the scheduler and any older queued wake.
+    // A requested repeat always has its own key, even while an old claim settles.
+    const again = t.followup_at
+    if (!again && t.covered?.split(',').includes(kind)) continue
+    const title = again
+      ? vi
+        ? 'Nhắc lại'
+        : 'Reminder'
+      : late
+        ? vi
+          ? 'Đã quá hạn'
+          : 'Overdue'
+        : vi
+          ? 'Sắp đến hạn'
+          : 'Due soon'
+    const when = t.due_at ? format.format(new Date(t.due_at)) : t.due_date
     candidates.push({
       tasks: [t],
-      kind: late ? 'overdue' : 'upcoming',
-      occurrence: JSON.stringify([t.id, t.due_at, t.due_date, t.timezone]),
-      text: `${title} · ${t.title} (${when})`,
+      ...(again && t.binding ? { binding: t.binding } : {}),
+      kind,
+      occurrence: deadlineKey(t, again ?? undefined),
+      text: [title, taskLabel(t), when].filter(Boolean).join(' · '),
     })
   }
   return candidates

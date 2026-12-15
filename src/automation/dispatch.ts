@@ -13,7 +13,7 @@ interface Result {
 export async function dispatch(
   env: Env,
   id: string,
-  load: () => Promise<{ actor: Actor; content: string } | undefined>,
+  load: () => Promise<{ actor: Actor; content: string; binding?: string } | undefined>,
 ): Promise<Result> {
   const message = await load()
   if (!message) return { channel: 'none', status: 'cancelled' }
@@ -21,6 +21,9 @@ export async function dispatch(
   const resolved = await resolveDestination(env, actor, true)
   if (!resolved) return { channel: 'none', status: 'cancelled' }
   const { target } = resolved
+  // A requested repeat never follows a changed destination or a fallback.
+  if (message.binding && message.binding !== (target?.digest ?? 'email'))
+    return { channel: 'none', status: 'cancelled' }
   if (resolved.privateSelected) {
     if (target?.kind !== 'private') return { channel: resolved.status.preferred, status: 'failed' }
     try {
@@ -63,6 +66,7 @@ export async function dispatch(
       return { channel: target.label, status: 'unknown' }
     }
   }
+  if (message.binding && target) return { channel: target.label, status: 'failed' }
   // Never forward a stale webhook payload after waiting for a refusal.
   const mail = target ? await load() : message
   if (!mail || mail.actor.email !== actor.email) return { channel: 'none', status: 'cancelled' }

@@ -148,6 +148,7 @@ export async function sendWake(
   if (target?.kind !== 'private' || target.route.ref !== c.ref) return finish('cancelled')
   const fresh = await currentReminder(env, c, row, clock)
   if (!fresh || (await job(env, c, event))?.status !== 'sending') return finish('cancelled')
+  if (fresh.message.binding && fresh.message.binding !== target.digest) return finish('cancelled')
   if (!choice.fallback && (await summary(event, fresh)).revision !== row.checked_revision)
     return finish('awaiting_agent')
   const text = renderReminder(fresh, choice.fallback ? undefined : choice.action)

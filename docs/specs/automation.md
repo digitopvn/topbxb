@@ -8,6 +8,14 @@ Run [the scheduler](../../src/automation/scheduler.ts) every minute and keep one
 
 The member chooses email or one currently approved private chat route with `delivery_targets_choose`. Use `reminders_snooze` for one task and `schedules_pause` to opt out for one person; an administrator can use the organization's `schedules` feature switch for everyone. Inspect your own `deliveries_status` with `work:read`. An accepted message has a gateway or email transport receipt; it does not prove that the recipient read it. Reconcile unknown outcomes with the provider before sending again.
 
+### Reply to a reminder
+
+In the same private conversation, check the active company with `whoami`. Request `deliveries_status` with `include_task: true` using personal authorization. Only accepted, single-task deliveries can include current task information. The task must still be open, visible and assigned to the caller in this company. A brief has no single reply target. Match the company, quoted message, project and title. Ask which task the member means if the context is ambiguous. Use `tasks_get` and the latest version before a change. A delivery receipt never authorizes a write.
+
+For silence, use `reminders_snooze` with a task and a future `until` including the time offset. To request a single repeat, also set `remind: true`. The member needs an active schedule and a working destination. The next eligible scheduler run follows quiet hours, weekend rules and the current assignment. A new request replaces the old one. Closing, archiving or handing off the task retires the request. Deadline changes respect the mute period. An explicit repeat inside an upcoming or overdue window also satisfies the matching deadline reminder. A late receipt from a previous attempt cannot cancel the repeat. The daily digest remains a separate summary. A dedicated repeat stays tied to the chosen destination. No one needs to re-enable existing schedules.
+
+A repeat requested after a failed or uncertain attempt is a separate occurrence. Preserve the older receipt for reconciliation. A timeout on the new request still requires checking the delivery status before retry. The [migration](../../migrations/0020-reminder-followups.sql) leaves old mute-only settings intact. Background agents still get only progress and state. The actual project name and task title appear in the member's private message.
+
 ### Connect your own Dewee chat
 
 Set `DEWEE_CCP_URL` on the **Dewee Gateway** to the public HTTPS origin of the customer app. The runtime tenant must have one active customer workspace binding. Wait for Discord to come online after restart. A successful personal `whoami` proves access to the service. The member still verifies the destination from the original direct conversation. No manual contact merge or shared key is needed.

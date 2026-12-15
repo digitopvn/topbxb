@@ -24,7 +24,11 @@ async function deliver(env: Env, s: Schedule, msg: Message, clock: () => Date) {
   const result = await dispatch(env, reserved.id, async () => {
     const fresh = await currentReminder(env, s, msg, clock)
     if (fresh)
-      return { actor: fresh.actor, content: reminderCompany(fresh.actor.company) + '\n' + fresh.message.text }
+      return {
+        actor: fresh.actor,
+        binding: fresh.message.binding,
+        content: reminderCompany(fresh.actor.company) + '\n' + fresh.message.text,
+      }
   })
   const status = result.status === 'retry' && reserved.attempts >= 3 ? 'failed' : result.status
   const delay = status === 'not_connected' ? 30 : status === 'retry' ? reserved.attempts * 5 : 1
