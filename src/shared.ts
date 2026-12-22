@@ -121,8 +121,8 @@ export async function mutate(
     if (/CHECK constraint failed: ok|write_guard|UNIQUE constraint failed/i.test(String(e)))
       throw new AppError(
         'VERSION_CONFLICT',
-        // A repeated number or name cannot be fixed by reloading, so say which problem this is.
-        /UNIQUE constraint failed: (?!commands\.)/i.test(String(e))
+        // A repeated number or name cannot be fixed by reloading. Other unique keys mean someone was faster.
+        /UNIQUE constraint failed:.*\.(name|reference|amount_vnd|receipt)\b/i.test(String(e))
           ? a.locale === 'vi'
             ? 'Đã có bản ghi dùng số, tên hoặc mã này. Hãy kiểm tra và dùng giá trị khác.'
             : 'A record already uses this number, name or code. Check it and use another value.'

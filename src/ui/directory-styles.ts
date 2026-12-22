@@ -152,7 +152,7 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
   .cust-narrow{display:revert}
   body:has(.cust-top) #bar-actions{display:none}
   .top.cust-top{align-items:start}.top.cust-top>.ui-avatar{--size:52px!important;border-radius:50%}
-  .cust-top>div:has(h1){display:grid;gap:6px}.cust-top .dir-chips{order:1;margin:0}.cust-top .ui-lead{display:none}.cust-top h1{font-size:1.5rem}
+  .cust-top>div:has(h1){display:grid;gap:6px}.cust-top .dir-chips{order:1;margin:0}[data-view=customers] .cust-top .ui-lead{display:none}.cust-top h1{font-size:1.5rem}
   .cust-next.cust-next{gap:8px;padding:16px;border-color:var(--hero);background:var(--hero);color:var(--heroink)}
   .cust-next .ui-card-head{gap:4px 8px}.cust-next h2{font-size:.7813rem;letter-spacing:.07em;text-transform:uppercase;color:var(--heroaccent)}
   .cust-next .ui-card-right{margin:0;font-size:.8125rem;color:var(--heroink)}.cust-next.late .ui-card-right{color:var(--herowarn)}
