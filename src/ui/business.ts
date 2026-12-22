@@ -2,7 +2,9 @@ import { timeline, timelineStyles } from './timeline.js'
 import { csvView } from './business-csv.js'
 import { filesView } from './business-files.js'
 import { crmView } from './business-crm.js'
+import { opsParts } from './ops-parts.js'
 import { calendarView } from './business-calendar.js'
+import { briefsView } from './business-briefs.js'
 import { peopleView } from './business-people.js'
 import { timeView } from './business-time.js'
 import { financeView } from './business-finance.js'
@@ -77,11 +79,15 @@ async function businessView(view,top){
   financeDueView +
   financeMonthView +
   '\n' +
+  opsParts +
+  '\n' +
   timeView +
   '\n' +
   peopleView +
   '\n' +
   calendarView +
+  '\n' +
+  briefsView +
   '\n' +
   crmView +
   '\n' +

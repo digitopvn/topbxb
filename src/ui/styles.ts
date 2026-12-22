@@ -5,6 +5,8 @@ import { shellStyles } from './shell-styles.js'
 import { interactionStyles } from './interaction-styles.js'
 import { salesStyles } from './sales-styles.js'
 import { kitStyles } from './kit.js'
+import { calendarStyles } from './calendar-styles.js'
+import { peopleStyles } from './people-styles.js'
 import { fontStyles } from './fonts.js'
 
 const dark = `color-scheme:dark;--base:#0c1210;--side-bg:#0f1714;--paper:#141d1a;--wash:#1b2622;--line:#26342f;--border:#4a6158;
@@ -149,5 +151,7 @@ ${shellStyles}
 ${searchStyles}
 ${dayStyles}
 ${directoryStyles}
+${calendarStyles}
+${peopleStyles}
 ${interactionStyles}
 ${salesStyles}`
