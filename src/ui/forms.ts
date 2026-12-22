@@ -1,3 +1,4 @@
+import { templates } from '../work/projects.js'
 import { taskEditor } from './task-editor.js'
 
 export const forms =
@@ -126,35 +127,81 @@ function newTeam() {
   openForm(t('Tạo nhóm','Create team'),[field('name',t('Tên nhóm','Team name'))],(v,write)=>write('teams_create',v))
 }
 function addMember(team) {
-  openForm(t('Thêm vào ','Add to ')+team.name,[field('member_ref',t('Thành viên','Member'),choices(members))],
-    (v,write)=>write('teams_set_member',{team_ref:team.ref,...v}))
+  const pool=members.filter(r=>!r.teams.includes(team.name))
+  openForm(t('Thêm vào ','Add to ')+team.name,pool.length?[field('member_ref',t('Thành viên','Member'),choices(pool)),node('small',t('Người này sẽ xem được dự án của nhóm theo vai trò của họ.','They will see this team’s projects according to their role.'))]:[node('p',t('Mọi thành viên đã ở trong nhóm này.','Everyone is already in this team.'))],
+    pool.length&&((v,write)=>write('teams_set_member',{team_ref:team.ref,...v})))
 }
 function invite() {
   const available=Object.entries(roles).filter(([key])=>key!=='owner'&&(key!=='admin'||me.role==='owner'))
-  openForm(t('Mời thành viên','Invite teammate'),[field('email','Email','email'),field('role',t('Vai trò','Role'),available,'member')],
-    async values=>{
-      const preview=await call('members_invite',values)
-      openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role])],
-        (_,write)=>write('members_invite',{...values,confirm:true}),t('Gửi lời mời','Send invitation'))
-      return false
-    },t('Xem trước','Review'))
+  const role=field('role',t('Vai trò','Role'),available,'member'),help=node('small',teamRoleHelp.member)
+  role.lastChild.onchange=()=>{help.textContent=teamRoleHelp[role.lastChild.value]};role.append(help)
+  openForm(t('Mời thành viên','Invite teammate'),[field('email','Email','email'),role],async values=>{await inviteReview(values);return false},t('Xem trước','Review'))
+}
+// Always show the exact recipient and role before an email is sent.
+async function inviteReview(values) {
+  try{
+    const preview=await call('members_invite',values)
+    openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role]),node('p',teamRoleHelp[preview.role])],
+      async(_,write)=>{const done=await write('members_invite',{...values,confirm:true});return done.sent?{summary:t('Đã gửi lời mời tới ','Invitation sent to ')+preview.recipient+'.'}:done},t('Gửi lời mời','Send invitation'))
+  }catch(e){if(dialog.open)throw e;notice(e.message,'error')}
 }
 function newCustomer() {
   openForm(t('Thêm khách hàng','Add customer'),[
     field('name',t('Tên khách hàng','Name')),
     field('kind',t('Loại khách','Type'),[['company',t('Công ty','Company')],['individual',t('Cá nhân','Individual')]]),
-    field('email','Email','email','',false),field('next_step',t('Bước tiếp theo','Next step'),'text','',false)
-  ],(v,write)=>write('customers_create',v))
+    group('form-pair',field('phone',t('Điện thoại','Phone'),'tel','',false),field('email','Email','email','',false)),field('next_step',t('Bước tiếp theo','Next step'),'text','',false)
+  ],async(v,write)=>{
+    const saved=await write('customers_create',v),same=saved.duplicates?.map(r=>r.name)
+    return same?.length?{summary:saved.summary+t(' Có thể trùng với ',' It may duplicate ')+same.join(', ')+t('. Hãy đối chiếu.','. Please review.')}:saved
+  })
 }
-function newProject() {
-  openForm(t('Tạo dự án','Create project'),[
-    field('name',t('Tên dự án','Project name')),
-    field('team_ref',t('Nhóm','Team'),choices(teams)),
-    customers.length&&field('customer_ref',labels.customers,[['',t('Chưa chọn','None')],...choices(customers)],'',false),
-    enabled('tasks')&&field('template',t('Mẫu công việc','Task template'),[
-      ['',t('Dự án trống','Blank project')],['event',t('Sự kiện','Event')],['social',t('Mạng xã hội','Social media')]
-    ],'',false)
-  ],(v,write)=>write('projects_create',v))
+// A select with an accentless search above it once the list is long.
+function dirPick(name,label,rows,value='',required=false) {
+  const wrap=field(name,label,[['',required?t('Chọn một mục','Choose one'):t('Chưa chọn','None')],...choices(rows)],value,required),control=wrap.lastChild
+  if(rows.length<8)return wrap
+  const search=node('input'),all=[...control.options];search.type='search';search.placeholder=t('Lọc theo tên','Filter by name');search.setAttribute('aria-label',search.placeholder+' · '+label)
+  search.oninput=()=>{const chosen=control.value,term=dirFold(search.value);control.replaceChildren(...all.filter(o=>!o.value||o.value===chosen||dirFold(o.text).includes(term)));control.value=chosen}
+  search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+  wrap.insertBefore(search,control);return wrap
+}
+const starterTasks=`+JSON.stringify(templates)+String.raw`
+function newProject({customer_ref='',template=enabled('tasks')?'event':''}={}) {
+  const work=enabled('tasks'),tiles=group('dir-tiles'),tasksBox=group('dir-starter'),lang=vi?1:0
+  tiles.setAttribute('role','radiogroup');tiles.setAttribute('aria-label',t('Mẫu công việc','Task template'))
+  const kinds=[['event','calendar',t('Sự kiện','Event')],['social','crm','Social'],['','projects',t('Trống','Blank')]]
+  for(const [key,symbol,title] of kinds){
+    const tile=node('label',null,'dir-tile'),radio=node('input');radio.type='radio';radio.name='template';radio.value=key;radio.checked=key===template
+    radio.onchange=()=>starters(key)
+    tile.append(radio,icon(symbol),node('strong',title),node('small',key?starterTasks[key].map(r=>r[lang]).join(', '):t('Tự thêm việc từ đầu','Add your own tasks')));tiles.append(tile)
+  }
+  function starters(key){
+    template=key;tasksBox.hidden=!key;pair.hidden=!key
+    for(const input of pair.querySelectorAll('input,select'))input.disabled=!key
+    tasksBox.replaceChildren(...(key?[node('strong',t('Việc tạo sẵn','Starter tasks')),...starterTasks[key].map((r,i)=>{const row=node('label'),box=node('input');box.type='checkbox';box.checked=true;box.dataset.task=i;row.append(box,node('span',r[lang]));return row})]:[]))
+  }
+  const name=field('name',t('Tên dự án','Project name')),client=customers.length&&dirPick('customer_ref',t('Khách hàng','Customer'),customers,customer_ref)
+  const team=field('team_ref',t('Nhóm','Team'),choices(teams)),who=field('assignee_ref',t('Giao việc cho','Assign tasks to'),[['',t('Chưa giao','Unassigned')]],'',false),end=field('due_date',t('Hạn hoàn tất','Due date'),'date','',false)
+  const pair=group('form-pair',who,end);end.append(node('small',t('Áp dụng cho các việc tạo sẵn.','Applies to the starter tasks.')))
+  // Tasks can only go to people who can open the project.
+  const people=()=>{const group=teams.find(r=>r.ref===team.lastChild.value)?.name,old=who.lastChild.value,pool=members.filter(r=>r.role!=='viewer'&&(['owner','admin'].includes(r.role)||r.teams.includes(group)))
+    who.lastChild.replaceChildren(...select([['',t('Chưa giao','Unassigned')],...choices(pool)]).options);who.lastChild.value=pool.some(r=>r.ref===old)?old:''}
+  team.lastChild.onchange=people;people();starters(template)
+  let made
+  openForm(t('Tạo dự án','Create project'),[work&&tiles,name,client?group('form-pair',client,team):team,work&&pair,work&&tasksBox],async({template:kind,assignee_ref,due_date,...v},write)=>{
+    const picked=kind?[...tasksBox.querySelectorAll('input:checked')].map(b=>starterTasks[kind][b.dataset.task][lang]):[]
+    // The untouched template is one atomic write. Anything else adds tasks after the project.
+    const whole=kind&&picked.length===starterTasks[kind].length&&!assignee_ref&&!due_date
+    if(!whole&&!fields.inert){fields.inert=true;dialog.addEventListener('close',()=>{fields.inert=false},{once:true})}
+    try{made??=await write('projects_create',{...v,...(whole?{template:kind}:{})})}catch(e){fields.inert=false;throw e}
+    if(!whole){
+      let n=0
+      try{for(const title of picked){await write('tasks_create',{title,project_ref:made.ref,assignee_ref,due_date});n++}}
+      catch(e){dialog.addEventListener('close',refresh,{once:true});throw Error(t('Dự án đã tạo, mới thêm được '+n+' / '+picked.length+' việc. Thử lại để thêm phần còn thiếu. ','The project exists with '+n+' of '+picked.length+' tasks. Try again to add the rest. ')+e.message)}
+    }
+    if(page()==='projects')bParam({project:made.ref})
+    return {summary:t('Đã tạo dự án “','Created “')+v.name+'”'+(picked.length?t(' với '+picked.length+' việc.',' with '+picked.length+(picked.length===1?' task.':' tasks.')):'.')}
+  },t('Tạo dự án','Create project'),{hint:work?t('Bắt đầu từ mẫu để có ngay danh sách việc.','Start from a template to get a task list right away.'):''})
+  requestAnimationFrame(()=>name.lastChild.focus())
 }
 function contactForm(r) {
  const canAssign=admin&&members.length&&(!r.owner_ref||members.some(x=>x.ref===r.owner_ref))

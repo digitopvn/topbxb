@@ -21,6 +21,13 @@ projects, sales or vendor history. `customers_tree` reads visible company relati
 subsidiary links cannot form a cycle. The server rechecks customer visibility and feature
 state for every operation.
 
+The **Customer care** tabs separate the follow-up queue, funnel, saved segments, possible
+duplicates and custom fields. The last two are for administrators. Every customer opens the
+same profile at `#customers?customer=REF`; older `#crm?customer=REF` links lead there. The
+90-day and yearly funnels count leads by the date they were added. Phone screens hide the
+middle digits of a number until someone chooses to show it. A lead sees sales amounts and
+support cases only for customers they manage.
+
 ## Content briefs and handoffs
 
 In a private conversation, ask “What needs my review, and which posts have no receipt?” or
