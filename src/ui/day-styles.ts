@@ -10,7 +10,7 @@ export const dayStyles = String.raw`
 .day-hero:before,.day-hero:after{content:'';position:absolute;z-index:-1;border:1px solid color-mix(in srgb,var(--heroaccent) 22%,transparent);border-radius:50%;pointer-events:none}
 .day-hero:before{width:242px;height:242px;right:-60px;top:-60px}.day-hero:after{width:162px;height:162px;right:-20px;top:-20px}
 .day-hero-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:.7813rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--heroaccent)}
-.day-hero-time{display:flex;align-items:center;gap:6px;letter-spacing:0;text-transform:none;color:#ffcb7e}
+.day-hero-time{display:flex;align-items:center;gap:6px;letter-spacing:0;text-transform:none;color:var(--herowarn)}
 .day-hero-time .ui-icon{width:15px;height:15px}
 .day-hero h2{font-size:clamp(1.25rem,2vw,1.625rem);font-weight:750}
 .day-hero p{font-size:.875rem;color:var(--heromuted)}
@@ -58,6 +58,7 @@ export const dayStyles = String.raw`
 
 .day-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .ui-card>.day-filters{padding:0 18px 14px}
+.day-chips{display:contents}
 .day-search{position:relative;flex:0 1 290px;min-width:160px}.ui-card .day-search{flex:1 1 160px}
 .day-search input{width:100%;padding-left:40px;border-color:var(--line);font-size:.875rem}
 .day-search .ui-icon{position:absolute;inset:0 auto 0 14px;margin:auto;width:17px;height:17px;color:var(--muted);pointer-events:none}
@@ -152,6 +153,10 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
  .day-layout .ui-card-head{gap:10px}.day-layout .ui-card.flush>.ui-card-head>.ui-card-right{margin:0;width:100%}
  .day-layout .ui-seg{width:100%}.day-layout .ui-seg button{flex:1;justify-content:center;padding:0 6px}
  .ui-card>.day-filters{padding-inline:14px}.day-search{flex:1 0 100%}.day-search input{font-size:1rem}
+ /* One scrolling row, wide enough inside for the focus ring. An active filter to remove comes first. */
+ .day-chips{display:flex;flex:1 0 100%;width:0;gap:8px;margin:-6px calc(var(--gutter) * -1);padding:6px var(--gutter);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+ .day-chips>*{flex:none}.day-chip.clear{order:-1;margin:0}
+ .ui-card>.day-filters .day-chips{margin-inline:-14px;padding-inline:14px}
  .day-pick{max-width:190px}.day-pick select{font-size:.8125rem!important;max-width:148px}
  .day-item{grid-template-columns:52px minmax(0,1fr);align-items:start}.day-check{margin-left:4px;margin-top:8px}.day-check.on{margin:17px 0 0 13px}
  .day-line{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px 14px 12px 0}
@@ -237,4 +242,13 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
 .task-diffs{display:grid;gap:10px}
 .task-diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 .task-diff>strong{grid-column:1/-1;font-size:.875rem}.task-diff>div{display:grid;align-content:start;gap:2px;grid-column:1}.task-diff>.mine{grid-column:2;color:var(--accent);font-weight:600}
+.form-fresh{display:grid;gap:12px}.form-fresh:empty{display:none}.form-fresh:focus{outline:0;box-shadow:none}
+.form-fresh .task-diff span{white-space:pre-wrap;max-height:240px;overflow:auto}
+@media(forced-colors:active){
+ .task-choice input:checked+span{forced-color-adjust:none;background:Highlight;color:HighlightText}
+ .task-progress input::-webkit-slider-runnable-track{forced-color-adjust:none;border:1px solid CanvasText;background:linear-gradient(90deg,Highlight var(--at),Canvas 0)}
+ .task-progress input::-moz-range-track{forced-color-adjust:none;border:1px solid CanvasText;background:linear-gradient(90deg,Highlight var(--at),Canvas 0)}
+ .task-progress input::-webkit-slider-thumb{forced-color-adjust:none;border-color:Highlight;background:Canvas}
+ .task-progress input::-moz-range-thumb{forced-color-adjust:none;border-color:Highlight;background:Canvas}
+}
 `

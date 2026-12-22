@@ -343,6 +343,10 @@ export const kitStyles = String.raw`
  .ui-board{grid-auto-columns:minmax(280px,86%);scroll-snap-type:x proximity}.ui-lane{scroll-snap-align:start}
  .ui-seg button{min-height:44px}
 }
+@media(pointer:coarse){
+ .ui-seg button,.ui-td button:not(.ui-row-open,.ui-toggle){min-height:var(--hit)}
+ .ui-menu>summary{width:var(--hit);height:var(--hit)}
+}
 @media(forced-colors:active){
  .ui-toggle:before,.ui-bar{border:1px solid ButtonText;box-sizing:border-box}
  .ui-toggle span{forced-color-adjust:none;background:ButtonText}.ui-toggle[aria-checked=true]:before{forced-color-adjust:none;background:Highlight}

@@ -22,7 +22,7 @@ export const tokens = `
 :root{
   color-scheme:light;--base:#f3f6f4;--side-bg:#fbfcfb;--paper:#fff;--wash:#eef3f0;--line:#e1e8e4;--border:#b5c5be;--ink:#13221d;--muted:#56695f;
   --accent:#076b4d;--soft:#dff3ea;--press:#05523a;--light:#fff;--danger:#af3029;--dangersoft:#fbe5e2;--warning:#8c5806;--warnsoft:#fcf0d8;
-  --info:#325ca0;--infosoft:#e4ecfa;--hero:#0b2a1f;--heroink:#effaf5;--heromuted:#a9cfc0;--heroaccent:#79dfb6;--heroon:#06231a;
+  --info:#325ca0;--infosoft:#e4ecfa;--hero:#0b2a1f;--heroink:#effaf5;--heromuted:#a9cfc0;--heroaccent:#79dfb6;--heroon:#06231a;--herowarn:#ffcb7e;
   --focus:#946000;--overlay:#0a251f70;--radius:20px;--radius-md:16px;--radius-sm:12px;--hit:44px;--side:248px;--gutter:clamp(24px,2.3vw,40px);
   --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',sans-serif;
   --tiny:.7813rem;--body:.9063rem;--input:1rem;--heading:1.0625rem;--title:2.25rem;

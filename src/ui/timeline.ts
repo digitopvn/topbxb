@@ -101,7 +101,7 @@ function taskTimeline(visible){
     chip.ondragend=()=>{held=null;mark(-1)}
    }
    return chip
-  }),movable&&node('small',t('Kéo vào lịch hoặc mở việc để đặt hạn','Drag onto a day or open a task to set its deadline'))))
+  }),movable&&node('small',dayTouch.matches?t('Mở việc để đặt hạn','Open a task to set its deadline'):t('Kéo vào lịch hoặc mở việc để đặt hạn','Drag onto a day or open a task to set its deadline'))))
  // Dropping sets a whole-day deadline. Opening the task offers the same change by keyboard.
  let held=null
  const column=e=>[...head.children].findIndex(cell=>{const box=cell.getBoundingClientRect();return e.clientX>=box.left&&e.clientX<box.right})
@@ -188,5 +188,11 @@ export const timelineStyles = String.raw`
  .plan-name{padding:8px 10px;font-size:.7813rem;box-shadow:1px 0 var(--line)}.plan-name .ui-avatar{display:none}
  .plan-head>small{padding:0 10px}.plan-project{padding:8px 10px;font-size:.7813rem}.plan-project .ui-icon{display:none}
  .plan-tray>small{margin-left:0;width:100%}
+}
+@media(forced-colors:active){
+ .plan-mark.plan-mark.plan-mark,.plan-key-now,.plan-axis>span.now:before{forced-color-adjust:none;background:CanvasText}
+ .plan-point.blocked .plan-mark{background:Canvas;border:3px solid CanvasText}
+ .plan-key-now,.plan-axis>span.now:before{background:Highlight}
+ .plan-head :is(.now,.over){outline:2px solid Highlight;outline-offset:-2px}
 }
 `

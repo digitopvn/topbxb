@@ -13,14 +13,21 @@ function dayUndo(before,result){
       const restored=await call('tasks_update',{task_ref:before.ref,expected_version:result.version,status:back,
         progress:before.leaf&&['in_progress','blocked'].includes(back)?before.progress:undefined,
         blocker:back==='blocked'?before.blocker:undefined,idempotency_key:key})
-      await refresh()
+      if(await refresh()===false)return
       notice(t('Đã khôi phục “','Restored “')+restored.title+'” · '+statuses[restored.status]+(before.leaf?' · '+restored.progress+'%':'')+'.','success')
+      dayFocus(before.ref)
     }catch(e){
       if(e.code==='VERSION_CONFLICT')await refresh()
       notice(e.code==='VERSION_CONFLICT'?t('Không hoàn tác được vì việc vừa được cập nhật tiếp. Mở việc để kiểm tra.','Could not undo because the task changed again. Open it to check.'):e.message,'error')
+      dayFocus(before.ref)
     }
   })
   return control
+}
+// Reloading the page or replacing the notice removes the control in use. Return to the same task, or to the page.
+function dayFocus(ref){
+  if(document.activeElement===document.body)
+    (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main.querySelector('h1'))?.focus({preventScroll:true})
 }
 // Every status shortcut shares one path: version check, retry key, refresh, focus and undo.
 async function dayMove(task,to,control){
@@ -32,13 +39,13 @@ async function dayMove(task,to,control){
     const result=await call(complete?'tasks_complete':'tasks_update',{task_ref:task.ref,expected_version:task.version,
       ...(complete?{}:{status:to}),idempotency_key:key})
     if(await refresh()===false)return
-    if(location.hash===hash&&document.activeElement===document.body)
-      (byId('grip-'+task.ref)||byId('task-line-'+task.ref)||byId('search')||main.querySelector('h1'))?.focus({preventScroll:true})
+    if(location.hash===hash)dayFocus(task.ref)
     notice(complete?t('Đã hoàn tất “','Completed “')+task.title+'”':t('Đã chuyển “','Moved “')+task.title+t('” sang ','” to ')+statuses[to],'success',dayUndo(task,result))
   }catch(e){
     if(e.code==='VERSION_CONFLICT'){
       await refresh()
       notice(t('“'+task.title+'” vừa được người khác cập nhật nên chưa đổi. Đã tải bản mới nhất.','“'+task.title+'” was just updated by someone else, so nothing changed. The latest version is loaded.'),'error')
+      if(location.hash===hash)dayFocus(task.ref)
     }else notice(e.message,'error')
   }finally{if(control){control.disabled=false;control.removeAttribute('aria-busy')}}
 }
@@ -66,7 +73,7 @@ function dayRow(task){
   if(task.status==='blocked'&&task.blocker)line.firstChild.append(node('small',task.blocker,'red'))
   return group('day-item is-'+task.status,dayCheck(task),line)
 }
-const dayOpenGroups=new Set()
+const dayOpenGroups=new Set(),dayTouch=matchMedia('(pointer:coarse)')
 function dayList(rows){
   const sunday=dayShift(dayMonday(),6)
   const groups=[
@@ -202,7 +209,7 @@ function workView(top){
     clear.setAttribute('aria-label',t('Bỏ bộ lọc ','Remove filter ')+label)
   }
   const pick=group('day-pick',icon('filter'),filter)
-  const tools=group('day-filters',group('day-search',icon('search'),search),mine,projects.length&&pick,week,clear)
+  const tools=group('day-filters',group('day-search',icon('search'),search),group('day-chips',mine,projects.length&&pick,week,clear))
   const strip=group('day-strip'),result=group('day-results')
   const count=node('small',null,'day-count');count.setAttribute('role','status')
   let metrics
@@ -219,7 +226,7 @@ function workView(top){
       const open=tasks.filter(r=>r.open),where=new Set(open.map(r=>r.project_ref)).size
       uiHead(top,{title:t('Công việc hôm nay','Today’s work'),actions:[switcher],
         text:t(open.length+' việc đang mở trong '+where+' dự án',open.length+' open tasks in '+where+(where===1?' project':' projects'))+
-          (canEdit?t(' · kéo thẻ để đổi trạng thái, hoặc dùng phím cách rồi mũi tên',' · drag a card to change its status, or press Space and use the arrows'):'')})
+          (!canEdit?'':dayTouch.matches?t(' · chạm ⋯ trên thẻ để đổi trạng thái',' · tap ⋯ on a card to change its status'):t(' · kéo thẻ để đổi trạng thái, hoặc dùng phím cách rồi mũi tên',' · drag a card to change its status, or press Space and use the arrows'))})
     }else uiHead(top,{...timelineHead(),actions:[timelineSteps(),switcher]})
     if(tabs)root.append(tabs)
     if(mode==='board'&&report)root.append(metrics=group('day-metrics'))
