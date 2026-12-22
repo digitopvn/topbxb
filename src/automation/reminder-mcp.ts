@@ -51,7 +51,7 @@ export async function reminderMcp(req: Request, env: Env) {
   return createMcpHandler(
     () => {
       const server = new McpServer(
-        { name: 'topbxb-reminders', version: '0.7.0' },
+        { name: 'topbxb-reminders', version: '0.8.0' },
         {
           extensions: [reminderFeed(env, connection)],
           instructions:
