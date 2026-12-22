@@ -138,3 +138,17 @@ test('Negotiated exports run from durable tasks and return a protected download 
   await runExports(env)
   assert.equal((await call('tasks/get', { taskId: again.taskId })).status, 'cancelled')
 })
+
+test('Administrators filter the audit history by entity and nobody else can read it', async () => {
+  const { env, owner, member } = await setup()
+  await invoke(env, owner, 'teams_create', { name: 'Studio' })
+  await invoke(env, owner, 'features_set', { feature: 'payroll', enabled: false })
+  const all = await invoke(env, owner, 'activity_list', {})
+  const { items } = await invoke(env, owner, 'activity_list', { entity: 'feature' })
+  assert.ok(all.items.length > items.length)
+  assert.deepEqual(
+    items.map((r: { entity: string; member_ref: string }) => [r.entity, r.member_ref]),
+    [['feature', 'owner']],
+  )
+  await assert.rejects(invoke(env, member, 'activity_list', { entity: 'feature' }), { code: 'FORBIDDEN' })
+})

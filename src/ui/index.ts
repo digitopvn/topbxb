@@ -8,6 +8,7 @@ import { quickFinder } from './search.js'
 import { symbols, extraSymbols, glyph, iconPaths } from './icons.js'
 import { shell } from './shell.js'
 import { kit } from './kit.js'
+import { dewee } from './dewee.js'
 import { webDashboard } from './webmcp-dashboard.js'
 import { webCatalogTools } from './webmcp-catalog.js'
 import { webOutput } from './webmcp-output.js'
@@ -106,6 +107,6 @@ export function workspace(locale: 'vi' | 'en'): string {
       <div class="actions"><div id="modal-extra"></div><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
     </form></dialog><div id="notice" hidden><span role="status" aria-atomic="true" id="notice-text"></span><button type="button" aria-label="${close}">${glyph('close')}</button></div>
     <dialog id="finder" aria-labelledby="finder-title"><form id="finder-form"><div class="finder-heading"><div><small>${vi ? 'Điều hướng nhanh' : 'Quick navigation'}</small><h2 id="finder-title">${finderLabel}</h2></div><button type="button" id="finder-close" aria-label="${vi ? 'Đóng tìm nhanh' : 'Close quick finder'}">${glyph('close')}</button></div><label class="finder-input-wrap"><span class="sr-only">${finderLabel}</span>${glyph('search')}<input id="finder-input" type="search" role="combobox" autocomplete="off" placeholder="${vi ? 'Tìm trang, công việc hoặc người…' : 'Find a page, task or person…'}" aria-controls="finder-results" aria-autocomplete="list" aria-expanded="false"></label><div id="finder-results" role="listbox" aria-label="${vi ? 'Kết quả tìm nhanh' : 'Quick finder results'}"></div><p id="finder-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><p class="finder-hint"><kbd>↑</kbd><kbd>↓</kbd> ${vi ? 'di chuyển' : 'move'} <kbd>Enter</kbd> ${vi ? 'mở' : 'open'} <kbd>Esc</kbd> ${vi ? 'đóng' : 'close'}</p></form></dialog>
-    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()</script>
+    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()</script>
     </body></html>`
 }

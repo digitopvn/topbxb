@@ -159,6 +159,7 @@ async function refreshWorkspace() {
     byId('account-role').textContent=roles[me.role]||me.role
     syncProfile()
     syncRail()
+    syncDewee()
     byId('nav-work').hidden=!dayQueueRoutes().length
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)

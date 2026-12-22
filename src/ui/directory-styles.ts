@@ -1,5 +1,5 @@
 export const directoryStyles = String.raw`
-.dir-results,.dir-settings,.dir-page,.dir-side,.dir-found{min-width:0;overflow-wrap:anywhere}
+.dir-results,.dir-page,.dir-side,.dir-found{min-width:0;overflow-wrap:anywhere}
 .dir-results{container:directory / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
 .dir-filters{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
 .dir-search{position:relative;flex:1 1 230px;min-width:0;max-width:400px}
@@ -124,35 +124,8 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
 .crm-pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .ui-card.flush:has(.ui-menu){overflow:visible}
 .ui-card.flush>.ui-table>.ui-tr:last-child{border-radius:0 0 var(--radius) var(--radius)}
-.dir-settings{container:preferences / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s7)}
-.dir-personal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:var(--s5);align-items:stretch}
-.dir-personal>.panel{gap:var(--s4);grid-template-columns:minmax(0,1fr);align-content:start;min-width:0}
-.dir-personal>.panel>.tools{gap:var(--s2) var(--s4)}
-.dir-personal :is(.tools,.entry) :is(a,button){font-size:.835rem}
-.dir-personal .spread,.dir-reminders .entry{flex-wrap:wrap}
-.dir-personal .entry{padding-inline:0;border-top:1px solid var(--line)}
-.dir-account .avatar{width:44px;height:44px}
-.dir-org-controls{border-top:1px solid var(--line);padding-top:var(--s3)}
-.dir-reminders h2,.dir-features h2{display:flex;gap:var(--s2);align-items:center}
-.dir-reminders h2 svg,.dir-features h2 svg{color:var(--accent)}
-.dir-reminders>p{font-size:var(--body);color:var(--ink)}
-.dir-reminders>p.amber{color:var(--warning)}
-.dir-features{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr)}
-.dir-flags{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,222px),1fr));gap:var(--s4);align-items:start}
-.dir-flag-group{border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);box-shadow:var(--shadow);min-width:0}
-.dir-flag-group h3{font-size:.875rem;letter-spacing:-.01em;background:var(--wash);padding:var(--s3) var(--s4);border-radius:var(--radius) var(--radius) 0 0;margin:0}
-.dir-toggles{padding-inline:var(--s4) var(--s2)}
-.dir-flag{display:flex;align-items:center;justify-content:space-between;gap:var(--s1);padding-block:var(--s1);font-size:.835rem}
-.dir-flag+.dir-flag{border-top:1px solid var(--line)}
-button.dir-switch{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);padding-inline:var(--s2);background:transparent;border:1px solid transparent;color:var(--muted);font-size:var(--tiny)}
-button.dir-switch[aria-checked=true]{color:var(--accent)}
-button.dir-switch:not(:disabled):hover{background:var(--wash)}
-.dir-track{width:32px;height:18px;display:flex;align-items:center;padding:3px;border-radius:12px;background:var(--muted)}
-.dir-track::before{content:'';border-radius:50%;display:block;width:12px;height:12px;background:var(--paper)}
-[aria-checked=true] .dir-track{background:var(--accent)}
-[aria-checked=true] .dir-track::before{transform:translateX(14px)}
 @media(prefers-reduced-motion:no-preference){
-  .dir-track::before{transition:transform var(--time)}.dir-track,.dir-card{transition:background-color var(--time),border-color var(--time),box-shadow var(--time)}
+  .dir-card{transition:background-color var(--time),border-color var(--time),box-shadow var(--time)}
 }
 @media(hover:hover){a.dir-card:hover{border-color:var(--border);box-shadow:var(--shadow-focus);text-decoration:none}a.dir-card:hover h2{color:var(--accent)}}
 @media(max-width:1180px){.dir-split{grid-template-columns:minmax(0,1fr)}.dir-split>.dir-side:last-child{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}}
@@ -182,10 +155,4 @@ button.dir-switch:not(:disabled):hover{background:var(--wash)}
   .team-invite{grid-template-columns:auto minmax(0,1fr)}.team-invite>.ui-actions{grid-column:1/-1}
 }
 @media(max-width:520px){.dir-tiles{grid-template-columns:minmax(0,1fr)}#fields .dir-tile{grid-template-columns:auto minmax(0,1fr);column-gap:12px}.dir-tile .ui-icon{grid-row:1/3}.dir-starter{grid-template-columns:minmax(0,1fr)}#fields .form-pair:has(>label:nth-child(2)){grid-template-columns:minmax(0,1fr)}}
-@container preferences (max-width:530px){
-  .dir-personal>.panel{padding:var(--s4);gap:var(--s3)}
-  .dir-account .appearance [data-mode]{flex-direction:column;gap:var(--s1)}
-  .dir-personal>.panel>.tools{gap:var(--s2)}
-  .dir-personal .tools>button,.dir-account .tools>a{flex:auto;justify-content:center}
-}
 `
