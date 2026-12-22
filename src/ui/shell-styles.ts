@@ -41,7 +41,17 @@ export const shellStyles = String.raw`
 .nav-group{display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}
 .nav-label{font-size:.7188rem;letter-spacing:.08em;text-transform:uppercase;padding:14px 12px 4px;font-weight:700}
 .nav-primary:not(:has(a:not([hidden]))){display:none}
-.rail #more-trigger{display:none}
+.rail #more-trigger,.sheet-head,.sheet-foot{display:none}
+.sheet-head{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.sheet-head:before{content:'';grid-column:1/-1;justify-self:center;width:40px;height:5px;border-radius:999px;background:var(--line)}
+.sheet-head h2{font-size:1.25rem;font-weight:750}
+.sheet-head button{display:grid;place-items:center;width:var(--hit);padding:0;background:var(--wash);color:var(--muted)}
+.sheet-head .ui-icon{width:17px;height:17px}
+.sheet-foot{gap:6px;margin-top:4px;padding-top:14px;border-top:1px solid var(--line)}
+.sheet-foot>small{font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.7188rem}
+.sheet-foot .appearance [data-mode]{min-height:var(--hit);font-size:.8438rem}
+.rail .sheet-row{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0;border:0;background:none;color:var(--ink);font-size:.9063rem;font-weight:600;text-align:left}
+.sheet-row .ui-icon{width:18px;height:18px}.sheet-row small{margin-left:auto;font-weight:450;text-align:right;overflow-wrap:anywhere}
 @media(hover:hover){
   .rail :is(nav a,.org,#account-link,#account-panel a,#account-panel form button):hover{background:var(--wash);color:var(--ink)}
   .finder-trigger:hover{border-color:var(--border);color:var(--ink)}
@@ -123,25 +133,33 @@ export const shellStyles = String.raw`
  .rail nav a[data-count]:after{content:'';position:absolute;top:6px;left:calc(50% + 10px);width:8px;height:8px;padding:0;margin:0}
  .rail nav .nav-primary a{position:relative}
  .rail nav .ui-icon{width:20px;height:20px}
+ /* More is a bottom sheet over the page. The pseudo element is its backdrop. */
  #more-trigger[aria-expanded=false]+div{display:none}
- #more-trigger[aria-expanded=true]+div{position:absolute;bottom:calc(100% + 8px);right:12px;width:min(400px,calc(100% - 24px));
-   max-height:calc(100dvh - var(--foot) - 16px);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
- .nav-more-list .nav-label{grid-column:1/-1}
- .rail .nav-more-list a{padding-inline:10px;overflow-wrap:anywhere}
+ .rail nav:has(#more-trigger[aria-expanded=true]){z-index:6}
+ body:has(#more-trigger[aria-expanded=true]){overflow:hidden}
+ .nav-more:has(#more-trigger[aria-expanded=true]):before{content:'';position:fixed;inset:0;background:var(--overlay);animation:fade var(--time) ease-out}
+ #more-trigger[aria-expanded=true]+div{position:fixed;inset:auto 0 0;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;
+   max-height:88dvh;padding:10px 18px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:24px 24px 0 0}
+ .nav-more-list>*{min-width:0}
+ .nav-more-list>:is(.nav-label,.sheet-head,.sheet-foot){grid-column:1/-1}
+ .rail .nav-more-list>.nav-label{display:none}
+ .sheet-head,.sheet-foot{display:grid}
+ .rail .nav-more-list>a{flex-direction:column;align-items:flex-start;gap:6px;min-height:92px;padding:14px;border-radius:14px;background:var(--wash);color:var(--ink);font-size:.9063rem;font-weight:700;overflow-wrap:anywhere}
+ .rail .nav-more-list>a .ui-icon{color:var(--accent)}
+ .rail .nav-more-list>a[data-about]:after{content:attr(data-about);color:var(--muted);font-size:.7813rem;font-weight:450;line-height:1.35}
+ .rail .nav-more-list>a[aria-current]{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
  main{padding-block:14px calc(96px + var(--foot))}
 }
 @media(max-width:680px){
  :root{--gutter:16px;--title:1.6875rem}
  .top{gap:10px;align-items:center}
  main>*+*{margin-top:16px}
- main .day-work{--gap:14px}
 }
 @media(max-width:360px){
  :root{--gutter:12px}
  .top .primary{font-size:.85rem;padding-inline:10px;gap:5px}
  .top .with-icon svg{width:16px}
- .day-heading .day-label{gap:4px}
  .rail nav .nav-primary a,.rail #more-trigger{font-size:.66rem}
- .rail .nav-more-list a{font-size:.8rem;gap:6px;padding-inline:6px}
+ .rail .nav-more-list>a{font-size:.8438rem;padding:12px}
 }
 `

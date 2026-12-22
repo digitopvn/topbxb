@@ -45,7 +45,11 @@ Each item includes the project, owner label, a next step and the visible open pr
 
 ## Today and department queues
 
-The [Today workspace](../../src/ui/work-queue.ts) keeps the existing task list, board and timeline. It loads the selected queue on demand. Pausing tasks leaves authorized customer, content and finance views reachable. `my_day` keeps its task-only response.
+The [Today workspace](../../src/ui/day-work.ts) opens on the requester's next deadline, the day's schedule and up to three tasks that need attention, all counted from tasks they can see. Calendar, brief and customer data load separately. A paused or failing source shows its own message and leaves the task list usable.
+
+The list, board and timeline show the same filtered tasks. Moving a card, ticking a task or setting a date on the timeline is an ordinary `tasks_update` with the version on screen. A stale version changes nothing and reloads the latest one. Undo after completing a task restores its previous status, progress and blocker through `tasks_update`, since `tasks_reopen` starts again at 0%. Undo fails with a message once someone else has changed the task.
+
+[Department queues](../../src/ui/work-queue.ts) sit in tabs above the task list and load on demand. Pausing tasks leaves authorized customer, content and finance views reachable. `my_day` keeps its task-only response.
 
 | Private read | What the agent can do next |
 | --- | --- |

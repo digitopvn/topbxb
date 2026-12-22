@@ -83,7 +83,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       if(result===false)return
       dialog.close()
       const returnTo=document.activeElement?.id
-      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success')
+      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success',result?.noticeAction)
       const loaded=await refresh()
       if(loaded&&returnTo&&document.activeElement===document.body){
         const target=byId(returnTo)||byId('timeline-today')||main.querySelector('h1')
@@ -165,15 +165,23 @@ function contactForm(r) {
  field('email','Email','email',r.email||'',false),owner,bText('next_step',t('Việc tiếp theo','Next step'),r.next_step||'',false)],
  (v,w)=>w('customers_update',{...v,customer_ref:r.ref,expected_version:r.version,owner_ref:change?(v.owner_ref||null):undefined,email:v.email||null,phone:v.phone||null,next_step:v.next_step||null}))
 }
-function newTask() {
+// Presets come from a board column, a project page or Quick find.
+function newTask({title='',project_ref,status}={}) {
   const pool=members.filter(r=>r.role!=='viewer')
+  const time=field('due_time',t('Giờ hạn chót','Due time'),'time','',false)
+  time.append(node('small',t('Giờ Việt Nam. Để trống nếu hạn là cả ngày.','Vietnam time. Leave empty for an all-day deadline.')))
   openForm(t('Tạo công việc','Create task'),[
-    field('title',t('Tên công việc','Task name')),
-    field('project_ref',t('Dự án','Project'),choices(projects),params().get('project')),
+    field('title',t('Tên công việc','Task name'),'text',title),
+    field('project_ref',t('Dự án','Project'),choices(projects),project_ref||params().get('project')),
     pool.length&&field('assignee_ref',t('Phụ trách','Assignee'),[['',t('Chưa giao','Unassigned')],...choices(pool)],me.member_ref,false),
-    field('start_on',t('Bắt đầu','Start date'),'date','',false),
-    field('due_date',t('Hạn chót','Due date'),'date','',false)
-  ],(v,write)=>write('tasks_create',v))
+    group('form-pair',field('start_on',t('Bắt đầu','Start date'),'date','',false),field('due_date',t('Hạn chót','Due date'),'date','',false)),
+    time,
+    bText('note',t('Ghi chú','Note'),'',false)
+  ],({due_time,...v},write)=>{
+    if(due_time&&!v.due_date)throw Error(t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
+    if(due_time){v.due_at=bIso(v.due_date+'T'+due_time);delete v.due_date}
+    return write('tasks_create',{...v,...(status==='in_progress'?{status}:{})})
+  },t('Tạo công việc','Create task'),{hint:status?t('Cột ','Column ')+statuses[status]:''})
 }
 function chooseSchedule() {
   const s=schedule?.schedule

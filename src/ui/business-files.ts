@@ -20,9 +20,11 @@ function attachmentButton(kind,record,webStamp){
   upload.hidden=true
   const panel=group('b-detail',upload,status,feedback,policy,list)
   // Keep the original controls and submit handler so opening a file never loses a task draft.
-  const previous=dialog.open&&[byId('modal-title').textContent,[...fields.children],save.hidden?null:editor.onsubmit,save.textContent]
+  const side=dialog.classList.contains('side')
+  const previous=dialog.open&&[byId('modal-title').textContent,[...fields.children],save.hidden?null:editor.onsubmit,save.textContent,
+   {side,hint:[...byId('modal-hint').childNodes],extra:[...byId('modal-extra').children],dirty:!save.hidden&&formClean!==formState()}]
   const problem=byId('problem').textContent
-  openForm(labels.files+' · '+name,[panel])
+  openForm(labels.files+' · '+name,[panel],null,undefined,{side:!!previous&&side})
   if(previous){
    const back=e=>{
     e.preventDefault();dialog.removeEventListener('cancel',back)
