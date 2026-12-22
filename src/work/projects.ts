@@ -18,7 +18,7 @@ import {
 } from './core.js'
 import { metrics, taskRows } from './reports.js'
 
-const templates = {
+export const templates = {
   event: [
     ['Brief', 'Nhận yêu cầu'],
     ['Approval', 'Duyệt kế hoạch'],
@@ -170,6 +170,27 @@ export const projectTools = {
       if (!project) missing(a)
       const rows = row.archived ? [] : await taskRows(env, a, { project: row.id })
       return { ...project, ...metrics(a, rows), ...paginate(rows, args) }
+    },
+  ),
+  projects_activity: tool(
+    'projects',
+    'Read recent task updates in one project, newest first. Only tasks you can see are included.',
+    { ...page, project_ref: ref },
+    false,
+    async (env, a, args) => {
+      const row = await getVisibleEntity(env, a, 'project', args.project_ref, false, true)
+      const v = visibility(a, 'task', 't')
+      const { results } = await env.DB.prepare(
+        `SELECT c.id ref,c.task_id task_ref,t.title,c.action,c.note,c.status,c.progress,c.created_at,u.name
+        FROM contributions c JOIN tasks t ON t.org_id=c.org_id AND t.id=c.task_id JOIN users u ON u.id=c.user_id
+        WHERE c.org_id=? AND t.project_id=? AND ${v.sql} AND (? IS NULL OR
+          (c.created_at,c.id)<(SELECT created_at,id FROM contributions WHERE org_id=c.org_id AND id=?))
+        ORDER BY c.created_at DESC,c.id DESC LIMIT ?`,
+      )
+        .bind(a.orgId, row.id, ...v.params, args.cursor ?? null, args.cursor ?? null, args.limit + 1)
+        .all<Row>()
+      const items = results.slice(0, args.limit)
+      return { items, next_cursor: results.length > args.limit ? items.at(-1)!.ref : null }
     },
   ),
 }
