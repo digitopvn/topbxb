@@ -1,5 +1,5 @@
 export const briefsView = String.raw`
-function copyAction(label,value){
+function copyAction(label,value,symbol='copy',cls=''){
   const status=node('small');status.setAttribute('role','status')
   const control=button(label,async()=>{
     try{await navigator.clipboard.writeText(value);status.textContent=t('Đã sao chép.','Copied.')}
@@ -8,7 +8,8 @@ function copyAction(label,value){
       status.replaceChildren(node('span',t('Chọn Sao chép trên thiết bị.','Use Copy on your device.')),input)
       input.select()
     }
-  })
+  },cls)
+  opsIcon(symbol,control)
   return group('b-detail',control,status)
 }
 const briefChannels=[['zernio','Zernio'],['studix','Studix'],['multix','Multix'],['google_workspace','Google Workspace'],['ak_render','AK Render']]
@@ -87,7 +88,7 @@ function briefDetail(r,guide){
   // The shared link names one version. After a decision keep the plan selected without that version.
   const keep=result=>{for(const key of ['review','plan','version'])setFilter(key,'');setFilter('brief',r.ref);return result}
   const actions={submit:t('Gửi duyệt','Submit for review'),approve:t('Duyệt bản ','Approve version ')+r.version,claim:t('Nhận bàn giao','Claim'),record:t('Ghi biên nhận','Record receipt'),cancel:t('Hủy kế hoạch','Cancel plan')}
-  const step=(action,cls='')=>opsId('brief-act:'+action,button(actions[action],()=>openForm(actions[action],[
+  const step=(action,cls='',symbol)=>{const control=button(actions[action],()=>openForm(actions[action],[
     opsFacts([[t('Bài','Post'),r.title],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned]]),
     ['approve','claim','submit'].includes(action)&&node('p',r.body,'brief-body'),
     action==='approve'&&byId('brief-feedback')?.value.trim()&&uiNote('amber','',t('Góp ý bạn đang viết sẽ không được gửi khi duyệt.','Your unsent feedback is not included in an approval.')),
@@ -100,12 +101,15 @@ function briefDetail(r,guide){
       if(result.handoff)return {summary:t('Đã nhận bàn giao. Chọn “Kiểm tra bàn giao” trước khi đăng.','Claimed. Use “Check handoff” before posting.')}
       if(result.review_url)return {summary:t('Đã gửi duyệt. Bạn có thể sao chép liên kết duyệt riêng.','Submitted. You can copy the private review link.')}
       return result
-    },actions[action]),cls))
+    },actions[action]),cls)
+    if(symbol)opsIcon(symbol,control)
+    return opsId('brief-act:'+action+':'+r.ref,control)
+  }
   const problem=node('p',null,'red');problem.setAttribute('role','alert')
   let decision=null
   if(reviews){
     const feedback=bText('feedback',t('Góp ý khi trả lại','Feedback when returning'),'',false),area=feedback.lastChild,count=node('small',null,'brief-count')
-    const send=opsId('brief-act:return',button(t('Trả lại để sửa','Return for edits'),async()=>{
+    const send=opsId('brief-act:return:'+r.ref,button(t('Trả lại để sửa','Return for edits'),async()=>{
       const text=area.value.trim(),args={brief_ref:r.ref,expected_version:r.version,action:'return',...(text?{feedback:text}:{})}
       // The same request keeps its key, so a retry after a lost response cannot return the plan twice.
       const signature=JSON.stringify(args)
@@ -117,13 +121,13 @@ function briefDetail(r,guide){
       }catch(err){problem.textContent=err.message}
       finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
     }))
-    area.id='brief-feedback';area.maxLength=1000;area.placeholder=t('Bạn muốn sửa điều gì?','What should change?')
+    opsIcon('swap',send);area.id='brief-feedback';area.maxLength=1000;area.placeholder=t('Bạn muốn sửa điều gì?','What should change?')
     area.oninput=()=>{count.textContent=area.value.length+t(' / 1.000',' / 1,000')};area.oninput()
     decision=group('brief-decide',feedback,group('spread',node('small',t('Chỉ người soạn, người chịu trách nhiệm và quản lý dự án thấy góp ý này.','Only the author, the responsible person and project managers can see this.')),count),problem,
-      group('ui-actions',step('approve','primary'),send,step('cancel','quiet')))
+      group('ui-actions',step('approve','primary','check'),send,step('cancel','quiet')))
   }
   const handoff=group('b-detail');handoff.setAttribute('aria-live','polite')
-  const check=write&&r.mine&&r.status==='claimed'&&!blocked&&opsId('brief-act:check',button(t('Kiểm tra bàn giao','Check handoff'),async()=>{
+  const check=write&&r.mine&&r.status==='claimed'&&!blocked&&opsId('brief-act:check:'+r.ref,button(t('Kiểm tra bàn giao','Check handoff'),async()=>{
     check.disabled=true
     try{
       const response=await call('briefs_resume',{brief_ref:r.ref}),h=response.handoff
@@ -133,22 +137,22 @@ function briefDetail(r,guide){
     }catch(e){handoff.replaceChildren(node('p',e.message,'red'))}
     finally{check.disabled=false}
   },'primary'))
-  const reassign=write&&manager&&members.length>0&&!['delivered','cancelled'].includes(r.status)&&opsId('brief-act:reassign',button(t('Đổi người chịu trách nhiệm','Reassign'),()=>openForm(r.title,[
+  const reassign=write&&manager&&members.length>0&&!['delivered','cancelled'].includes(r.status)&&opsId('brief-act:reassign:'+r.ref,button(t('Đổi người chịu trách nhiệm','Reassign'),()=>openForm(r.title,[
     field('assignee_ref',t('Người tiếp nhận','Assign to'),choices(members.filter(m=>m.role!=='viewer'))),
     node('p',r.status==='claimed'?t('Bài vẫn ở trạng thái đã nhận. Kiểm tra biên nhận trước khi thử đăng lại.','The post stays claimed. Check delivery before retrying.'):t('Bài quay về Nháp và cần duyệt lại.','The post returns to draft for another review.'))],
     async(v,w)=>keep(await w('briefs_reassign',{...v,brief_ref:r.ref,expected_version:r.version}))),blocked?'primary':''))
   const next=!reviews&&group('ui-actions',
-    write&&r.status==='draft'&&owns&&step('submit','primary'),write&&r.status==='draft'&&owns&&opsId('brief-act:edit',button(t('Sửa','Edit'),()=>briefEdit(r))),
+    write&&r.status==='draft'&&owns&&step('submit','primary'),write&&r.status==='draft'&&owns&&opsId('brief-act:edit:'+r.ref,button(t('Sửa','Edit'),()=>briefEdit(r))),
     write&&r.status==='approved'&&r.mine&&!blocked&&step('claim','primary'),check,write&&r.status==='claimed'&&r.mine&&step('record'),reassign,
     write&&manager&&['draft','approved'].includes(r.status)&&step('cancel','quiet'))
-  const title=node('h2',r.title+' · '+t('bản ','version ')+r.version)
+  const title=opsHome('brief-act',r.title+' · '+t('bản ','version ')+r.version)
   return uiCard(title,{right:briefChip(r,guide)},
     r.status!=='cancelled'&&opsTrack([t('Nháp','Draft'),briefStates.review,briefStates.approved,briefStates.claimed,briefStates.delivered],briefOrder.indexOf(r.status)),
     opsFacts([[t('Dự án','Project'),r.project_name],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned],[t('Mã biên nhận','Receipt'),r.receipt]]),
     node('p',r.body,'brief-body'),briefFeedback(r),
     guide&&!reviews&&uiNote(blocked?'red':r.status==='claimed'?'amber':'',t('Bước tiếp theo','Next step'),guide.next_step),
     decision,next&&next.childElementCount&&next,handoff,
-    r.review_url&&group('ui-actions',copyAction(t('Sao chép liên kết duyệt riêng','Copy private review link'),r.review_url),reviews&&reassign),
+    r.review_url&&group('ui-actions',copyAction(t('Sao chép liên kết duyệt riêng','Copy private review link'),r.review_url,'link','quiet'),reviews&&reassign),
     reviews?uiNote('blue','',t('Bạn duyệt đúng bản '+r.version+'. Nếu nội dung hoặc nơi đăng thay đổi, bài quay về Nháp và cần duyệt lại. TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài.','You approve exactly version '+r.version+'. If the copy or destination changes, the post returns to draft and needs a new approval. TOPBXB records the plan and receipt and never publishes.'))
       :node('small',t('TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài.','TOPBXB records the plan and receipt and never publishes.')))
 }

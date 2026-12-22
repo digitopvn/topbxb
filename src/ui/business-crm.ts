@@ -10,7 +10,8 @@ async function crmPage(root,top) {
  const byRef=new Map(data.items.map(r=>[r.ref,r])),ctx={data,byRef,groups,org,items:data.items}
  const tabs=[['follow',t('Theo dõi','Follow-ups'),queue.length],['funnel',t('Phễu','Funnel')],['segments',t('Phân nhóm','Segments')],org&&['duplicates',t('Trùng lặp','Duplicates'),groups.length],org&&['fields',t('Trường tùy chỉnh','Custom fields')]].filter(Boolean)
  const tab=tabs.some(([key])=>key===p.get('tab'))?p.get('tab'):'follow'
- const body=group('dir-side');root.append(uiTabs(tabs,tab,key=>bParam({tab:key==='follow'?null:key,q:null,filter:null,segment:null,owner:null,source:null}),t('Mục chăm sóc khách hàng','Customer care sections')))
+ const body=group('dir-side'),strip=uiTabs(tabs,tab,key=>bParam({tab:key==='follow'?null:key,q:null,filter:null,segment:null,owner:null,source:null}),t('Mục chăm sóc khách hàng','Customer care sections'))
+ root.append(strip);slShowTab(strip)
  if(['follow','segments'].includes(tab))root.append(group('dir-split',body,crmSide(ctx,tab)));else root.append(body)
  if(!data.items.length&&['follow','funnel'].includes(tab))return body.append(uiEmpty('crm',t('Chưa có khách nào để chăm sóc','No customers to follow up'),t('Thêm khách tiềm năng để lên kế hoạch liên hệ đầu tiên.','Add a lead to plan your first follow-up.'),dirLead()&&button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary')))
  if(tab==='follow')crmQueue(body,ctx,queue)

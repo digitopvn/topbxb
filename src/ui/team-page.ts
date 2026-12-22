@@ -65,13 +65,13 @@ function teamArchive(team,count) {
 }
 async function teamInvites(root) {
   try{
-    const {items}=await call('members_invites')
+    const {items,truncated}=await call('members_invites')
     if(!root.isConnected||!items.length)return
     root.prepend(uiCard(t('Lời mời đang chờ','Pending invitations')+' · '+items.length,{},...items.map(r=>{
       const again=button(t('Gửi lại','Resend'),()=>inviteReview({email:r.email,role:r.role}),'quiet'),stop=button(t('Hủy','Cancel'),()=>openForm(t('Hủy lời mời?','Cancel this invitation?'),[node('p',r.email+' · '+roles[r.role]),node('p',t('Người này sẽ không thể tham gia bằng lời mời cũ.','They can no longer join with this invitation.'))],(_,w)=>w('members_cancel_invite',{email:r.email}),t('Hủy lời mời','Cancel invitation')),'quiet')
       for(const b of [again,stop])b.setAttribute('aria-label',b.textContent+' · '+r.email)
       return group('team-invite',icon('mail'),group('ui-two',node('strong',r.email),node('small',[roles[r.role],(r.expired?t('đã hết hạn ','expired '):t('hết hạn ','expires '))+bDate(r.expires_at),r.invited_by&&t(r.invited_by+' mời','invited by '+r.invited_by)].filter(Boolean).join(' · '),r.expired?'amber':'')),group('ui-actions',(r.role!=='admin'||me.role==='owner')&&again,stop))
-    })))
+    }),truncated&&node('small',t('Chỉ hiện 200 lời mời có hạn xa nhất.','Only the 200 invitations that expire last are shown.'))))
   }catch(e){if(root.isConnected)root.prepend(uiNote('red',t('Chưa tải được lời mời','Invitations are unavailable'),e.message))}
 }
 function teamMember(top,ref) {

@@ -48,11 +48,11 @@ function field(name,label,type='text',value='',required=true) {
 // formLeave: set after openForm when leaving must do something other than close, such as return to a draft.
 let formClean='',formHeld=false,formArmed=false,formLeave=null
 const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
+const formChanged=()=>formHeld||!save.hidden&&formClean!==formState()
 function closeForm() {
   if(save.disabled)return
   if(formLeave)return formLeave()
-  const changed=formHeld||!save.hidden&&formClean!==formState()
-  if(!changed||formArmed)return dialog.close()
+  if(!formChanged()||formArmed)return dialog.close()
   formArmed=true
   byId('problem').textContent=t('Bạn có thay đổi chưa lưu. Bấm lần nữa để bỏ.','You have unsaved changes. Press again to discard them.')
   cancel.textContent=t('Bỏ thay đổi','Discard')
@@ -89,7 +89,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       const returnTo=document.activeElement?.id
       notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success',result?.noticeAction)
       const loaded=await refresh()
-      if(loaded&&returnTo&&document.activeElement===document.body){
+      if(loaded&&document.activeElement===document.body){
         const target=byId(returnTo)||byId('timeline-today')||main.querySelector('h1')
         target?.focus({preventScroll:true})
         target?.scrollIntoView({block:'nearest'})
@@ -108,6 +108,10 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
   requestAnimationFrame(()=>fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')?.focus())
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm()})
+// A browser may skip cancel on a second Escape and close at once, so handle the key as well.
+dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing){e.preventDefault();closeForm()}})
+// Holding Enter must not press the same or the next button again and again.
+document.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.closest?.('button,summary,a'))e.preventDefault()},true)
 // Closing on pointerdown would let the same tap reach the page behind the panel.
 let formOutside=false
 dialog.addEventListener('pointerdown',e=>{formOutside=e.target===dialog})

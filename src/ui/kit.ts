@@ -3,7 +3,7 @@ export const kit = String.raw`
 const uiTints=['#7e22ce','#0f766e','#0369a1','#a3470a','#be185d','#3f6212','#4338ca','#b91c1c']
 function uiAvatar(name,size=28){
   const words=String(name||'').trim().split(/\s+/).filter(Boolean)
-  const letters=(words.length>1?[words[0],words.at(-1)]:words).map(w=>[...w][0]).join('').toLocaleUpperCase()
+  const letters=(words.length>1?[words[0],words.at(-1)]:words).map(w=>w.match(/[\p{L}\p{N}]/u)?.[0]||'').join('').toLocaleUpperCase()
   const el=node('span',letters||'–','ui-avatar')
   let sum=0
   for(const char of String(name||''))sum=Math.imul(sum^char.codePointAt(0),16777619)>>>0
@@ -264,6 +264,9 @@ export const kitStyles = String.raw`
 .ui-seg .ui-icon{width:15px;height:15px}
 .ui-seg button[aria-pressed=true]{background:var(--paper);color:var(--accent);box-shadow:var(--shadow)}
 .ui-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+/* Four cards read as one row or two pairs, never three and one. */
+.ui-metrics:where(:has(>:nth-child(4):last-child)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.ui-metrics:where(:has(>:nth-child(4):last-child)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ui-metric{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);box-shadow:var(--shadow);font-weight:400}
 .ui-metric>span{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .ui-metric>strong{font-size:clamp(1.25rem,1.9vw,1.75rem);font-weight:800;line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}

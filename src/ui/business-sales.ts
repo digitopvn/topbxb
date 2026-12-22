@@ -1,5 +1,9 @@
 export const salesView = String.raw`
 async function salesPage(root,top){
+  await salesRecords(root,top)
+  if(root.isConnected)opsFocus()
+}
+async function salesRecords(root,top){
   const tabs=[['deals',t('Cơ hội','Deals')],['quotes',t('Báo giá','Quotes')],['contracts',t('Hợp đồng','Contracts')],
     ['orders',t('Đơn hàng','Orders')],['catalog',t('Bảng giá','Price list')],['docs',t('Tài liệu','Documents')],['service',t('Hỗ trợ','Service')]]
   if(enabled('insights'))tabs.push(['forecast',t('Dự báo','Forecast')])
@@ -31,7 +35,7 @@ async function salesPage(root,top){
   const records=archived?await readAll('sales_summary',{archived:true}):all
   if(!root.isConnected)return
   const waiting=all.filter(r=>r.kind==='ticket'&&r.status!=='resolved'&&(!selected||r.customer_ref===selected.ref)).length
-  if(waiting)strip.querySelector('#tab-service').append(node('small',waiting))
+  if(waiting){strip.querySelector('#tab-service').append(node('small',waiting));slShowTab(strip)}
   const scope=records.filter(r=>!selected||r.customer_ref===selected.ref)
   const of=kind=>scope.filter(r=>r.kind===kind)
   const child=(r,kind)=>all.find(c=>c.parent_ref===r.ref&&c.kind===kind&&!['declined','cancelled'].includes(c.status))
@@ -173,7 +177,7 @@ async function salesPage(root,top){
   const open=r=>slOpen(s,r,document.activeElement)
   const controls=r=>{
     const [first,...rest]=actions(r)
-    return group('sl-row-actions',first&&button(first[0],first[1]),rest.length&&uiMenu(t('Thao tác khác: ','More actions: ')+r.name,rest))
+    return group('sl-row-actions',first&&opsAct('sale-act',r.ref,first[0],button(first[0],first[1])),rest.length&&opsMenu('sale-act',r.ref,t('Thao tác khác: ','More actions: ')+r.name,rest))
   }
   const closeText=r=>closed(r)?label(r)+' '+slDate(r.updated_at):!r.expected_close_on?t('Chưa có ngày dự kiến','No expected date')
     :(r.expected_close_on<bDay()?t('Quá ngày dự kiến ','Past expected date '):t('Dự kiến ','Expected '))+slDate(r.expected_close_on)
@@ -196,16 +200,16 @@ async function salesPage(root,top){
     const use=columns.split(' ').filter(k=>k!=='act'||write)
     return uiTable(use.map(k=>spec[k][0]),rows.map(r=>({cells:use.map(k=>spec[k][2](r)||''),open:()=>open(r),id:(r.kind==='deal'?'deal-':'sale-')+r.ref,label:r.name,tone:r.kind==='deal'&&late(r)?'attention':''})),use.map(k=>spec[k][1]).join(' '))
   }
-  const card=(title,rows,columns,right)=>uiCard(title,{flush:true,right:right||node('small',rows.length)},table(rows,columns))
+  const card=(title,rows,columns,right)=>uiCard(opsHome('sale-act',title),{flush:true,right:right||node('small',rows.length)},table(rows,columns))
   if(!archived&&write){
     if(tab==='catalog'){
       if(admin){
         barAction(button(t('+ Thêm sản phẩm','+ Add product'),product,'primary'))
         uiHead(top,{text:t('Giá mới chỉ áp dụng cho báo giá sau. Báo giá đã lập giữ nguyên.','New prices apply to later quotes only. Existing quotes keep theirs.'),actions:[
-          button(t('Tạo phiếu giảm giá','New voucher'),()=>form(t('Phiếu giảm giá','Voucher'),'vouchers_create',
-            [field('name',t('Mã phiếu','Code')),numeric('amount_vnd',t('Giá trị (đ)','Value (VND)')),date('expires_on',t('Hết hạn','Expires'))])),
-          button(t('Thêm hạng','New tier'),()=>form(t('Hạng thành viên','Loyalty tier'),'loyalty_tiers_create',
-            [fieldName(),numeric('threshold_vnd',t('Chi tiêu tối thiểu (đ)','Minimum spend (VND)'))]))]})
+          opsId('new-voucher',button(t('Tạo phiếu giảm giá','New voucher'),()=>form(t('Phiếu giảm giá','Voucher'),'vouchers_create',
+            [field('name',t('Mã phiếu','Code')),numeric('amount_vnd',t('Giá trị (đ)','Value (VND)')),date('expires_on',t('Hết hạn','Expires'))]))),
+          opsId('new-tier',button(t('Thêm hạng','New tier'),()=>form(t('Hạng thành viên','Loyalty tier'),'loyalty_tiers_create',
+            [fieldName(),numeric('threshold_vnd',t('Chi tiêu tối thiểu (đ)','Minimum spend (VND)'))])))]})
       }
     }else barAction(button(...({service:[t('+ Mở yêu cầu','+ New ticket'),()=>ticket()],docs:[t('+ Tạo tài liệu','+ New document'),documentForm]}[tab]||[t('+ Tạo cơ hội','+ New deal'),deal]),'primary'))
   }
@@ -264,7 +268,7 @@ async function salesPage(root,top){
         const state=o?chip(o):c?uiChip(t('Hợp đồng: ','Contract: ')+label(c).toLocaleLowerCase(),tone[c.status]):q?.status==='pending'?uiChip(t('Báo giá chờ khách','Quote awaiting reply'),'blue')
           :q?uiChip(t('Chờ soạn hợp đồng','Contract needed'),'amber'):null
         const when=group('sl-when '+(late(r)?'sl-late':''),icon('calendar'),node('span',closeText(r)))
-        el=group('sl-tile',group('sl-client',uiAvatar(r.customer,22),node('small',r.customer),menu.length&&uiMenu(t('Thao tác: ','Actions: ')+r.name,menu)),
+        el=group('sl-tile',group('sl-client',uiAvatar(r.customer,22),node('small',r.customer),menu.length&&opsMenu('sale-act',r.ref,t('Thao tác: ','Actions: ')+r.name,menu)),
           title,group('sl-amount',node('strong',cash(r.amount_vnd)),r.owner&&group('sl-owner',uiAvatar(r.owner,22),node('span',t('Phụ trách: ','Owner: ')+r.owner,'sr-only'))),when,state)
         el.querySelector('.sl-owner')?.setAttribute('title',r.owner)
       }

@@ -169,7 +169,11 @@ async function custPage(top,ref) {
   dirCrumb(top,'customers',item.name);top.classList.add('cust-top')
   const chips=group('dir-chips',archived?uiChip(t('Đã lưu trữ','Archived')):profile&&uiChip(crmStages[profile.stage],crmTone[profile.stage]))
   const restore=archived&&dirLead()&&(admin||item.owner_ref===me.member_ref)&&button(t('Khôi phục','Restore'),()=>change(restore,'customers_restore',{customer_ref:item.ref,expected_version:item.version}))
-  const notes=()=>openForm(t('Ghi chú nội bộ','Private notes')+' · '+item.name,[bText('notes',t('Ghi chú','Notes'),item.notes||'',false)],(v,w)=>w('customers_update',{customer_ref:item.ref,expected_version:item.version,notes:v.notes||null}))
+  const notes=()=>{
+    const text=bText('notes',t('Ghi chú','Notes'),item.notes||'',false)
+    const fresh=formFresh(item,()=>call('customers_get',{customer_ref:item.ref}),[['notes',text]])
+    openForm(t('Ghi chú nội bộ','Private notes')+' · '+item.name,[fresh.panel,text],(v,w)=>fresh.save(row=>w('customers_update',{customer_ref:item.ref,expected_version:row.version,notes:v.notes||null})))
+  }
   const note=edit&&button(t('Ghi chú','Notes'),notes);if(note){note.prepend(icon('edit'));note.classList.add('with-icon','cust-wide')}
   const files=!archived&&attachmentButton('customer',item)
   const mayStart=edit&&enabled('projects')&&teams.length,start=()=>newProject({customer_ref:item.ref})

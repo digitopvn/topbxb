@@ -248,12 +248,19 @@ const dwZoneDay=(at,zone)=>new Date(at).toLocaleDateString('sv-SE',{timeZone:zon
 const dwZoneTime=(at,zone)=>new Date(at).toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'})
 const dwWhen=(date,time)=>date?new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'numeric',year:'numeric'}).format(new Date(date))+(time?' · '+time:''):t('Chưa có hạn','No due date')
 const dwDue=row=>row.due_at?dwWhen(dwZoneDay(row.due_at,row.timezone),dwZoneTime(row.due_at,row.timezone)):dwWhen(row.due_date)
+// The instant of a wall-clock time in another zone. The second pass settles a daylight saving change.
+function dwInstant(date,time,zone){
+  const wall=Date.parse(date+'T'+time+':00Z')
+  let at=wall
+  for(let i=0;i<2;i++)at=wall-(Date.parse(dwZoneDay(at,zone)+'T'+dwZoneTime(at,zone)+':00Z')-at)
+  return new Date(at).toISOString()
+}
 // Turn one resolved request and the record just read into one typed call with before and after values.
 function dwChange(intent,row,d){
   const version={expected_version:row.version},person=d.members.find(m=>m.ref===intent.person_ref)?.name
   const base={kind:'change',intent,version:row.version}
   // Spoken times are Vietnam time. A task in another zone keeps its whole-day deadline in that zone.
-  const dueArgs=(date,time,zone)=>time?{due_at:date+'T'+time+':00+07:00'}:{due_date:date,timezone:zone}
+  const dueArgs=(date,time,zone)=>time?{due_at:date+'T'+time+':00+07:00',timezone:zone}:{due_date:date,timezone:zone}
   if(intent.type==='create'){
     const due=intent.due
     return {...base,op:'tasks_create',title:intent.title,context:row.project_name,
@@ -280,7 +287,18 @@ function dwChange(intent,row,d){
   const effect=first?[[t('Ảnh hưởng','Affects'),null,waiting.length>1?t(waiting.length+' việc khác đang chờ việc này',waiting.length+' other tasks wait for this one')
     :t('“'+first.title+'”'+(first.assignee_name?' của '+first.assignee_name:'')+' đang chờ việc này','“'+first.title+'”'+(first.assignee_name?' for '+first.assignee_name:'')+' waits for this task')]]:[]
   if(intent.type==='due'){
-    const zone=row.timezone||vnZone,time=intent.due.time||(row.due_at&&zone===vnZone?dwZoneTime(row.due_at,zone):null)
+    const zone=row.timezone||vnZone
+    if(zone!==vnZone&&(row.due_at||intent.due.time)){
+      // Spoken times are Vietnam time. A date alone keeps the hour of the task's own zone. Show both clocks.
+      const at=intent.due.time?new Date(intent.due.date+'T'+intent.due.time+':00+07:00').toISOString():dwInstant(intent.due.date,dwZoneTime(row.due_at,zone),zone)
+      const clock=(value,z)=>value?dwWhen(dwZoneDay(value,z),dwZoneTime(value,z)):dwDue(row)
+      if(at===row.due_at)return dwSay(t('Hạn của '+title+' đã là '+clock(at,vnZone)+' giờ Việt Nam.',title+' is already due '+clock(at,vnZone)+', Vietnam time.'))
+      if(row.start_on&&row.start_on>dwZoneDay(at,zone))return dwSay(t('Hạn mới sớm hơn ngày bắt đầu '+dwWhen(row.start_on)+'. Hãy mở việc để đổi cả hai ngày.','The new date is before the start, '+dwWhen(row.start_on)+'. Open the task to change both dates.'))
+      return {...task,op:'tasks_update',args:{...args,due_at:at,timezone:zone},rows:[
+        [t('Hạn chót · giờ Việt Nam','Due · Vietnam time'),clock(row.due_at,vnZone),clock(at,vnZone)],
+        [t('Hạn chót · ','Due · ')+zone,clock(row.due_at,zone),clock(at,zone)],...effect]}
+    }
+    const time=intent.due.time||(row.due_at?dwZoneTime(row.due_at,zone):null)
     const next=dwWhen(intent.due.date,time),before=dwDue(row)
     if(next===before)return dwSay(t('Hạn của '+title+' đã là '+next+'.',title+' is already due '+next+'.'))
     if(row.start_on&&row.start_on>intent.due.date)return dwSay(t('Hạn mới sớm hơn ngày bắt đầu '+dwWhen(row.start_on)+'. Hãy mở việc để đổi cả hai ngày.','The new date is before the start, '+dwWhen(row.start_on)+'. Open the task to change both dates.'))

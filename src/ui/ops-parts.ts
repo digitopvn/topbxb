@@ -1,17 +1,29 @@
 // Pieces shared by the calendar, content review, CSV and people pages.
 export const opsParts = String.raw`
-// These pages load after the shell restores focus, so they return it themselves.
+// Business pages load after the shell restores focus, so they return it themselves.
 let opsLast=null
-main.addEventListener('focusin',e=>{if(e.target.id&&e.target.matches('button,select,input,a'))opsLast={page:page(),id:e.target.id}})
+document.addEventListener('focusin',e=>{
+  if(e.target.closest('dialog')||!e.target.matches('button,select,input,a,summary'))return
+  opsLast=e.target.id?{page:page(),id:e.target.id}:null
+})
 window.addEventListener('hashchange',()=>{if(opsLast&&opsLast.page!==page())opsLast=null})
 function opsFocus(){
   const active=document.activeElement
   if(!opsLast||dialog.open||active!==document.body&&active!==main.querySelector('h1'))return
-  // "kind:ref" ids fall back to the next control of the same kind when the record has moved on.
-  const kind=opsLast.id.includes(':')&&opsLast.id.split(':')[0]+':'
-  const target=byId(opsLast.id)||kind&&main.querySelector('[id^="'+kind+'"]')||main.querySelector('h1')
+  const target=opsTarget(opsLast.id)
   target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})
 }
+// "kind:ref" ids name one record. Once that control is gone, focus rests on what opens the same record
+// or on the section heading, so another Enter can never decide a different record.
+function opsTarget(id){
+  const [kind,ref]=id.split(':'),find=selector=>main.querySelector(selector)
+  return byId(id)||ref&&(find('.ui-row-open[id$="'+ref+'"],.sl-open[id$="'+ref+'"]')||find('[data-home~="'+kind+'"]'))||find('h1')
+}
+function opsHome(kinds,text){const title=node('h2',text);title.tabIndex=-1;title.dataset.home=kinds;return title}
+function opsIcon(symbol,control){control.prepend(icon(symbol));control.classList.add('with-icon');return control}
+// Row actions carry the record and the action. The menu button is what receives focus when its form closes.
+const opsAct=(kind,ref,label,control)=>opsId(kind+':'+ref+':'+label.replace(/\s+/g,'-'),control)
+function opsMenu(kind,ref,label,items){const menu=uiMenu(label,items);menu.firstChild.id=kind+':'+ref+':more';return menu}
 const opsId=(id,control)=>{if(control)control.id=id;return control}
 const opsWrites=()=>canEdit&&me.scopes.includes('work:write')
 const opsLocale=vi?'vi-VN':'en-GB'
@@ -38,9 +50,18 @@ function opsFacts(rows){
   }
   return list
 }
-function opsMonth(value){
-  const picker=node('input');picker.type='month';picker.value=value;picker.id='month';picker.className='ops-month'
-  picker.setAttribute('aria-label',t('Tháng','Month'));picker.onchange=()=>bParam('period',picker.value)
+// Month names follow the page language. A browser month input would follow the browser instead.
+function opsMonth(value,id='month',label=t('Tháng','Month')){
+  const now=bDay().slice(0,4),year=Number(value.slice(0,4)),picker=node('select');picker.id=id;picker.className='ops-month'
+  for(let y=Math.max(now,year)+1;y>=Math.min(now,year)-2;y--){
+    const part=node('optgroup');part.label=y
+    for(let m=12;m;m--){
+      const key=y+'-'+String(m).padStart(2,'0'),text=opsMonthYear(key)
+      part.append(new Option(text[0].toUpperCase()+text.slice(1),key,false,key===value))
+    }
+    picker.append(part)
+  }
+  picker.setAttribute('aria-label',label);picker.onchange=()=>bParam('period',picker.value)
   return picker
 }
 const opsPeriod=()=>/^\d{4}-(0[1-9]|1[0-2])$/.test(params().get('period'))?params().get('period'):bDay().slice(0,7)

@@ -140,9 +140,13 @@ function start() {
   bindNavigation()
   bindQuickFinder()
   byId('notice').querySelector('button').onclick=dismissNotice
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('hashchange',e=>{
     closePanels();closeQuickFinder()
-    if(dialog.open&&!save.disabled)dialog.close()
+    if(dialog.open&&!save.disabled){
+      // Going back must not drop a draft: stay on the page and ask once.
+      if(formLeave||formChanged()&&!formArmed){history.pushState(null,'',e.oldURL);closeForm();return}
+      dialog.close()
+    }
     render()
     const control=location.hash===returnControl?.hash&&byId(returnControl.id)
     returnControl=null

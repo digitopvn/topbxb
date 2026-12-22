@@ -122,7 +122,7 @@ function dwShow(result,text){
 function dwGo(a,label){a.append(node('span',label),icon('next'));a.className='dw-go';a.onclick=dwClose;return a}
 function dwRow(row){
   const id=encodeURIComponent(row.ref)
-  const href={project:'#work?project='+id+'&view=board',customer:enabled('crm')?'#crm?customer='+id:'#customers?q='+encodeURIComponent(row.label),
+  const href={project:'#projects?project='+id,customer:'#customers?customer='+id,
     invoice:'#finance?tab=invoice&invoice='+id,person:enabled('members')&&'#team?member='+id,calendar:'#calendar'}[row.kind]
   const el=row.kind==='task'?button('',()=>dwOpenTask(row.ref)):href?link('',href):node('div')
   if(href)el.onclick=dwClose
@@ -186,7 +186,9 @@ function dwPropose(change,text){
         next=()=>({kind:'propose',intent:change.intent,read:change.op==='customers_update'?['customers_get',{customer_ref:change.args.customer_ref}]:['tasks_get',{task_ref:change.args.task_ref}]})
       }else{
         // The same key makes this button safe to press again when the answer was lost.
-        unsure=!err.code
+        // Once an answer is lost, a later refusal says nothing about the first attempt.
+        unsure||=!err.code||err.http>=500
+        if(unsure)head.querySelector('strong').textContent=t('Chưa rõ đã lưu hay chưa','Outcome unknown')
         problem.textContent=err.message;yes.disabled=edit.disabled=no.disabled=false;yes.focus()
       }
     }finally{dwBusy=false;card.removeAttribute('aria-busy')}

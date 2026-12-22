@@ -104,4 +104,5 @@ test('project activity pages newest first and never mentions a task the reader c
   assert.deepEqual([...new Set(mine.items.map((r: any) => r.title))], ['Set up'])
   assert.equal(mine.items.length, 2)
   await assert.rejects(read(other), { code: 'NOT_FOUND' })
+  await assert.rejects(read(owner, { cursor: 'unknown' }), { code: 'INVALID_CURSOR' })
 })

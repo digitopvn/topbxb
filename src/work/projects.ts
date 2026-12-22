@@ -180,6 +180,15 @@ export const projectTools = {
     async (env, a, args) => {
       const row = await getVisibleEntity(env, a, 'project', args.project_ref, false, true)
       const v = visibility(a, 'task', 't')
+      if (args.cursor) {
+        const known = await env.DB.prepare(
+          `SELECT 1 FROM contributions c JOIN tasks t ON t.org_id=c.org_id AND t.id=c.task_id
+          WHERE c.org_id=? AND c.id=? AND t.project_id=? AND ${v.sql}`,
+        )
+          .bind(a.orgId, args.cursor, row.id, ...v.params)
+          .first()
+        if (!known) throw new AppError('INVALID_CURSOR', 'Refresh the list / Hãy tải lại danh sách.', 400)
+      }
       const { results } = await env.DB.prepare(
         `SELECT c.id ref,c.task_id task_ref,t.title,c.action,c.note,c.status,c.progress,c.created_at,u.name
         FROM contributions c JOIN tasks t ON t.org_id=c.org_id AND t.id=c.task_id JOIN users u ON u.id=c.user_id

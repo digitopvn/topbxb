@@ -103,6 +103,23 @@ test('Several matches ask, and a proposal writes only through its confirmation, 
   await assert.rejects(dwCommit(change, 'another-proposal-key', write), { code: 'VERSION_CONFLICT' })
 })
 
+test('A deadline in another time zone keeps its own hour and shows both clocks', async () => {
+  const { run, state } = await office()
+  const [project] = (await run('projects_list', {})).items
+  // 09:30 in Sydney is 05:30 in Vietnam.
+  const task = await run('tasks_create', {
+    title: 'Sydney call', project_ref: project.ref, due_at: '2026-12-22T22:30:00Z', timezone: 'Australia/Sydney',
+  })
+  const propose = async (text: string) => dwChange(dwAsk(text, await state()).intent, await run('tasks_get', { task_ref: task.ref }), await state())
+  const day = await propose('Move Sydney call to 30/12')
+  assert.equal(day.args.due_at, '2026-12-29T22:30:00.000Z')
+  assert.equal(day.args.timezone, 'Australia/Sydney')
+  const timed = await propose('Move Sydney call to 30/12 08:00')
+  assert.equal(timed.args.due_at, '2026-12-30T01:00:00.000Z')
+  assert.match(timed.rows[0][2], /08:00/)
+  assert.match(timed.rows[1][2], /12:00/)
+})
+
 test('People without the right to change get an explanation, not a proposal', async () => {
   const { run, state, member } = await office()
   assert.equal(dwAsk('Hoàn tất Báo giá hoa', await state(member, false)).kind, 'say')

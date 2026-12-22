@@ -1,9 +1,9 @@
 // Cash, invoices and budget for one month, then the statement check and closing.
 export const financeMonthView = String.raw`
 async function financeMonthPage(f){
-  const {root,info,period,owner,write,meta}=f,month=p=>t('Tháng ','Month ')+Number(p.slice(5))+'/'+p.slice(0,4)
+  const {root,top,info,period,owner,write,meta}=f,month=p=>vi?'Tháng '+Number(p.slice(5))+'/'+p.slice(0,4):opsMonthYear(p)
   const shift=(p,n)=>{const [y,m]=p.split('-').map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7)}
-  const now=f.today.slice(0,7),near=[-2,-1,0].map(n=>shift(now,n)),history=[...new Set([period,...near])].sort().reverse()
+  const now=f.today.slice(0,7),history=[...new Set([period,...[-2,-1,0].map(n=>shift(now,n))])].sort().reverse()
   const [kind,ref]=(params().get('center')||'').split(':'),source={center:f.centers,project:projects}[kind]?.find(r=>r.ref===ref)
   const [view,entries,...others]=await Promise.all([source?call('finance_report',{period,[kind+'_ref']:ref}):info,
     readAll('finance_list',{kind:'cash',period}),...history.map(p=>p===period?info:call('finance_report',{period:p}))])
@@ -11,8 +11,7 @@ async function financeMonthPage(f){
   const scope=select([['',t('Mọi dự án và nơi chi','All projects and centers')],...f.centers.map(c=>['center:'+c.ref,t('Nơi chi: ','Center: ')+c.name]),
     ...projects.filter(p=>f.centers.some(c=>c.project_ref===p.ref)).map(p=>['project:'+p.ref,t('Dự án: ','Project: ')+p.name])],source?kind+':'+ref:'')
   scope.id='finance-scope';scope.setAttribute('aria-label',t('Phạm vi báo cáo','Report scope'));scope.onchange=()=>bParam('center',scope.value)
-  root.append(group('sl-tools fin-scope',uiSeg(near.map(p=>[p,t('Tháng ','Month ')+Number(p.slice(5))]),period,p=>bParam('period',p),t('Chọn nhanh tháng','Recent months'),'month'),scope,
-    info.closed||info.locked_by_later?uiChip(t('Đã khóa sổ','Closed'),'green','lock'):uiChip(t('Đang mở','Open'))))
+  top.querySelector('.ui-actions').append(scope,info.closed||info.locked_by_later?uiChip(t('Đã khóa sổ','Closed'),'green','lock'):uiChip(t('Đang mở','Open')))
   const signed=n=>(n>0?'+ ':n<0?'− ':'')+cash(Math.abs(n))
   root.append(group('sl-forecast',
     uiCard(t('Tiền thực tế','Actual cash'),{},uiFacts([[t('Tiền vào','Cash in'),cash(view.cash_in)],[t('Tiền ra','Cash out'),cash(view.cash_out)],
@@ -36,7 +35,7 @@ async function financeMonthPage(f){
   box.min=String(-Number.MAX_SAFE_INTEGER)
   const typed=node('small',t('Số có dấu: tiền vào trừ tiền ra','Signed: money in minus money out'));input.append(typed)
   const gap=node('strong','–'),gapText=node('small'),clue=group('sl-block'),why=node('small')
-  const lock=button(t('Khóa sổ ','Close ')+month(period).toLowerCase(),()=>{
+  const lock=button(t('Khóa sổ ','Close ')+(vi?month(period).toLowerCase():month(period)),()=>{
     const statement_net=Number(box.value)
     openForm(lock.textContent,[uiFacts([[t('Biến động ròng theo sao kê','Net change on the statement'),signed(statement_net)],[t('Sổ ghi nhận','Ledger'),signed(info.net)]]),
       period===now&&uiNote('amber','',t('Tháng này chưa kết thúc. Khóa sổ thì không ghi thêm được cho đến khi mở lại.','This month is not over. Nothing more can be recorded until you reopen it.')),
@@ -72,13 +71,13 @@ async function financeMonthPage(f){
   }
   const check=uiCard(t('Đối chiếu sao kê ngân hàng','Bank statement check'),{},group('fin-check',input,group('fin-figure',node('span',t('Sổ ghi nhận','Ledger')),node('strong',signed(info.net)),node('small',t('từ Tiền thực tế','from Actual cash'))),
       group('fin-figure',node('span',t('Chênh lệch','Difference')),gap,gapText)),clue,
-    group('ui-actions',button(t('Xem các dòng của tháng','View this month’s entries'),()=>bParam({tab:'cash'})),entries.length&&button(t('Tải dữ liệu đối chiếu (CSV)','Download entries (CSV)'),download)),
+    group('ui-actions',opsIcon('list',button(t('Xem các dòng của tháng','View this month’s entries'),()=>bParam({tab:'cash'}))),entries.length&&opsIcon('download',button(t('Tải dữ liệu đối chiếu (CSV)','Download entries (CSV)'),download))),
     group('fin-close',why,lock))
   gap.setAttribute('aria-live','polite')
   const past=uiCard(t('Trạng thái khóa sổ','Closing status'))
   history.forEach((p,i)=>{
     const r=others[i],text=r.closed?t('Đã khóa · sao kê ','Closed · statement ')+(r.statement_net==null?'–':signed(r.statement_net)):r.locked_by_later?t('Được bảo vệ vì tháng sau đã khóa','Protected by a later close'):t('Đang mở','Open')
-    const reopen=r.closed&&owner&&write&&button(t('Mở lại…','Reopen…'),()=>openForm(t('Mở lại ','Reopen ')+month(p).toLowerCase(),[node('p',t('Lý do được lưu cùng lịch sử khóa sổ.','The reason is kept with the closing history.')),field('reason',t('Lý do','Reason'))],
+    const reopen=r.closed&&owner&&write&&button(t('Mở lại…','Reopen…'),()=>openForm(t('Mở lại ','Reopen ')+(vi?month(p).toLowerCase():month(p)),[node('p',t('Lý do được lưu cùng lịch sử khóa sổ.','The reason is kept with the closing history.')),field('reason',t('Lý do','Reason'))],
       (v,w)=>w('finance_period_set',{period:p,expected_version:r.version,closed:false,...v}),t('Mở lại','Reopen')),'quiet')
     past.append(group('fin-line fin-period',icon(r.closed||r.locked_by_later?'lock':'calendar'),uiTwo(month(p),text),reopen&&(r.locked_by_later?node('small',t('mở tháng sau trước','reopen the later month first')):reopen)))
   })

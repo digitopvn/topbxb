@@ -17,10 +17,13 @@ function dirHash(view,update={}) {
 // A record keeps the filters of its list in the URL, so the way back restores the same results.
 function dirCrumb(top,view,name) {
   const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort'].map(key=>[key,null]))
-  const label=byId('nav-'+view).querySelector('span').textContent,back=()=>link(label,dirHash(view,clear))
+  const label=byId('nav-'+view).querySelector('span').textContent,href=dirHash(view,clear)
+  dirTrail(label,href,name)
+  const small=link(label,href);small.className='dir-back';small.prepend(icon('prev'));top.before(small)
+}
+function dirTrail(label,href,name) {
   const trail=node('nav',null,'dir-crumb');trail.setAttribute('aria-label',t('Đường dẫn','Breadcrumb'))
-  trail.append(back(),node('span','/'),node('strong',name));byId('bar-date').replaceChildren(trail)
-  const small=back();small.className='dir-back';small.prepend(icon('prev'));top.before(small)
+  trail.append(link(label,href),node('span','/'),node('strong',name));byId('bar-date').replaceChildren(trail)
   document.title=name+' · TOPBXB'
 }
 const dirFold=value=>dayFold(value).trim()

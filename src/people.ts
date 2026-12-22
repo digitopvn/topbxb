@@ -81,11 +81,14 @@ export const people: Record<string, Tool> = {
         const { results: items } = await e.DB.prepare(
           `SELECT i.email,i.role,i.expires_at,i.expires_at<=? expired,u.name invited_by
            FROM invites i LEFT JOIN users u ON u.id=i.invited_by
-           WHERE i.org_id=? ORDER BY i.expires_at DESC,i.email LIMIT 200`,
+           WHERE i.org_id=? ORDER BY i.expires_at DESC,i.email LIMIT 201`,
         )
           .bind(new Date().toISOString(), a.orgId)
           .all<{ expired: number }>()
-        return { items: items.map((row) => ({ ...row, expired: !!row.expired })) }
+        return {
+          items: items.slice(0, 200).map((row) => ({ ...row, expired: !!row.expired })),
+          truncated: items.length > 200,
+        }
       },
     ),
     scope: 'org:admin',

@@ -135,7 +135,7 @@ export const shellStyles = String.raw`
  .rail nav .ui-icon{width:20px;height:20px}
  /* More is a bottom sheet over the page. The pseudo element is its backdrop. */
  #more-trigger[aria-expanded=false]+div{display:none}
- .rail nav:has(#more-trigger[aria-expanded=true]){z-index:6}
+ .rail nav:has(#more-trigger[aria-expanded=true]){z-index:7}
  body:has(#more-trigger[aria-expanded=true]){overflow:hidden}
  .nav-more:has(#more-trigger[aria-expanded=true]):before{content:'';position:fixed;inset:0;background:var(--overlay);animation:fade var(--time) ease-out}
  #more-trigger[aria-expanded=true]+div{position:fixed;inset:auto 0 0;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;

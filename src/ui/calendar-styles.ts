@@ -19,7 +19,7 @@ export const calendarStyles = `
 .cal-legend i,.cal-item,.cal-row{--edge:var(--muted);--fill:var(--wash)}
 .cal-legend .blue,.cal-item.blue,.cal-row.blue{--edge:var(--info);--fill:var(--infosoft)}
 .cal-legend .green,.cal-item.green,.cal-row.green{--edge:var(--accent);--fill:var(--soft)}
-.cal-legend .plum,.cal-item.plum,.cal-row.plum{--edge:color-mix(in srgb,var(--info) 52%,var(--danger));--fill:color-mix(in srgb,var(--infosoft) 52%,var(--dangersoft))}
+.cal-legend .plum,.cal-item.plum,.cal-row.plum{--edge:var(--plum);--fill:var(--plumsoft)}
 .cal-grid{position:relative;display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:clip}
 .cal-day{display:grid;justify-items:center;align-content:start;gap:3px;padding:10px 4px;min-height:70px}
 .cal-day small{font-weight:600;font-size:.75rem}.cal-day strong{display:grid;place-items:center;width:34px;height:32px;font-size:1.125rem;font-weight:750}
@@ -43,7 +43,7 @@ export const calendarStyles = `
 .cal-column .cal-item strong{white-space:nowrap}.cal-all .cal-item strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .cal-item .ui-icon{position:absolute;right:5px;top:5px;width:13px;height:13px;color:var(--accent)}.cal-item.done strong{color:var(--muted)}
 .cal-item:focus-visible{z-index:4;outline-offset:0}
-@media(hover:hover){.cal-cell:not([aria-disabled],:disabled):hover{background:color-mix(in srgb,var(--wash) 55%,transparent)}.cal-item.cal-item:hover{background:color-mix(in srgb,var(--edge) 12%,var(--fill));z-index:2}}
+@media(hover:hover){.cal-item:hover small{color:var(--ink)}.cal-cell:not([aria-disabled],:disabled):hover{background:color-mix(in srgb,var(--wash) 55%,transparent)}.cal-item.cal-item:hover{background:color-mix(in srgb,var(--edge) 12%,var(--fill));z-index:2}}
 .cal-now{position:absolute;left:0;right:0;height:2px;background:var(--danger);z-index:2;pointer-events:none}
 .cal-now:before{content:'';position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
 .cal-choose{display:grid;gap:8px}.cal-choose .cal-item{min-height:var(--hit)}.cal-choose .cal-item strong{white-space:normal;font-size:.875rem}

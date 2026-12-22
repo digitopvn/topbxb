@@ -71,10 +71,10 @@ function timeShifts(view,write,owner,payOf){
     return group('ui-actions',no,yes,fix(r))
   }
   const table=(title,list,columns,cells,empty,foot)=>uiCard(title,{flush:true},list.length?uiTable(columns,list.map(r=>({cells:cells(r),tone:r.member_ref===me.member_ref&&manage?'own':''})),
-    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(244px,1.5fr)',title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
+    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(244px,1.5fr)',title.textContent||title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
   const waiting=rows.filter(r=>r.status==='pending'),done=rows.filter(r=>r.status!=='pending'),name=opsMonthName(month)
   const total=done.filter(r=>r.status==='approved').reduce((n,r)=>n+r.period_minutes,0)
-  return [table(t('Ca chờ duyệt · ','Shifts to review · ')+name,waiting,[t('Người','Person'),t('Ca làm','Shift'),t('Trong tháng','In the month'),manage?t('Quyết định','Decision'):t('Trạng thái','Status')],
+  return [table(opsHome('shift-ok shift-no',t('Ca chờ duyệt · ','Shifts to review · ')+name),waiting,[t('Người','Person'),t('Ca làm','Shift'),t('Trong tháng','In the month'),manage?t('Quyết định','Decision'):t('Trạng thái','Status')],
       r=>[person(r),span(r),length(r),decide(r)],t('Không có ca nào chờ duyệt.','No shifts to review.'),
       t('Từ chối cần lý do. Ca bị từ chối không tính lương. Ca qua nửa đêm được chia theo tháng theo giờ Việt Nam.','A rejection needs a reason. Rejected shifts are not paid. Overnight shifts are split by month in Vietnam time.')),
     table(t('Ca đã xử lý · ','Reviewed shifts · ')+t(timeHours(total)+' được duyệt',timeHours(total)+' approved'),done,[t('Người','Person'),t('Ca làm','Shift'),t('Trong tháng','In the month'),t('Kết quả','Result')],
@@ -120,12 +120,12 @@ function payUpdate(row,action){
     (v,w)=>{payLast=row.member_ref;return w('payroll_update',{...v,payroll_ref:row.ref,expected_version:row.version,action})},label)
 }
 function payPanel(person,row,{manage,month,shifts,pending,payable,owner}){
-  const title=t('Phiếu lương ','Pay statement · ')+opsMonthName(month)+' · '+person.name,time=enabled('attendance')
+  const title=opsHome('pay-act',t('Phiếu lương ','Pay statement · ')+opsMonthName(month)+' · '+person.name),time=enabled('attendance')
   const review=pending.length>0&&uiNote('amber','',t('Còn '+pending.length+' ca chờ duyệt của '+person.name+'. Duyệt hoặc từ chối hết rồi tính lương trước khi duyệt phiếu.',person.name+' has '+pending.length+' shifts to review. Approve or reject them, then recalculate before approving pay.'))
   if(!row){
     if(!manage)return uiCard(title,{},node('p',t('Phiếu lương của bạn sẽ hiện ở đây khi kỳ lương được khóa.','Your statement appears here when it is locked.')))
     return uiCard(title,{right:payChip()},review||node('p',payable.has(person.ref)?t('Các ca đã được duyệt. Bạn có thể tính lương nháp.','All shifts are reviewed. You can draft the pay.'):t('Chưa có ca nào được duyệt trong tháng này.','No approved shifts this month.')),
-      payable.has(person.ref)&&group('ui-actions',opsId('pay-act:draft',button(t('Tính lương nháp','Draft pay'),()=>payForm(null,month,payable,person.ref),'primary'))),node('small',payNote))
+      payable.has(person.ref)&&group('ui-actions',opsId('pay-act:draft:'+person.ref,button(t('Tính lương nháp','Draft pay'),()=>payForm(null,month,payable,person.ref),'primary'))),node('small',payNote))
   }
   const sign=(row.adjustment>0?'+ ':'')+cash(row.adjustment)
   const lines=opsFacts([[t('Giờ đã duyệt','Approved time'),timeMinutes(row.minutes)+' · '+timeHours(row.minutes)],[t('Đơn giá theo giờ','Hourly rate'),cash(row.hourly_rate)],
@@ -138,16 +138,16 @@ function payPanel(person,row,{manage,month,shifts,pending,payable,owner}){
   const source=list=>list.map(x=>x.ref+'@'+x.version).sort().join()
   const stale=time&&row.status!=='locked'&&!pending.length&&row.sources&&source(row.sources)!==source(shifts.filter(r=>r.member_ref===person.ref&&r.status==='approved'))
   const own=person.ref===me.member_ref&&!owner,blocked=!time||pending.length>0||stale
-  const act=(id,label,run,cls,disabled)=>{const b=opsId(id,button(label,run,cls));b.disabled=!!disabled;return b}
+  const act=(id,label,run,cls,disabled,symbol)=>{const b=opsId('pay-act:'+id+':'+row.ref,button(label,run,cls));if(symbol)opsIcon(symbol,b);b.disabled=!!disabled;return b}
   return uiCard(title,{right:payChip(row,true)},steps,lines,
     !time&&uiNote('amber','',t('Bật chấm công để đối chiếu giờ trước khi duyệt hoặc khóa.','Enable attendance to verify hours before approving or locking.')),
     row.status!=='locked'&&review,stale&&uiNote('amber','',t('Các ca đã đổi sau khi tính. Tính lại trước khi duyệt phiếu.','Shifts changed after this calculation. Recalculate before approving.')),
     own&&uiNote('','',t('Không tự duyệt phiếu lương của mình. Chủ công ty sẽ xử lý phiếu này.','You cannot approve your own pay. The owner handles this statement.')),
     row.status==='draft'&&row.reason&&node('small',t('Mở lại vì: ','Reopened because: ')+row.reason),
-    group('ui-actions',row.status==='draft'&&act('pay-act:recalc',t('Tính lại','Recalculate'),()=>payForm(row,month,payable),stale&&!pending.length?'primary':'',!time||pending.length>0),
-      !own&&row.status==='draft'&&act('pay-act:approve',t('Duyệt phiếu','Approve statement'),()=>payUpdate(row,'approve'),blocked?'':'primary',blocked),
-      !own&&row.status==='approved'&&act('pay-act:lock',t('Khóa phiếu','Lock statement'),()=>payUpdate(row,'lock'),'primary',blocked),
-      !own&&(row.status==='approved'||row.status==='locked'&&owner)&&act('pay-act:reopen',t('Mở lại','Reopen'),()=>payUpdate(row,'reopen'),'',!time)),
+    group('ui-actions',row.status==='draft'&&act('recalc',t('Tính lại','Recalculate'),()=>payForm(row,month,payable),stale&&!pending.length?'primary':'',!time||pending.length>0,'swap'),
+      !own&&row.status==='draft'&&act('approve',t('Duyệt phiếu','Approve statement'),()=>payUpdate(row,'approve'),blocked?'':'primary',blocked,'check'),
+      !own&&row.status==='approved'&&act('lock',t('Khóa phiếu','Lock statement'),()=>payUpdate(row,'lock'),'primary',blocked,'lock'),
+      !own&&(row.status==='approved'||row.status==='locked'&&owner)&&act('reopen',t('Mở lại','Reopen'),()=>payUpdate(row,'reopen'),'',!time)),
     row.status==='locked'&&!owner&&node('small',t('Chỉ chủ công ty mở lại được phiếu đã khóa.','Only the owner can reopen a locked statement.')),node('small',payNote))
 }
 `

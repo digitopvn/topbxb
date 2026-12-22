@@ -18,7 +18,8 @@ const actual = `CASE WHEN m.direction='inflow' OR (m.direction='refund' AND (i.d
 
 // Use one snapshot. Recompute historical balances from dated movements instead
 // of reusing today's paid field or today's purchase status. Read each source once:
-// SQLite 3.54 refuses a statement that expands these nested views too many times.
+// SQLite 3.54 refuses a statement that expands these nested views too many times. This one is close to
+// that limit: one more read of bills, or two of moves or cash, fails. Split it before adding a total.
 // A visible cash row always has a visible invoice, so moves can join the table itself.
 const reportSql = `, target AS (SELECT ? month,? center,? project),
   selected AS (SELECT id FROM centers,target WHERE (center IS NULL OR id=center) AND (project IS NULL OR project_id=project)),
