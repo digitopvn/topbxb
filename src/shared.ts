@@ -119,7 +119,18 @@ export async function mutate(
         409,
       )
     if (/CHECK constraint failed: ok|write_guard|UNIQUE constraint failed/i.test(String(e)))
-      throw new AppError('VERSION_CONFLICT', 'Record changed or already exists. Refresh and retry.', 409)
+      throw new AppError(
+        'VERSION_CONFLICT',
+        // A repeated number or name cannot be fixed by reloading. Other unique keys mean someone was faster.
+        /UNIQUE constraint failed:.*\.(name|reference|amount_vnd|receipt)\b/i.test(String(e))
+          ? a.locale === 'vi'
+            ? 'Đã có bản ghi dùng số, tên hoặc mã này. Hãy kiểm tra và dùng giá trị khác.'
+            : 'A record already uses this number, name or code. Check it and use another value.'
+          : a.locale === 'vi'
+            ? 'Dữ liệu đã thay đổi. Tải lại rồi thử lại.'
+            : 'This changed. Refresh and try again.',
+        409,
+      )
     throw e
   }
 }

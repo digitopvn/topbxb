@@ -9,7 +9,7 @@ function attachmentButton(kind,record,webStamp){
 
  function openFiles(event){
   event.stopPropagation()
-  const list=group('b-section'),status=node('p'),feedback=group('b-tools'),picker=node('input')
+  const list=group('file-list'),status=node('p'),feedback=group('b-tools'),picker=node('input')
   status.setAttribute('role','status');feedback.setAttribute('role','alert')
   const formats={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',txt:'text/plain',csv:'text/csv'}
   picker.type='file';picker.hidden=true;picker.accept=Object.keys(formats).map(ext=>'.'+ext).join(',')
@@ -20,18 +20,18 @@ function attachmentButton(kind,record,webStamp){
   upload.hidden=true
   const panel=group('b-detail',upload,status,feedback,policy,list)
   // Keep the original controls and submit handler so opening a file never loses a task draft.
-  const previous=dialog.open&&[byId('modal-title').textContent,[...fields.children],save.hidden?null:editor.onsubmit,save.textContent]
+  const side=dialog.classList.contains('side')
+  const previous=dialog.open&&[byId('modal-title').textContent,[...fields.children],save.hidden?null:editor.onsubmit,save.textContent,
+   {side,hint:[...byId('modal-hint').childNodes],extra:[...byId('modal-extra').childNodes],dirty:!save.hidden&&formClean!==formState()}]
   const problem=byId('problem').textContent
-  openForm(labels.files+' · '+name,[panel])
+  openForm(labels.files+' · '+name,[panel],null,saveText,{side:!!previous&&side})
   if(previous){
-   const back=e=>{
-    e.preventDefault();dialog.removeEventListener('cancel',back)
+   // Every way out of this dialog returns to the draft beneath it.
+   formLeave=()=>{
     openForm(...previous);if(previous[2])editor.onsubmit=previous[2]
     byId('problem').textContent=problem;requestAnimationFrame(()=>trigger.focus())
    }
-   cancel.textContent=t('Quay lại','Back');cancel.onclick=back
-   dialog.addEventListener('cancel',back)
-   dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',back),{once:true})
+   cancel.textContent=t('Quay lại','Back')
   }
   async function run(message,work){
    if(list.ariaBusy==='true')return
@@ -100,7 +100,7 @@ function attachmentButton(kind,record,webStamp){
     download.setAttribute('aria-label',download.textContent+' · '+caption)
     const revise=button(t('Bản mới','New version'),()=>choose(f))
     revise.setAttribute('aria-label',revise.textContent+' · '+caption)
-    list.append(bRow(f.name,version+' · '+Math.ceil(f.size/1024)+' KiB',download,f.can_version&&revise))
+    list.append(group('file-line',icon('files'),uiTwo(f.name,version+' · '+Math.ceil(f.size/1024)+' KiB'),group('ui-actions',download,f.can_version&&revise)))
    }
    if(page.next)list.append(button(t('Xem thêm','Show more'),()=>run(loading,()=>load(page.next))))
    policy.hidden=!page.can_upload||!list.childElementCount

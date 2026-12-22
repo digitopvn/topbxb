@@ -9,6 +9,7 @@ import { available, definition, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
 import { workspace } from './ui/index.js'
+import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
 
 type Context = { Bindings: Env; Variables: { actor: Actor; trace: string } }
@@ -20,7 +21,8 @@ app.use('*', async (c, next) => {
   await next()
   c.header('X-Trace-Id', trace)
   c.header('Server-Timing', 'app;dur=' + (Date.now() - start))
-  c.header('Cache-Control', 'private, no-store')
+  const font = c.req.path.startsWith('/fonts/') && c.res.ok
+  c.header('Cache-Control', font ? 'public, max-age=31536000, immutable' : 'private, no-store')
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin')
   c.header('X-Frame-Options', 'DENY')
@@ -68,6 +70,10 @@ app.get('/llms.txt', (c) => {
   )
 })
 app.get('/skills/topbxb/SKILL.md', (c) => c.text(skill))
+app.get('/fonts/:version/:file', (c) => {
+  const file = fontFile(c.req.param('version'), c.req.param('file'))
+  return file ? c.body(file, 200, { 'Content-Type': 'font/woff2' }) : c.notFound()
+})
 app.route('/', authRoutes)
 for (const path of ['/v1/*', '/mcp', '/app'])
   app.use(path, async (c, next) => {

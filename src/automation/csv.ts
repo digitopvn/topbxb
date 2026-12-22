@@ -88,8 +88,8 @@ export const csvTools: Record<string, Tool> = {
       const id = crypto.randomUUID(),
         created = new Date().toISOString()
       const batch = await prepareBatch(env, actor, a.source, a.kind, a.csv, id, created)
-      const { digest, row_count, create, skipped, errors } = batch
-      if (errors.length) return { valid: false, row_count, create, skipped, errors }
+      const { digest, row_count, create, skipped, skipped_rows, errors } = batch
+      if (errors.length) return { valid: false, row_count, create, skipped, skipped_rows, errors }
       const expires = expiration()
       await env.FILES.put(pathFor(actor.orgId, id), new TextEncoder().encode(a.csv).buffer)
       await mutate(
@@ -106,7 +106,7 @@ export const csvTools: Record<string, Tool> = {
         id,
         'imports_preview',
       )
-      return { valid: true, job_ref: id, digest, row_count, create, skipped, expires_at: expires }
+      return { valid: true, job_ref: id, digest, row_count, create, skipped, skipped_rows, expires_at: expires }
     },
   },
   imports_apply: {

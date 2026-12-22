@@ -47,6 +47,12 @@ The customer now has 5,400,000 đồng in fulfilled orders and qualifies for Gol
 - Create one contract per accepted quote. A signed contract allows one order. A cancelled pending order can be replaced under a new number. A full refund reverses fulfillment. Before cancellation or refund, finance must reconcile and void any active linked invoice.
 - Revenue totals currently fulfilled orders. It measures delivered sales independently of payment collection. The highest active threshold reached by that customer's revenue determines their tier. A refund can lower it.
 
+## Work from the deal board
+
+Open **Sales** to see deals by stage, or switch to the list. The board offers only the stage changes the service accepts. Decide a pending quote before closing its deal. Every move from the workspace asks for a short reason. Won and lost columns show the last 30 days. The list keeps every deal. Column totals add all visible deals in that column.
+
+Select a deal to see its quote, contract, order and support in one side panel, with its history. The `deal` value in the page address links to that panel and follows the viewer's own access. **Copy to send** only places the quote text on the clipboard. Nothing is sent.
+
 ## Documents and support
 
 Use `documents_create` and `documents_update` to keep private customer text. Use the [file operations](automation.md) for attachments. `sales_archive` and `sales_restore` preserve catalog items and documents. Commercial transactions keep their status history.

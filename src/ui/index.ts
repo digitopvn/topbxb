@@ -7,6 +7,8 @@ import { quickFinder } from './search.js'
 
 import { symbols, extraSymbols, glyph, iconPaths } from './icons.js'
 import { shell } from './shell.js'
+import { kit } from './kit.js'
+import { dewee } from './dewee.js'
 import { webDashboard } from './webmcp-dashboard.js'
 import { webCatalogTools } from './webmcp-catalog.js'
 import { webOutput } from './webmcp-output.js'
@@ -70,35 +72,41 @@ export function workspace(locale: 'vi' | 'en'): string {
     <a class="skip" href="#main">${vi ? 'Đến nội dung chính' : 'Skip to content'}</a>
     <aside class="rail">
       <a class="brand" href="#work" aria-label="TOPBXB"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h28v7H18v21h-7V8H1zM1 12h6v12H1zm22 0h6v12h-6z"/></svg><strong>TOPBXB</strong></a>
-      <a class="org" href="/organizations?manage=1" title="${switchLabel}">${glyph('customers')}<span id="company">${vi ? 'Công ty' : 'Organization'}</span>${glyph('swap')}</a>
-      <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}" aria-keyshortcuts="Control+K Meta+K" disabled>${glyph('search')}<span>${finderLabel}</span><kbd>Ctrl K</kbd></button>
+      <a class="org" href="/organizations?manage=1" title="${switchLabel}"><span id="org-mark"></span><span class="org-copy"><strong id="company">${vi ? 'Công ty' : 'Organization'}</strong><small id="org-role"></small></span>${glyph('swap')}</a>
       <nav aria-label="${vi ? 'Điều hướng' : 'Navigation'}">
-        <div class="nav-group nav-primary"><p class="nav-label">${vi ? 'Không gian làm việc' : 'Workspace'}</p>${navLinks(symbols)}</div>
+        <div class="nav-group nav-primary">${navLinks(symbols)}</div>
         <div class="nav-more">
           <button type="button" id="more-trigger" aria-expanded="false" aria-controls="nav-more-list">${glyph('more')}<span>${pages.more}</span></button>
           <div class="nav-group nav-more-list" id="nav-more-list"><p class="nav-label">${more}</p>${navLinks(extraSymbols)}</div>
         </div>
       </nav>
       <footer>
-        <div id="desktop-appearance"></div>
-        <button type="button" id="account-link" aria-expanded="false" aria-controls="account-panel" aria-label="${account}" disabled><span id="account-avatar" class="avatar"></span><span class="account-copy"><strong id="account"></strong><small id="account-role"></small></span>${glyph('swap')}</button>
+        <a id="rail-reminder" href="#settings" hidden>${glyph('bell')}<span><strong>${vi ? 'Nhắc việc riêng' : 'Private reminders'}</strong><small id="rail-reminder-state"></small></span></a>
+        <button type="button" id="account-link" aria-expanded="false" aria-controls="account-panel" aria-label="${account}" disabled><span id="account-avatar" class="avatar"></span><span class="account-copy"><strong id="account"></strong><small id="account-role"></small></span>${glyph('dots')}</button>
         <section id="account-panel" aria-label="${account}" hidden>
           <div class="profile"><strong id="profile-name"></strong><small id="profile-context"></small></div>
           <div id="compact-appearance"></div>
-          <a href="/organizations?manage=1">${glyph('customers')}${switchLabel}</a>
+          <a href="/organizations?manage=1">${glyph('building')}${switchLabel}</a>
           <a id="lang" href="?lang=${vi ? 'en' : 'vi'}" lang="${vi ? 'en' : 'vi'}">${glyph('language')}${lang}</a>
           <a href="#settings">${glyph('settings')}${pages.settings}</a>
           <form method="post" action="/logout"><button>${glyph('logout')}${vi ? 'Đăng xuất' : 'Sign out'}</button></form>
         </section>
       </footer>
     </aside>
+    <div class="stage">
+    <header class="bar"><span class="date">${glyph('calendar')}<span id="bar-date"></span></span>
+      <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}" aria-keyshortcuts="Control+K Meta+K" disabled>${glyph('search')}<span>${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}</span><kbd>Ctrl K</kbd></button>
+      <button type="button" id="dewee-trigger" aria-label="${vi ? 'Hỏi Dewee' : 'Ask Dewee'}" aria-haspopup="dialog" hidden>${glyph('spark')}<span>${vi ? 'Hỏi Dewee' : 'Ask Dewee'}</span></button>
+      <div id="bar-actions"></div>
+    </header>
     <main id="main" tabindex="-1" aria-busy="true"><div class="skeleton" role="status"><span class="sr-only">${loading}</span><div></div><div></div><div></div><div></div><div></div><div></div></div></main>
+    </div>
     <noscript>${vi ? 'Hãy bật JavaScript để quản lý công việc.' : 'Enable JavaScript to manage your work.'}</noscript>
-    <dialog aria-labelledby="modal-title"><form id="edit"><h2 id="modal-title"></h2>
+    <dialog aria-labelledby="modal-title"><form id="edit"><header class="modal-head"><div><h2 id="modal-title"></h2><p id="modal-hint"></p></div><button type="button" id="modal-close" aria-label="${close}">${glyph('close')}</button></header>
       <div id="fields"></div><p id="problem" tabindex="-1" role="alert"></p>
-      <div class="actions"><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
+      <div class="actions"><div id="modal-extra"></div><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
     </form></dialog><div id="notice" hidden><span role="status" aria-atomic="true" id="notice-text"></span><button type="button" aria-label="${close}">${glyph('close')}</button></div>
-    <dialog id="finder" aria-labelledby="finder-title"><form id="finder-form"><div class="finder-heading"><div><small>${vi ? 'Điều hướng nhanh' : 'Quick navigation'}</small><h2 id="finder-title">${finderLabel}</h2></div><button type="button" id="finder-close" aria-label="${vi ? 'Đóng tìm nhanh' : 'Close quick finder'}">${glyph('close')}</button></div><label class="finder-input-wrap"><span class="sr-only">${finderLabel}</span>${glyph('search')}<input id="finder-input" type="search" role="combobox" autocomplete="off" placeholder="${vi ? 'Tìm trang, công việc hoặc người…' : 'Find a page, task or person…'}" aria-controls="finder-results" aria-autocomplete="list" aria-expanded="false"></label><div id="finder-results" role="listbox" aria-label="${vi ? 'Kết quả tìm nhanh' : 'Quick finder results'}"></div><p id="finder-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><p class="finder-hint"><kbd>↑</kbd><kbd>↓</kbd> ${vi ? 'di chuyển' : 'move'} <kbd>Enter</kbd> ${vi ? 'mở' : 'open'} <kbd>Esc</kbd> ${vi ? 'đóng' : 'close'}</p></form></dialog>
-    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()</script>
+    <dialog id="finder" aria-labelledby="finder-title"><form id="finder-form"><div class="finder-heading"><div><small>${vi ? 'Điều hướng nhanh' : 'Quick navigation'}<span id="finder-org"></span></small><h2 id="finder-title">${finderLabel}</h2></div><button type="button" id="finder-close" aria-label="${vi ? 'Đóng tìm nhanh' : 'Close quick finder'}">${glyph('close')}</button></div><label class="finder-input-wrap"><span class="sr-only">${finderLabel}</span>${glyph('search')}<input id="finder-input" type="search" role="combobox" autocomplete="off" placeholder="${vi ? 'Tìm trang, công việc hoặc người…' : 'Find a page, task or person…'}" aria-controls="finder-results" aria-autocomplete="list" aria-expanded="false"><span id="finder-status" role="status" aria-live="polite" aria-atomic="true"></span></label><div id="finder-results" role="listbox" aria-label="${vi ? 'Kết quả tìm nhanh' : 'Quick finder results'}"></div><p class="finder-hint"><kbd>↑</kbd><kbd>↓</kbd> ${vi ? 'di chuyển' : 'move'} <kbd>Enter</kbd> ${vi ? 'mở' : 'open'} <kbd>Esc</kbd> ${vi ? 'đóng' : 'close'}<span class="finder-scope">${vi ? 'Chỉ hiện mục bạn được phép' : 'Only what you can access'}</span></p></form></dialog>
+    <script>(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()</script>
     </body></html>`
 }

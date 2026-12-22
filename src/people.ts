@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AppError, isEnabled, mutate, type Tool } from './shared.js'
+import { AppError, assertAdmin, isEnabled, mutate, type Tool } from './shared.js'
 import { admin, assigneeCanWork, denied, local, member, normalize, team, visibility } from './work/access.js'
 import { ref, tool } from './work/core.js'
 import { sendEmail } from './email.js'
@@ -70,6 +70,29 @@ export const people: Record<string, Tool> = {
       return { sent: true, expires_at: expires }
     },
   ),
+  members_invites: {
+    ...tool(
+      'members',
+      'List invitations nobody has accepted yet, as an administrator. Read the expiry before resending one.',
+      {},
+      false,
+      async (e, a) => {
+        assertAdmin(a)
+        const { results: items } = await e.DB.prepare(
+          `SELECT i.email,i.role,i.expires_at,i.expires_at<=? expired,u.name invited_by
+           FROM invites i LEFT JOIN users u ON u.id=i.invited_by
+           WHERE i.org_id=? ORDER BY i.expires_at DESC,i.email LIMIT 201`,
+        )
+          .bind(new Date().toISOString(), a.orgId)
+          .all<{ expired: number }>()
+        return {
+          items: items.slice(0, 200).map((row) => ({ ...row, expired: !!row.expired })),
+          truncated: items.length > 200,
+        }
+      },
+    ),
+    scope: 'org:admin',
+  },
   members_cancel_invite: manage(
     'members',
     'Withdraw a pending invitation.',

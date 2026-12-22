@@ -4,20 +4,38 @@ const compactNav=matchMedia('(max-width:880px)')
 const moreButton=byId('more-trigger'), accountButton=byId('account-link'), profile=byId('account-panel')
 const themeKey='topbxb.theme', root=document.documentElement
 let panelOwner
+const modeLabels={light:t('Sáng','Light'),dark:t('Tối','Dark'),system:t('Hệ thống','System')}
 function syncProfile(){
-  const company=byId('company')
-  company.textContent=me.organization
-  const org=company.parentElement
+  byId('company').textContent=me.organization
+  document.querySelector('.sheet-org').textContent=me.organization
+  byId('org-role').textContent=roles[me.role]||me.role
+  byId('org-mark').replaceChildren(uiAvatar(me.organization,30))
+  const org=byId('company').closest('a')
   org.title=t('Đổi công ty','Switch organization')+' · '+me.organization
   org.setAttribute('aria-label',org.title)
+  byId('account-avatar').replaceChildren(uiAvatar(me.name,32))
   accountButton.disabled=false
   accountButton.setAttribute('aria-label',t('Tài khoản','Account')+' · '+me.name)
   byId('profile-name').textContent=me.name
   byId('profile-context').textContent=(roles[me.role]||me.role)+' · '+me.organization
+  syncAppearance(root.dataset.theme)
+}
+// Counts and the reminder card repeat what the signed-in person can already open.
+function syncRail(){
+  const due=tasks.filter(r=>r.open&&r.assignee_ref===me.member_ref&&(r.overdue||dueToday(r))).length
+  const work=byId('nav-work')
+  if(due){work.dataset.count=due;work.setAttribute('aria-label',work.textContent.trim()+', '+due+t(' việc của bạn cần xong',' of your tasks due'))}
+  else{delete work.dataset.count;work.removeAttribute('aria-label')}
+  const card=byId('rail-reminder'),plan=schedule?.schedule
+  card.hidden=!schedule||!canEdit
+  if(card.hidden)return
+  const via=channelLabel[schedule.destination?.effective]
+  byId('rail-reminder-state').textContent=schedule.active&&plan?plan.brief_at+t(' mỗi sáng',' every morning')+(via&&schedule.destination.effective!=='unavailable'?t(' qua ',' by ')+via:''):plan?t('Đang tạm dừng','Paused'):t('Chưa bật','Off')
 }
 function syncAppearance(value){
   const mode=['dark','light'].includes(value)?value:'system'
   root.dataset.theme=mode
+  byId('account-role').textContent=(vi?'Tiếng Việt':'English')+' · '+modeLabels[mode]
   for(const b of document.querySelectorAll('button[data-mode]')){
     const active=b.dataset.mode===mode
     b.setAttribute('aria-checked',String(active));b.tabIndex=active?0:-1
@@ -48,6 +66,22 @@ function appearanceControls(){
   }
   return controls
 }
+// On a phone the operations links open as a bottom sheet with the same appearance, organization and language choices.
+function buildMoreSheet(){
+  const sheet=byId('nav-more-list')
+  const about={calendar:t('Lịch hẹn và nội dung','Appointments and content'),crm:t('Hẹn gọi lại, lịch sử','Follow-ups and history'),sales:t('Cơ hội, báo giá, đơn hàng','Deals, quotes and orders'),
+    finance:t('Thu chi, hóa đơn','Cash and invoices'),people:t('Chấm công, mục tiêu','Attendance and goals'),settings:t('Tính năng, nhắc việc','Features and reminders')}
+  for(const [key,text] of Object.entries(about))byId('nav-'+key).dataset.about=text
+  const shut=button('',()=>closePanels(true))
+  shut.append(icon('close'));shut.setAttribute('aria-label',t('Đóng','Close'))
+  const org=link('','/organizations?manage=1'),lang=button('',()=>byId('lang').click(),'sheet-row')
+  org.className='sheet-row';org.append(icon('swap'),node('span',t('Đổi công ty','Switch organization')),node('small',null,'sheet-org'))
+  lang.lang=vi?'en':'vi';lang.append(icon('language'),node('span',vi?'English':'Tiếng Việt'))
+  sheet.prepend(group('sheet-head',node('h2',t('Nghiệp vụ','Operations')),shut))
+  sheet.append(group('sheet-foot',node('small',t('Giao diện','Appearance')),appearanceControls(),org,lang))
+  // A press on the backdrop lands on the wrapper that draws it.
+  sheet.parentElement.addEventListener('click',e=>{if(e.target===sheet.parentElement)closePanels(true)})
+}
 function closePanels(restore=false){
   const trigger=panelOwner
   panelOwner=null
@@ -69,11 +103,18 @@ function togglePanel(trigger){
   selected?.focus({preventScroll:true})
 }
 function bindNavigation(){
-  byId('desktop-appearance').append(appearanceControls())
   byId('compact-appearance').append(appearanceControls())
+  buildMoreSheet()
   if(/Mac|iPhone|iPad/.test(navigator.platform))finderTrigger.querySelector('kbd').textContent='⌘ K'
   for(const trigger of [accountButton,moreButton])trigger.onclick=()=>togglePanel(trigger)
-  compactNav.addEventListener('change',()=>closePanels())
+  // Keep keyboard order equal to the visual order, which differs between the rail and the phone bar.
+  const placeBar=()=>{
+    const bar=document.querySelector('.bar'),rail=document.querySelector('.rail'),footer=rail.querySelector('footer')
+    if(compactNav.matches)rail.querySelector('.org').after(bar,footer)
+    else{document.querySelector('.stage').prepend(bar);rail.append(footer)}
+  }
+  placeBar()
+  compactNav.addEventListener('change',()=>{closePanels();placeBar()})
   document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()}
   document.addEventListener('click',e=>{
     if(panelOwner&&(e.target.closest('a')||!panelOwner.parentElement.contains(e.target)))closePanels()
@@ -99,9 +140,13 @@ function start() {
   bindNavigation()
   bindQuickFinder()
   byId('notice').querySelector('button').onclick=dismissNotice
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('hashchange',e=>{
     closePanels();closeQuickFinder()
-    if(dialog.open&&!save.disabled)dialog.close()
+    if(dialog.open&&!save.disabled){
+      // Going back must not drop a draft: stay on the page and ask once.
+      if(formLeave||formChanged()&&!formArmed){history.pushState(null,'',e.oldURL);closeForm();return}
+      dialog.close()
+    }
     render()
     const control=location.hash===returnControl?.hash&&byId(returnControl.id)
     returnControl=null

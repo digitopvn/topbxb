@@ -20,6 +20,12 @@ Use `customers_find`, `projects_list` or `tasks_find` with `q`. Lists default to
 
 Customers may be companies or individuals. Duplicate suggestions compare visible names, phone numbers and email addresses. Records remain separate. Share an existing contact across customers by passing its `contact_ref` to `customers_add_contact`. Projects support `event` and `social` starter templates of five tasks each. Omit `template` for an empty project.
 
+## Project and customer pages
+
+In the workspace, `#projects?project=REF` opens one project and `#customers?customer=REF` opens one customer. The tabs and list filters stay in the URL. A project page shows visible tasks, the brief, files, activity and, for administrators, access rules. `projects_activity` returns recent updates newest first and leaves out tasks the reader cannot see. Saving a brief that changed in the meantime shows the saved text beside the draft before replacing it.
+
+The New project form previews the starter tasks. With every task kept and no assignee or due date, the project and its tasks are saved together. Otherwise each task is added after the project. If one fails, the form says how many were added and continues from there on retry.
+
 ## Ownership and access
 
 Owners and admins manage records in one organization. Leads manage their teams' projects and their own customer records. A member sees their team's projects and the work assigned or shared with them. Assignees and collaborators can report progress, comment, complete and reopen their tasks. A viewer needs an explicit share. Admins manage shares through `access_inspect`, `access_grant` and `access_revoke`. A grant names `kind`, `ref`, `subject_type` (`user` or `team`), `subject_ref`, `effect` (`allow` or `deny`) and `expected_version`. Explicit denial takes priority. Removing an explicit rule leaves role and team permissions in place.
@@ -45,7 +51,11 @@ Each item includes the project, owner label, a next step and the visible open pr
 
 ## Today and department queues
 
-The [Today workspace](../../src/ui/work-queue.ts) keeps the existing task list, board and timeline. It loads the selected queue on demand. Pausing tasks leaves authorized customer, content and finance views reachable. `my_day` keeps its task-only response.
+The [Today workspace](../../src/ui/day-work.ts) opens on the requester's next deadline, the day's schedule and up to three tasks that need attention, all counted from tasks they can see. Calendar, brief and customer data load separately. A paused or failing source shows its own message and leaves the task list usable.
+
+The list, board and timeline show the same filtered tasks. Moving a card, ticking a task or setting a date on the timeline is an ordinary `tasks_update` with the version on screen. A stale version changes nothing and reloads the latest one. Undo after completing a task restores its previous status, progress and blocker through `tasks_update`, since `tasks_reopen` starts again at 0%. Undo fails with a message once someone else has changed the task.
+
+[Department queues](../../src/ui/work-queue.ts) sit in tabs above the task list and load on demand. Pausing tasks leaves authorized customer, content and finance views reachable. `my_day` keeps its task-only response.
 
 | Private read | What the agent can do next |
 | --- | --- |
@@ -63,4 +73,8 @@ The list previews up to four inputs and four dependents per row. A single-task r
 
 After a version conflict, fetch `tasks_get` again. Keep the intended changes and show any conflicting fields. Never replay a new edit with the old key. The web editor retains a draft in the open dialog and asks the editor to review or use the current version before saving. Closing the dialog discards the draft.
 
+Customer details, care details, next step, project details and the project brief recover the same way. After a conflict the form reads the latest record, takes the new value in fields the editor left alone, keeps the draft in the others, lists what changed, and saves on the next press with the version it just read.
+
 `members_reassign` transfers open tasks and active customer ownership together. A denial on any affected record for the acting administrator or new owner stops the handoff. Archived customers stay put. Removing a membership checks open ownership again at commit.
+
+The offboarding form in **Team** lists open tasks and customers and requires a receiver for each one. One receiver without a note uses `members_reassign` in a single step. Several receivers use `tasks_assign` and `customers_update` item by item. Access is removed last, after an explicit confirmation. If anything still needs an owner, nobody is removed and the form asks who takes the rest. Administrators can review pending invitations with `members_invites` and withdraw one with `members_cancel_invite`.

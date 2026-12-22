@@ -10,6 +10,8 @@ In a private conversation, ask “What is overdue or due in the next seven days?
 
 `receivable` and `payable` are separate whole-VND totals for all visible matches before pagination. The `through` field gives the last due date included. Pass `next_cursor` as `cursor` with the same filters until it is null. Each page checks current access and balances. If the cursor is stale, start again without it.
 
+In the workspace, **Finance** opens on **Action needed**. It lists the same invoices beside purchase requests awaiting approval and this month's spending by center. An administrator sees why a request over the limit needs the owner. The service checks the limit again on approval.
+
 ## Record a month
 
 1. Create a cost center with `cost_centers_create`. Optionally select a project by name. Use `vendors_create` for suppliers or partners. Link a company using `customer_ref`. Changing contact or terms through `vendors_update` preserves the terms version on existing purchases.
@@ -30,6 +32,8 @@ Use `finance_report` for a calendar month such as `2026-12`. The default month f
 - `billed_in` and `billed_out` count invoices dated in the month that were still valid at month end. `voided_in` and `voided_out` show the value of invoices voided during that month. `receivable` and `payable` are cumulative unpaid balances at month end. Later receipts do not change an earlier month's balances.
 - `remaining` is the monthly budget less net expenses. `committed` is the unpaid part of all approved, uncancelled purchases at month end, including earlier commitments. `uncommitted` subtracts those commitments from the remaining budget. Do not subtract supplier bills again.
 - Pass the statement's signed net change as `statement_net`. A positive `difference` means the recorded net exceeds the statement. Inspect individual sources with `finance_list`, filtering by document number or original month. Lists show current versions. For supporting data, save the CLI JSON pages through the final null cursor, including earlier documents for carried balances.
+
+The workspace shows these blocks under **Monthly report**, compares the statement as you type and suggests entries that could explain a difference. It can save the month's entries as CSV on your device. A project or center filter hides the statement check, because closing covers the whole organization.
 
 An owner closes the whole organization with `finance_period_set` after the signed total agrees. A close protects that month and all earlier activity. Reopen the most recent closed month first with its version and reason. Check the [live tool catalog](../../src/catalog.ts) for all fields, use unique request keys for writes and reuse the same key on an identical retry.
 

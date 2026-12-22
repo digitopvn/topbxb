@@ -47,6 +47,7 @@ test('a full lead batch starts each journey once and preserves customer referenc
   assert.equal((await apply(job)).skipped, 25)
   const mixed = await preview([rows[0], lead(25)])
   assert.equal(mixed.skipped, 1)
+  assert.deepEqual(mixed.skipped_rows, [2])
   assert.equal((await apply(mixed)).created, 1)
   const report = await run('crm_overview', { source: 'Hội chợ', stage: 'new' }, member)
   assert.equal(report.conversion.leads, 26)

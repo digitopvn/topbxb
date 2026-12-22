@@ -2,8 +2,8 @@ import { html } from 'hono/html'
 import { z } from 'zod'
 import { AppError, mutate, type Actor, type Env, type Tool } from '../shared.js'
 import { authenticate } from './identity.js'
-import { permissionName } from './views.js'
-import { page, translate, type AuthContext } from './page.js'
+import { frame, initials, permissionName } from './views.js'
+import { symbol, translate, type AuthContext } from './page.js'
 
 type Grant = { connection_ref: string; client: string; scopes: string; callbacks: string; granted_at: string }
 
@@ -69,35 +69,66 @@ export async function connections(c: AuthContext) {
     .bind(actor.orgId)
     .first<string>('name')
   const grants = await list(c.env, actor)
-  return page(
+  const title = t('Ứng dụng đã kết nối', 'Connected apps')
+  return frame(
     c,
-    t('Kết nối của tôi', 'My connections'),
-    html` <p>${actor.email} · ${company}</p>
+    title,
+    actor.email,
+    html`<div class="intro">
+        <h1 id="title">${title}</h1>
+        <p>
+          <bdi>${company}</bdi> ·
+          ${t('Mỗi kết nối chỉ dùng cho công ty này và không vượt quá quyền của bạn.', 'Each connection works only with this company and never exceeds your own permissions.')}
+        </p>
+      </div>
       ${
         grants.length
           ? grants.map(
               (g) =>
-                html`<hr />
-                  <p><strong>${g.client}</strong><br />${g.destinations.join(', ')}</p>
-                  <p class="connection-date">
-                    ${t('Đã kết nối', 'Connected')} ·
-                    ${new Date(g.granted_at).toLocaleString(t('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'medium' })}
-                    (UTC+7)
-                  </p>
-                  <details class="connection-grant">
-                    <summary>${t('Xem quyền đã cấp', 'Show permissions')}</summary>
+                html`<section class="card grant">
+                  <div class="title">
+                    <span class="mark" aria-hidden="true">${initials(g.client)}</span>
+                    <div class="copy">
+                      <h2>${g.client}</h2>
+                      <small>${g.destinations.join(', ')}</small>
+                      <small>
+                        ${t('Đã kết nối', 'Connected')} ·
+                        ${new Date(g.granted_at).toLocaleString(t('vi-VN', 'en-GB'), { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'medium' })}
+                        (UTC+7)
+                      </small>
+                    </div>
+                  </div>
+                  <details>
+                    <summary>
+                      ${t('Xem quyền đã cấp', 'Show permissions')} (${g.scopes.length})${symbol('down')}
+                    </summary>
                     <ul>
                       ${g.scopes.map((s) => html`<li>${permissionName(c, s)}</li>`)}
                     </ul>
                   </details>
-                  <form method="post">
-                    <button class="alt" name="connection_ref" value="${g.connection_ref}">
-                      ${t('Ngắt kết nối', 'Disconnect')} ${g.client}
-                    </button>
-                  </form>`,
+                  <details>
+                    <summary class="danger">${t('Ngắt kết nối', 'Disconnect')}${symbol('down')}</summary>
+                    <form method="post">
+                      <p>
+                        ${t('Ứng dụng mất quyền truy cập ngay. Muốn dùng lại, bạn phải cho phép từ đầu.', 'The app loses access immediately. You will have to approve it again to use it.')}
+                      </p>
+                      <button class="danger" name="connection_ref" value="${g.connection_ref}">
+                        ${t('Ngắt kết nối', 'Disconnect')} ${g.client}
+                      </button>
+                    </form>
+                  </details>
+                </section>`,
             )
-          : html`<p>${t('Bạn chưa kết nối ứng dụng nào.', 'No apps connected yet.')}</p>`
+          : html`<section class="card empty">
+              <h2>${t('Bạn chưa kết nối ứng dụng nào', 'No apps connected yet')}</h2>
+              <p>
+                ${t('Kết nối bắt đầu từ trợ lý hoặc ứng dụng của bạn, rồi quay lại đây để xem và thu hồi.', 'Start a connection from your assistant or app, then return here to review or revoke it.')}
+              </p>
+            </section>`
       }
-      <p><a href="/app">${t('Về công việc của tôi', 'Back to my work')}</a></p>`,
+      <div class="foot">
+        <a href="/app">${t('Về công việc của tôi', 'Back to my work')}</a>
+        <a href="/organizations?manage=1">${t('Đổi công ty', 'Switch company')}</a>
+      </div>`,
   )
 }

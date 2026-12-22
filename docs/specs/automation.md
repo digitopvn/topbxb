@@ -6,7 +6,7 @@
 
 Run [the scheduler](../../src/automation/scheduler.ts) every minute and keep one active installation when moving data between machines. Email reminders need the configured [mail transport](../../src/email.ts); private chat reminders additionally need a verified, approved route. Reminders are off until the member starts them with `schedules_set` using `work:write`. In a private conversation, the agent should read `schedules_list` and `delivery_targets_list`, let the member choose a destination, then set the schedule. Empty arguments select the Vietnam workweek with a morning brief at 08:30 and quiet hours from 18:30 to 08:00. Use `schedules_workday` to include a weekend event. Timed tasks qualify in the two hours before the deadline and once overdue. An all-day task becomes overdue on the next calendar day in its own time zone.
 
-The member chooses email or one currently approved private chat route with `delivery_targets_choose`. Use `reminders_snooze` for one task and `schedules_pause` to opt out for one person; an administrator can use the organization's `schedules` feature switch for everyone. Inspect your own `deliveries_status` with `work:read`. An accepted message has a gateway or email transport receipt; it does not prove that the recipient read it. Reconcile unknown outcomes with the provider before sending again.
+The member chooses email or one currently approved private chat route with `delivery_targets_choose`. Use `reminders_snooze` for one task and `schedules_pause` to opt out for one person; an administrator can use the organization's `schedules` feature switch for everyone. Inspect your own `deliveries_status` with `work:read`, or the recent list in **Settings**. An accepted message has a gateway or email transport receipt; it does not prove that the recipient read it. Reconcile unknown outcomes with the provider before sending again.
 
 ### Reply to a reminder
 
@@ -70,11 +70,18 @@ Open **Files** on a customer, project or task. `files_list` returns `can_upload`
 
 ## Import and reconcile
 
-Use **Import / export CSV** in Customers or Customer care. Choose a stable source name, download the header template, check the preview totals, then confirm once. Reuse the source when continuing the same import. The export includes fields for review and has a different schema from the template.
+Use **Import / export CSV** in Customers or Customer care. The dialog has four steps, and nothing is written before the last one.
+
+1. **Choose a file.** Keep the same source name when continuing an import. Commas, semicolons and tabs are accepted. Customers, leads and members take up to 100 rows, which the dialog sends in batches of 25. Other kinds take 25.
+2. **Match columns.** Common Vietnamese and English headings are matched for you. The server still receives the template columns.
+3. **Preview.** The dialog counts new rows, rows already imported from this source and rows to fix. Rows the server refuses are set aside and can be downloaded with the reason. The rest are checked again.
+4. **Apply.** Each batch keeps one idempotency key. After a lost response, **Check and continue** reads `jobs_get` before any retry. Reopening the dialog in the same browser tab offers the same check.
+
+Rows are recognized by `external_id` within a source, not by phone number or email. The export includes fields for review and has a different schema from the template.
 
 Only owners or admins with `org:admin` can import or export. Back up live data before a batch. Use `imports_template` for each [CSV format](../../src/automation/csv-rows.ts) in order. Members become pending member invitations without outgoing email. Invitees must sign in before receiving assignments. Create teams separately.
 
-Pass `kind`, a stable `source` and UTF-8 `csv` to `imports_preview` privately, up to 25 data rows per batch. Keep each `external_id` unique within the source and kind. Leads and customers share the same keys. A reference such as `@p1` selects a previously imported project from that source. Put parents above subtasks. Check row errors and counts before passing the returned `job_ref` and `digest` to `imports_apply` within one hour. Replaying identical rows skips them. Changed source rows need reconciliation. Use `jobs_get` to inspect counts and `jobs_cancel` for an unapplied preview. Applied batches retain their source mapping for reconciliation. There is no automatic rollback.
+Pass `kind`, a stable `source` and UTF-8 `csv` to `imports_preview` privately, up to 25 data rows per batch. Keep each `external_id` unique within the source and kind. Leads and customers share the same keys. A reference such as `@p1` selects a previously imported project from that source. Put parents above subtasks. `skipped_rows` lists the file rows that were already imported. Check row errors and counts before passing the returned `job_ref` and `digest` to `imports_apply` within one hour. Replaying identical rows skips them. Changed source rows need reconciliation. Use `jobs_get` to inspect counts and `jobs_cancel` for an unapplied preview. Applied batches retain their source mapping for reconciliation. There is no automatic rollback.
 
 For prospects, choose `kind` **leads** with both `crm` and `customers` enabled. The lead template adds two columns to the existing customer template. Enter the acquisition channel in `lead_source` (defaults to `direct`) and an optional follow-up date in `next_on` (YYYY-MM-DD). Put the planned action in `next_step`. Keep the batch `source` stable even if the acquisition channel changes.
 

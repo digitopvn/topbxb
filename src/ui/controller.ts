@@ -3,8 +3,8 @@ export const controller = String.raw`
 const byId = id=>document.getElementById(id), main=byId('main'), dialog=document.querySelector('dialog[aria-labelledby="modal-title"]')
 const vi=document.documentElement.lang==='vi', t=(vn,en)=>vi?vn:en
 const statuses={
-  todo:t('Chờ làm','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
-  done:t('Hoàn tất','Done'),cancelled:t('Đã hủy','Cancelled')
+  todo:t('Chưa bắt đầu','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
+  done:t('Đã xong','Done'),cancelled:t('Đã hủy','Cancelled')
 }
 const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
   member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
@@ -45,17 +45,22 @@ function button(label,action,cls='') {
   if(add){el.prepend(icon('progress'));el.classList.add('with-icon')}
   return el
 }
+// One primary action per page. Omit it when the action is unavailable.
+function barAction(control){
+  if(control){control.id||='bar-primary';byId('bar-actions').append(control)}
+  return control
+}
 function dismissNotice(){
   clearTimeout(noticeTimer)
   byId('notice').hidden=true
   byId('notice-text').replaceChildren()
 }
-function notice(text,tone='info') {
+function notice(text,tone='info',action) {
   const box=byId('notice')
   clearTimeout(noticeTimer)
   box.hidden=false;box.dataset.tone=tone
-  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text))
-  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,5000)
+  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text),...(action?[action]:[]))
+  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,action?8000:6000)
 }
 async function call(name,args={},signal,background=false,snapshot=false,webStamp,validate=false) {
   const response=await fetch('/v1/tools/'+name+(validate?'?dry_run=true':''),{
@@ -93,7 +98,8 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
     if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
-    throw Object.assign(Error(messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code})
+    // Conflicts also cover closed periods and repeated numbers, which only the service can explain.
+    throw Object.assign(Error(e.code==='VERSION_CONFLICT'&&e.message||messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code,http:response.status})
   }
   if(snapshot)return {...result.data,workRevision:response.headers.get('X-Work-Snapshot')}
   return result.data
@@ -152,8 +158,9 @@ async function refreshWorkspace() {
     admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
     byId('account').textContent=me.name
     byId('account-role').textContent=roles[me.role]||me.role
-    byId('account-avatar').textContent=me.name.split(/\s+/).filter(Boolean).slice(0,2).map(name=>name[0]).join('').toLocaleUpperCase()||'•'
     syncProfile()
+    syncRail()
+    syncDewee()
     byId('nav-work').hidden=!dayQueueRoutes().length
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
@@ -178,8 +185,29 @@ async function refreshWorkspace() {
     return false
   } finally {if(stamp===revision)main.removeAttribute('aria-busy')}
 }
+function syncBarDate(){
+  const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+}
+// A link to a paused or restricted area explains itself instead of opening another page.
+function renderUnavailable(key){
+  const name=byId('nav-'+key).textContent.trim(),restricted=key==='sales'&&!manager||key==='finance'&&!admin
+  for(const a of document.querySelectorAll('nav a'))a.removeAttribute('aria-current')
+  syncLanguageLink()
+  document.title=name+' · TOPBXB'
+  main.dataset.view='unavailable'
+  syncBarDate()
+  byId('bar-actions').replaceChildren()
+  const title=node('h1',name)
+  title.tabIndex=-1
+  main.replaceChildren(group('top',group('',title)),restricted
+    ?uiEmpty('lock',t('Vai trò của bạn không mở được trang này','Your role cannot open this page'),t('Hãy nhờ chủ công ty hoặc quản trị viên nếu bạn cần xem.','Ask the owner or an administrator if you need access.'),link(t('Về trang chính','Go to your main page'),'/app'))
+    :uiEmpty('block',t('Tính năng này đang tạm dừng','This feature is paused'),t('Dữ liệu vẫn được giữ và sẽ hiện lại khi quản trị viên bật tính năng.','Your data is kept and returns when an administrator turns the feature on.'),
+      dirAdmin()&&link(t('Mở tính năng đang tạm dừng','Open paused features'),'#settings?state=paused')))
+}
 function render() {
   if(!me)return
+  if(location.hash&&byId('nav-'+page())?.hidden&&page()!=='work')return renderUnavailable(page())
   const view=current()
   for(const a of document.querySelectorAll('nav a')) {
     if(a.id==='nav-'+view)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current')
@@ -193,11 +221,12 @@ function render() {
   byId('more-trigger').setAttribute('aria-label',byId('more-trigger').textContent.trim()+(more?' · '+label:''))
   main.dataset.view=view
   main.replaceChildren()
-  const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  syncBarDate()
+  // Pages put the one primary action in the bar. It becomes a floating button on a phone.
+  byId('bar-actions').replaceChildren()
   const title=node('h1',label)
   title.tabIndex=-1
-  const top=group('top',group('',node('small',today,'date'),title))
-  top.querySelector('.date').prepend(icon('calendar'))
+  const top=group('top',group('',title))
   main.append(top)
   if(view==='work')workView(top)
   else if(view==='settings')settingsView()

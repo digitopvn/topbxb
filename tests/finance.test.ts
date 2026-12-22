@@ -249,3 +249,16 @@ test('A closed split expense is reversed once, with matching allocations in the 
   const rows = await call('finance_list', { kind: 'cash', period: '2027-01' })
   assert.equal(rows.items[0].original_ref, original.ref)
 })
+
+test('A repeated name says so, while a stale version asks for a refresh', async () => {
+  const { call } = await office()
+  await assert.rejects(call('cost_centers_create', { name: center_ref }), {
+    code: 'VERSION_CONFLICT',
+    message: /số, tên hoặc mã này|already uses this/,
+  })
+  await call('finance_policy_set', { expected_version: 0, threshold: 5_000_000 })
+  await assert.rejects(call('finance_policy_set', { expected_version: 0, threshold: 6_000_000 }), {
+    code: 'VERSION_CONFLICT',
+    message: /Tải lại|Refresh/,
+  })
+})
