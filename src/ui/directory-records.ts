@@ -9,108 +9,169 @@ function dirAvatar(name) {
   avatar.setAttribute('aria-hidden','true')
   return avatar
 }
-function dirAction(control,symbol,name) {
-  if(!control)return
-  if(name)control.setAttribute('aria-label',control.textContent+' · '+name)
-  control.prepend(icon(symbol))
-  return control
+function dirHash(view,update={}) {
+  const p=params()
+  for(const [key,value] of Object.entries(update))if(value)p.set(key,value);else p.delete(key)
+  return '#'+view+(p.size?'?'+p:'')
 }
-// The report counts leaf tasks for progress, but every visible overdue or blocked task needs attention.
+// A record keeps the filters of its list in the URL, so the way back restores the same results.
+function dirCrumb(top,view,name) {
+  const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort'].map(key=>[key,null]))
+  const label=byId('nav-'+view).querySelector('span').textContent,back=()=>link(label,dirHash(view,clear))
+  const trail=node('nav',null,'dir-crumb');trail.setAttribute('aria-label',t('Đường dẫn','Breadcrumb'))
+  trail.append(back(),node('span','/'),node('strong',name));byId('bar-date').replaceChildren(trail)
+  const small=back();small.className='dir-back';small.prepend(icon('prev'));top.before(small)
+  document.title=name+' · TOPBXB'
+}
+const dirFold=value=>dayFold(value).trim()
+const dirWrite=()=>me.scopes.includes('work:write')
+const dirLead=()=>manager&&dirWrite()
+function dirWhen(date) {
+  if(!date)return ''
+  const days=Math.round((Date.parse(date)-Date.parse(bDay()))/864e5)
+  return days<0?t('Quá hạn '+-days+' ngày','Overdue by '+-days+(days===-1?' day':' days')):days===0?t('Hôm nay','Today'):days===1?t('Ngày mai','Tomorrow'):bDate(date)
+}
+function dirBusy(text=t('Đang tải…','Loading…')) {
+  const line=node('p',text,'busy');line.setAttribute('role','status');return line
+}
+// Search and quick filters write to the URL. Rows redraw in place so typing keeps the focus.
+function dirBrowse({placeholder,segs,selects=[],tail,draw}) {
+  const search=node('input'),bar=group('dir-filters'),result=group('dir-found'),count=node('small',null,'sr-only')
+  const seg=group('dir-seg');count.setAttribute('role','status')
+  search.type='search';search.id='search';search.placeholder=placeholder;search.setAttribute('aria-label',placeholder);search.value=params().get('q')||''
+  const controls=selects.filter(Boolean).map(([key,label,options])=>{
+    const control=select(options,params().get(key));control.id='by-'+key;control.setAttribute('aria-label',label)
+    control.onchange=()=>{setFilter(key,control.value);redraw()}
+    return control
+  })
+  function pick(key){setFilter('filter',key==='all'?'':key);redraw();(byId('filter-'+key)||search).focus({preventScroll:true})}
+  function reset(){for(const key of ['q','filter',...selects.filter(Boolean).map(s=>s[0])])setFilter(key,'');search.value='';for(const c of controls)c.value='';redraw();search.focus()}
+  function redraw(){
+    const options=segs(),chosen=params().get('filter')||'all',key=options.some(o=>o[0]===chosen)?chosen:'all'
+    seg.replaceChildren(uiSeg(options,key,pick,t('Bộ lọc','Filter'),'filter'))
+    const {count:n,content}=draw(dirFold(search.value),key==='all'?'':key,pick)
+    count.textContent=t(n+' kết quả',n+(n===1?' result':' results'))
+    result.replaceChildren(...(content?[content].flat():[uiEmpty('search',t('Không tìm thấy kết quả','No matching results'),t('Thử một phần tên hoặc bỏ bớt bộ lọc.','Try part of a name or remove a filter.'),button(t('Xóa bộ lọc','Clear filters'),reset))]))
+  }
+  search.oninput=search.oncompositionend=e=>{if(!e.isComposing&&search.value!==(params().get('q')||'')){setFilter('q',search.value);redraw()}}
+  bar.append(group('dir-search',icon('search'),search),seg,...controls,...(tail?[tail]:[]),count)
+  redraw()
+  return {el:group('dir-results',bar,result),redraw}
+}
+const dirMatch=(term,...values)=>values.some(value=>dirFold(value).includes(term))
+// Progress counts leaf tasks. Every visible overdue or blocked task needs attention.
 function projectStats() {
-  const stats=new Map(projects.map(p=>[p.ref,{done:0,total:0,blocked:0,overdue:0,open:0}]))
+  const stats=new Map(projects.map(p=>[p.ref,{done:0,total:0,blocked:0,overdue:0,open:0,end:'',people:new Map()}]))
   for(const task of tasks){
     const value=stats.get(task.project_ref)
     if(!value||task.status==='cancelled')continue
-    if(task.leaf){
-      value.total++
-      if(task.status==='done')value.done++
-    }
-    if(task.open)value.open++
+    if(task.leaf){value.total++;if(task.status==='done')value.done++}
+    if(task.open){value.open++;const end=dayOf(task);if(end>value.end)value.end=end}
     if(task.status==='blocked')value.blocked++
     if(task.overdue)value.overdue++
+    if(task.assignee_ref)value.people.set(task.assignee_ref,task.assignee_name)
   }
+  for(const value of stats.values())value.percent=value.total?Math.round(value.done*100/value.total):0
   return stats
 }
-function projectCard(project,stats) {
-  const url='#work?project='+encodeURIComponent(project.ref)+'&view='
-  const header=group('dir-identity',dirMark('projects'),group('name',node('strong',project.name),
-    node('small',[project.team_name,project.customer_name].filter(Boolean).join(' · '))))
-  const body=enabled('tasks')?link('',url+'board'):group('')
-  body.className='dir-project-body'
-  body.append(header)
-  const files=dirAction(attachmentButton('project',project),'files')
-  const tools=group('dir-actions')
-  if(enabled('tasks')){
-    body.classList.add('dir-project-link')
-    body.setAttribute('aria-label',t('Mở bảng dự án ','Open project board ')+project.name)
-    header.append(icon('next'))
-    const meta=group('dir-signals')
-    const progress=group('dir-progress')
-    if(stats.total){
-      const pct=Math.round(stats.done*100/stats.total)
-      const bar=node('progress')
-      bar.max=stats.total;bar.value=stats.done
-      bar.setAttribute('aria-label',t('Tiến độ · ','Progress · ')+project.name)
-      const caption=stats.done+'/'+stats.total+t(' việc hoàn tất',stats.total===1?' task done':' tasks done')
-      progress.append(group('spread',node('small',caption),node('strong',pct+'%')),bar)
-    }
-    if(stats.overdue)meta.append(group('red',icon('late'),node('span',stats.overdue+t(' quá hạn',' overdue'))))
-    if(stats.blocked)meta.append(group('amber',icon('block'),node('span',stats.blocked+t(' bị kẹt',' blocked'))))
-    if(!meta.childElementCount){
-      if(stats.open)meta.append(node('small',t(stats.open+' việc đang mở',stats.open+(stats.open===1?' open task':' open tasks'))))
-      else if(stats.total)meta.append(group('done',icon('check'),node('span',statuses.done)))
-      else meta.append(node('small',t('Chưa có việc nào đang mở','No open tasks')))
-    }
-    progress.append(meta)
-    body.append(progress)
-    tools.append(dirAction(link(t('Tiến độ','Timeline'),url+'timeline'),'timeline',project.name))
+function dirFaces(people,size=26) {
+  const names=[...people.values()].filter(Boolean),stack=group('dir-faces',...names.slice(0,4).map(name=>uiAvatar(name,size)),names.length>4&&node('small','+'+(names.length-4)))
+  if(names.length){stack.setAttribute('role','img');stack.setAttribute('aria-label',t('Người tham gia: ','People: ')+names.join(', '));stack.title=names.join(', ')}
+  return stack
+}
+function dirState(r) {
+  return r.blocked?uiChip(r.blocked+t(' bị kẹt',' blocked'),'red','block'):r.overdue?uiChip(r.overdue+t(' quá hạn',' overdue'),'amber','late'):
+    r.open?uiChip(t('Không việc trễ','Nothing late'),'green','check'):r.total?uiChip(t('Đã xong việc','All tasks done'),'green','check'):uiChip(t('Chưa có việc','No tasks yet'))
+}
+const dirProjectMatch={attention:r=>r.blocked||r.overdue,open:r=>r.open,done:r=>r.total&&!r.open,empty:r=>!r.total&&!r.open}
+const dirOpenTasks=n=>t(n+' việc mở',n+(n===1?' open task':' open tasks'))
+function dirArchiveLink(view) {
+  return dirLead()&&group('dir-archive',icon('files'),link(view==='projects'?t('Xem dự án lưu trữ','View archived projects'):t('Xem khách hàng lưu trữ','View archived customers'),'#'+view+'?archived=1'),
+    node('small',t('Khôi phục được, giữ lịch sử.','Restorable, history kept.')))
+}
+function dirProjects(top) {
+  const p=params(),action=createAction('projects'),work=enabled('tasks')
+  if(p.has('archived'))return dirArchive(top,'projects')
+  uiHead(top,{text:t('Theo dõi tiến độ, người phụ trách và việc bị kẹt của từng dự án.','Follow progress, people and blocked work in each project.')})
+  if(!projects.length){
+    const paused=!enabled('teams')&&dirAdmin()
+    const next=paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
+    main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
+      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next))
+    const old=dirArchiveLink('projects');if(old)main.append(old)
+    return
   }
-  if(files)tools.append(files)
-  return group('dir-project',body,tools.childElementCount&&tools)
+  barAction(action)
+  const stats=projectStats(),metrics=group('ui-metrics')
+  const people=new Map();for(const r of stats.values())for(const [ref,name] of r.people)people.set(ref,name)
+  const view=()=>params().get('view')==='table'?'table':'cards'
+  const tail=group('dir-view'),teamRefs=new Map(projects.map(r=>[r.team_ref,r.team_name]))
+  const list=dirBrowse({placeholder:t('Tìm dự án, nhóm, khách hàng','Find projects, teams, customers'),
+    segs:()=>work?[['all',t('Tất cả','All')],['attention',t('Cần chú ý','Needs attention')],['open',t('Có việc mở','Open work')],['done',t('Đã xong','Done')],['empty',t('Chưa có việc','No tasks')]]:[['all',t('Tất cả','All')]],
+    selects:[teamRefs.size>1&&['team',t('Nhóm','Team'),[['',t('Mọi nhóm','All teams')],...teamRefs]],people.size>1&&['who',t('Người tham gia','Person'),[['',t('Mọi người','Everyone')],...people]]],
+    tail,draw:(term,key,pick)=>{
+      const q=params()
+      const scope=projects.filter(r=>(!q.get('team')||r.team_ref===q.get('team'))&&(!q.get('who')||stats.get(r.ref).people.has(q.get('who')))&&dirMatch(term,r.name,r.team_name,r.customer_name))
+      const rows=scope.filter(r=>!key||dirProjectMatch[key](stats.get(r.ref)))
+      tail.replaceChildren(uiSeg([['cards',t('Thẻ','Cards')],['table',t('Bảng','Table')]],view(),mode=>{setFilter('view',mode==='table'?mode:'');list.redraw();byId('layout-'+mode)?.focus({preventScroll:true})},t('Cách xem','Layout'),'layout'))
+      if(work){
+        const some=match=>scope.filter(r=>match(stats.get(r.ref))),late=some(dirProjectMatch.attention),open=some(dirProjectMatch.open),done=some(dirProjectMatch.done)
+        const toggle=mode=>()=>{pick(key===mode?'all':mode);byId('metric-'+(mode||'all'))?.focus({preventScroll:true})}
+        const metric=(mode,label,rows,hint,tone)=>uiMetric(label,rows.length,hint,{id:'metric-'+(mode||'all'),tone,pressed:key===mode,onclick:toggle(mode)})
+        metrics.replaceChildren(metric('',t('Đang chạy','Active'),scope,t('Chưa lưu trữ','Not archived')),
+          metric('attention',t('Cần chú ý','Needs attention'),late,late.length?late.slice(0,2).map(r=>r.name).join(', ')+(late.length>2?'…':''):t('Không việc kẹt hay trễ','Nothing blocked or late'),late.length?'red':''),
+          metric('open',t('Có việc mở','Open work'),open,dirOpenTasks(open.reduce((sum,r)=>sum+stats.get(r.ref).open,0))),metric('done',t('Đã xong','Done'),done,t('Mọi việc đã đóng','Every task closed')))
+      }
+      const content=view()==='table'?dirProjectTable(rows,stats):group('dir-cards',...rows.map(r=>projectCard(r,stats.get(r.ref))),action&&teams.length&&!key&&!term&&dirNewCard())
+      return {count:rows.length,content:rows.length&&content}
+    }})
+  if(work)main.append(metrics)
+  main.append(...[list.el,dirArchiveLink('projects')].filter(Boolean))
 }
-function dirCustomer(item) {
-  const name=group('name',node('strong',item.name),node('small',[item.phone,item.email].filter(Boolean).join(' · ')))
-  const owner=item.owner_name?t('Phụ trách · ','Owner · ')+item.owner_name:t('Chưa giao phụ trách','No owner assigned')
-  const identity=group('dir-identity',item.kind==='individual'?dirAvatar(item.name):dirMark('customers'),name)
-  const info=group('name',node('small',owner))
-  if(item.next_step?.length>150){
-    const more=node('details')
-    more.append(node('summary',t('Xem bước tiếp theo','Show next step')),node('span',item.next_step))
-    info.append(more)
-  }else info.append(node('span',item.next_step||t('Chưa có bước tiếp theo','No next step yet'),!item.next_step&&'muted'))
-  const edit=me.scopes.includes('work:write')&&(admin||manager&&item.owner_ref===me.member_ref)
-  const actions=group('dir-actions',
-    dirAction(attachmentButton('customer',item),'files'),
-    edit&&dirAction(button(t('Sửa','Edit'),()=>contactForm(item)),'edit',item.name),
-    enabled('crm')&&dirAction(link(t('Chăm sóc','Follow up'),'#crm?customer='+encodeURIComponent(item.ref)),'arrow',item.name))
-  return group('dir-customer',identity,info,actions.childElementCount&&actions)
+function dirNewCard() {
+  const card=button('',()=>newProject(),'dir-new')
+  card.append(dirMark('progress'),node('strong',t('Tạo dự án mới','Create a project')),node('small',t('Mẫu Sự kiện hoặc Social có sẵn 5 việc khởi đầu.','The Event and Social templates start with five tasks.')))
+  return card
 }
-function dirTeam(team,count) {
-  const meta=enabled('projects')&&node('small',t(count+' dự án',count+(count===1?' project':' projects')))
-  const title=group('name',node('strong',team.name),meta)
-  const adminAction=dirAdmin()&&members.length&&dirAction(button(t('Thêm thành viên','Add member'),()=>addMember(team)),'people',team.name)
-  const identity=count?link('','#projects?team='+encodeURIComponent(team.ref)):group('')
-  identity.className='dir-identity'
-  identity.append(dirMark('team'),title)
-  if(count)identity.append(icon('next'))
-  return group('dir-team',identity,adminAction)
+function projectCard(project,stats) {
+  const card=link('',dirHash('projects',{project:project.ref})),work=enabled('tasks')
+  card.className='dir-card'
+  card.append(group('spread',uiChip(project.team_name,'blue','team'),work&&stats.end&&group('dir-meta',icon('calendar'),node('span',t('Hạn cuối ','Last due ')+bDate(stats.end)))),
+    group('dir-card-name',node('h2',project.name),node('small',project.customer_name||(admin?t('Chưa gắn khách hàng','No customer'):''))))
+  if(work)card.append(group('dir-bar',uiBar(stats.percent,stats.blocked||stats.overdue?'amber':'',t('Tiến độ','Progress')),node('strong',stats.total?stats.percent+'%':'—')),
+    group('dir-card-foot',dirState(stats),stats.open>0&&node('small',dirOpenTasks(stats.open)),dirFaces(stats.people)))
+  return card
 }
-function dirMember(person,profile=false) {
-  const label=group('name',node(profile?'h2':'strong',person.name),node('small',[roles[person.role],...person.teams].join(' · ')))
-  const identity=group('dir-identity',dirAvatar(person.name),label)
-  if(profile)return identity
-  const p=params();p.set('member',person.ref)
-  const row=link('','#team?'+p)
-  row.className='dir-member'
-  row.append(identity,icon('next'))
-  return row
+function dirProjectTable(rows,stats) {
+  const work=enabled('tasks')
+  return uiCard(null,{flush:true},uiTable([labels.projects,t('Nhóm','Team'),work&&t('Tiến độ','Progress'),work&&t('Tình trạng','Status'),work&&t('Hạn cuối','Last due')].filter(Boolean),rows.map(r=>{
+    const s=stats.get(r.ref)
+    return {href:dirHash('projects',{project:r.ref}),cells:[uiTwo(r.name,r.customer_name),r.team_name,...(work?[group('dir-bar',uiBar(s.percent),node('strong',s.total?s.percent+'%':'—')),dirState(s),bDate(s.end)||'—']:[])]}
+  }),work?'minmax(180px,2.2fr) 1fr 1.3fr 1.1fr .8fr':'2fr 1fr',labels.projects))
 }
-function dirMemberProfile(ref) {
-  const person=members.find(m=>m.ref===ref)
-  const back=params();back.delete('member')
-  const label=back.size?t('Về kết quả tìm kiếm','Back to results'):t('Xem tất cả thành viên','See all members')
-  main.append(group('panel dir-profile',
-    person?dirMember(person,true):node('h2',t('Không tìm thấy thành viên','Member unavailable')),
-    link(label,'#team'+(back.size?'?'+back:''))))
+async function dirArchive(top,view) {
+  const project=view==='projects',one=project?'project':'customer'
+  uiHead(top,{title:project?t('Dự án lưu trữ','Archived projects'):t('Khách hàng lưu trữ','Archived customers'),text:t('Khôi phục để tiếp tục làm việc. Lịch sử vẫn giữ nguyên.','Restore a record to keep working. Its history is intact.')})
+  dirCrumb(top,view,top.querySelector('h1').textContent)
+  for(const back of document.querySelectorAll('.dir-crumb a,.dir-back'))back.href='#'+view
+  const root=group('dir-page',dirBusy());main.append(root)
+  try{
+    const rows=await readAll(project?'projects_list':'customers_find',{archived:true})
+    if(!root.isConnected)return
+    root.replaceChildren(rows.length?uiCard(null,{flush:true},uiTable([labels[view],project?t('Nhóm','Team'):t('Phụ trách','Owner'),''],rows.map(r=>{
+      const own=project?teams.some(x=>x.ref===r.team_ref):r.owner_ref===me.member_ref
+      const restore=dirLead()&&(admin||own)&&button(t('Khôi phục','Restore'),()=>change(restore,view+'_restore',{[one+'_ref']:r.ref,expected_version:r.version}))
+      if(restore)restore.setAttribute('aria-label',restore.textContent+' · '+r.name)
+      return {href:'#'+view+'?'+one+'='+encodeURIComponent(r.ref),cells:[uiTwo(r.name,project?r.customer_name:[r.phone&&dirMask(r.phone),r.email].filter(Boolean).join(' · ')),project?r.team_name:r.owner_name||t('Chưa giao','Unassigned'),restore||'']}
+    }),'2fr 1fr 116px',top.querySelector('h1').textContent)):uiEmpty('files',t('Chưa lưu trữ mục nào','Nothing archived')))
+  }catch(e){if(root.isConnected)root.replaceChildren(uiNote('red','',e.message,button(t('Thử lại','Retry'),refresh)))}
+}
+// A confirmation keeps the record’s version and its retry key in one form.
+function dirArchiveConfirm(kind,item) {
+  const project=kind==='project'
+  openForm(project?t('Lưu trữ dự án?','Archive this project?'):t('Lưu trữ khách hàng?','Archive this customer?'),[node('p',project?
+    t('“'+item.name+'” rời danh sách và ngừng nhắc việc. Công việc và lịch sử giữ nguyên, có thể khôi phục.','“'+item.name+'” leaves the list and stops reminders. Tasks and history stay, and you can restore it.'):
+    t('“'+item.name+'” rời danh sách. Dự án, liên hệ và lịch sử giữ nguyên, có thể khôi phục.','“'+item.name+'” leaves the list. Projects, contacts and history stay, and you can restore it.'))],
+    async(_,write)=>{const saved=await write(kind+'s_archive',{[kind+'_ref']:item.ref,expected_version:item.version});bParam({[kind]:null,tab:null});return saved},t('Lưu trữ','Archive'))
 }
 `
