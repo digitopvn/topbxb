@@ -8,3 +8,18 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 - **workspace:** a new visual foundation with Be Vietnam Pro served from the workspace origin, refreshed light and dark colours, a top bar for quick find and the page’s main action, a private reminder card and a floating create button on phones (#40)
 - **forms:** a warning before unsaved changes are discarded, and Ctrl or Cmd + Enter to save (#40)
+- **today:** a greeting, the next deadline, the day’s schedule and the tasks that need attention; a board with drag, keyboard and menu moves; a two-week timeline; undo after completing, archiving or rescheduling (#40)
+- **tasks:** a side panel with collaborators, subtasks, dependencies, files and history (#40)
+- **directory:** separate pages for a project, customer and member, reviewed duplicate customers, pending invitations and an offboarding handoff that needs a receiver for every open item (#40)
+- **sales:** a deal board, a linkable deal panel and a clearer monthly outlook (#40)
+- **finance:** a “Needs action” tab, statement comparison and month close or reopen (#40)
+- **operations:** a week calendar, a content review queue, a four-step CSV import that recovers after a lost connection, and new attendance, pay and goal pages (#40)
+- **dewee:** Ask Dewee looks up work, customers, calendar and invoices, or proposes one change that is saved only after confirmation (#40)
+- **auth:** sign-in, company choice, consent and connected apps share the workspace design, with a six-digit code that accepts paste (#40)
+- **settings:** sections for reminders, connections, company features and assistants, with delivery history (#40)
+- **tools:** `members_invites` and `projects_activity`; `activity_list` filters by `entity`; `imports_preview` returns `skipped_rows` (#40)
+
+### Fixes
+
+- **finance:** the monthly report works on Node versions that bundle SQLite 3.54 (#40)
+- **files:** closing Files always returns to the open draft (#40)

@@ -16,6 +16,15 @@ The [shared styles](../src/ui/styles.ts) own the colour pairs, spacing scale, 44
 
 Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line wrapping and handle long names. Format money in VND. Label the time zone where it affects what someone enters. Check dark mode, reduced motion and visible keyboard focus using the [review checklist](REVIEW.md).
 
+## Changes and recovery
+
+- Show the values before and after a proposed change. Keep it marked as not saved until someone confirms, and never move focus to the confirm button.
+- Undo restores recorded values through a versioned update. Refuse it once someone else has changed the record.
+- When the answer to a save is lost, say that the outcome is unknown. Never say that nothing was saved.
+- A dialog opened over a draft returns to that draft. After a decision, keep the record open and move focus to the next available action or the heading.
+- Write an item’s type and status as text, never by colour alone. Collapse three or more overlapping calendar items into a list.
+- Hosted sign-in pages work without scripts. A script there only adds convenience and uses a per-response nonce.
+
 ## Today and quick find
 
 Show the selected company throughout the journey. Use one set of permitted tasks for the summary, week, project progress, list, board and timeline. Apply text, assignee and project filters before counting. A selected metric or deadline narrows the results. Only open tasks appear on a selected date. The day planner uses the Vietnam clock for timed deadlines. Timeline ranges use the task’s own time zone for both endpoints so a deadline just after midnight stays on its start date. Date-only deadlines keep the task's calendar date.
