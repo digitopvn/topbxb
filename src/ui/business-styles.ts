@@ -29,12 +29,6 @@ export const businessStyles = String.raw`
 .b-empty{display:grid;gap:var(--s4);padding:var(--s7) var(--s5);background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);margin-block:var(--s2)}
 .b-empty p{font-size:var(--body)}
 .biz :is(button,small,strong,span),.b-detail,.b-copy{overflow-wrap:anywhere;min-width:0}
-.b-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--s2)}
-.b-week button{display:grid;justify-items:center;gap:var(--s1);padding:var(--s3) 0;line-height:1.3}
-.b-week button strong{font-size:var(--heading)}
-.b-week [aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
-.b-week button[data-count]::after{content:"";width:6px;height:6px;background:var(--accent);border-radius:100%}
-.b-week button:not([data-count])::after{content:"";height:6px}
 .b-chart{display:grid;gap:var(--s3);grid-template-columns:repeat(6,minmax(0,1fr))}
 .b-chart button{display:grid;text-align:left;gap:var(--s1);padding:var(--s3);border:1px solid transparent;background:var(--wash)}
 .b-chart button:hover,.b-chart button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
@@ -46,8 +40,7 @@ export const businessStyles = String.raw`
 @media(max-width:640px){
 .b-row{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
 .b-tail{margin:0}.b-tools>*{flex:1 1 auto}
-.b-week,.b-chart{gap:var(--s1)}
-.b-week button small{font-size:.7rem}.b-chart button{padding:var(--s2)}
+.b-chart{gap:var(--s1)}.b-chart button{padding:var(--s2)}
 .b-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.b-stat{padding:var(--s3)}.b-stat:last-child:nth-child(odd){grid-column:1/-1}
 .b-tabs{gap:2px}.b-tabs button{padding-inline:var(--s2);flex:auto}
 }

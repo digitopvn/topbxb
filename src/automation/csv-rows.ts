@@ -174,7 +174,7 @@ export async function prepareBatch(
   const statements: D1PreparedStatement[] = []
   const resolved: unknown[] = []
   const expires = new Date(Date.parse(created) + 7 * 86400000).toISOString()
-  let skipped = 0
+  const skipped_rows: number[] = []
   for (const [i, values] of rows.entries()) {
     try {
       if (values.length !== fields.length || values.some((s) => s.length > 4000 || s.includes('\0'))) {
@@ -188,7 +188,7 @@ export async function prepareBatch(
       const existing = previous.get(key)
       if (existing) {
         if (existing.digest !== hash) throw new AppError('SOURCE_CONFLICT', 'This source row has changed.')
-        skipped++
+        skipped_rows.push(i + 2)
         resolved.push(['skip', existing.entity_id])
         continue
       }
@@ -229,10 +229,11 @@ export async function prepareBatch(
   statements.push(...leadStatements(env, actor, leads))
   return {
     digest,
-    skipped,
+    skipped: skipped_rows.length,
+    skipped_rows,
     errors,
     statements,
     row_count: rows.length,
-    create: rows.length - skipped - errors.length,
+    create: rows.length - skipped_rows.length - errors.length,
   }
 }
