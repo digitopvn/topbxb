@@ -120,7 +120,8 @@ function organization(create) {
       const result=await write(create?'organizations_create':'organizations_update',v)
       if(create)location.assign('/organizations?manage=1')
       return result
-    },title)
+    },title,{hint:create?t('Công ty mới có dữ liệu, thành viên và nhắc việc riêng. Bạn là chủ công ty.','A new organization has its own data, members and reminders. You become its owner.'):
+      t('Mọi thành viên sẽ thấy tên mới.','Everyone in the organization will see the new name.')})
 }
 function newTeam() {
   openForm(t('Tạo nhóm','Create team'),[field('name',t('Tên nhóm','Team name'))],(v,write)=>write('teams_create',v))
@@ -177,12 +178,20 @@ function newTask() {
 }
 function chooseSchedule() {
   const s=schedule?.schedule
+  const pair=(...items)=>group('form-pair',...items)
+  const here=Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zones=[...new Set(['Asia/Ho_Chi_Minh',s?.timezone,here])].filter(Boolean).map(zone=>[zone,setZone(zone)])
   openForm(t('Nhắc việc cá nhân','Personal reminders'),[
-    node('p',t('Nhận bản tin sáng và nhắc hạn qua tin riêng hoặc email.','Get a private morning brief and deadline reminders by DM or email.')),
-    field('brief_at',t('Giờ nhận bản tin','Morning brief'),'time',s?.brief_at||'08:30'),
-    field('weekends',t('Ngày làm việc','Workdays'),[['0',t('Thứ Hai – thứ Sáu','Monday – Friday')],['1',t('Cả tuần','Every day')]],String(s?.weekends??0)),
-    node('small',(s?.timezone||'Asia/Ho_Chi_Minh')+' · '+t('Giờ yên lặng ','Quiet hours ')+(s?.quiet_start||'18:30')+' – '+(s?.quiet_end||'08:00'))
-  ],(v,write)=>write('schedules_set',{...v,weekends:v.weekends==='1',timezone:s?.timezone,
-    quiet_start:s?.quiet_start,quiet_end:s?.quiet_end}),schedule.active?saveText:t('Bật nhắc việc','Enable reminders'))
+    pair(field('brief_at',t('Bản tin buổi sáng','Morning brief'),'time',s?.brief_at||'08:30'),
+      field('weekends',t('Ngày nhận','Days'),[['0',t('Thứ Hai – Thứ Sáu','Monday – Friday')],['1',t('Cả tuần','Every day')]],String(s?.weekends??0))),
+    pair(field('quiet_start',t('Yên lặng từ','Quiet from'),'time',s?.quiet_start||'18:30'),
+      field('quiet_end',t('Đến sáng hôm sau','Until the next morning'),'time',s?.quiet_end||'08:00')),
+    field('timezone',t('Múi giờ','Time zone'),zones,s?.timezone||'Asia/Ho_Chi_Minh')
+  ],(v,write)=>{
+    if(v.quiet_end>=v.quiet_start||v.brief_at<v.quiet_end||v.brief_at>=v.quiet_start)
+      throw Error(t('Bản tin phải nằm ngoài giờ yên lặng, và giờ yên lặng phải kéo qua đêm.','The brief must fall outside quiet hours, and quiet hours must run overnight.'))
+    return write('schedules_set',{...v,weekends:v.weekends==='1'})
+  },schedule.active?saveText:t('Bật nhắc việc','Enable reminders'),
+    {hint:t('Bản tin sáng và nhắc hạn chỉ gửi cho bạn, tại ','The morning brief and deadline reminders are sent only to you, for ')+me.organization+'.'})
 }
 `

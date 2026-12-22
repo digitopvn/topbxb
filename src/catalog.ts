@@ -107,17 +107,17 @@ const catalog: Record<string, Tool> = {
   activity_list: {
     ...tool(
       '',
-      'Inspect administrative audit history in this organization.',
-      history,
+      'Inspect administrative audit history in this organization. Filter by entity, e.g. feature, to find who changed it.',
+      { ...history, entity: z.string().trim().min(1).max(60).optional() },
       false,
       async (e, a, p) => {
         assertAdmin(a)
         return {
           items: (
             await e.DB.prepare(
-              'SELECT seq,action,entity,ref,trace_id,created_at,user_id member_ref FROM audit_events WHERE org_id=? AND seq>? ORDER BY seq LIMIT ?',
+              'SELECT seq,action,entity,ref,trace_id,created_at,user_id member_ref FROM audit_events WHERE org_id=?1 AND seq>?2 AND (?4 IS NULL OR entity=?4) ORDER BY seq LIMIT ?3',
             )
-              .bind(a.orgId, p.after, p.limit)
+              .bind(a.orgId, p.after, p.limit, p.entity ?? null)
               .all()
           ).results,
         }

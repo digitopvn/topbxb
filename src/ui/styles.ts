@@ -5,6 +5,8 @@ import { shellStyles } from './shell-styles.js'
 import { interactionStyles } from './interaction-styles.js'
 import { kitStyles } from './kit.js'
 import { fontStyles } from './fonts.js'
+import { settingsStyles } from './settings-styles.js'
+import { deweeStyles } from './dewee-styles.js'
 
 const dark = `color-scheme:dark;--base:#0c1210;--side-bg:#0f1714;--paper:#141d1a;--wash:#1b2622;--line:#26342f;--border:#4a6158;
  --ink:#eef6f2;--muted:#9fb4ac;--accent:#79dfb6;--soft:#16382c;--light:#06231a;--press:#8af1c9;
@@ -148,4 +150,6 @@ ${shellStyles}
 ${searchStyles}
 ${dayStyles}
 ${directoryStyles}
-${interactionStyles}`
+${interactionStyles}
+${settingsStyles}
+${deweeStyles}`
