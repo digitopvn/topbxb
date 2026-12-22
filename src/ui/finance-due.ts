@@ -33,7 +33,7 @@ async function financeDuePage(f){
     if(focus)byId('due-'+kind)?.focus()
   }
   const wanted=params().get('side');draw(['receivable','payable'].includes(wanted)?wanted:'all')
-  const ask=uiCard(t('Đề nghị mua chờ duyệt','Requests to approve'),{right:node('small',owner?t('Bạn là chủ công ty','You are the owner'):t('Hạn mức của bạn ','Your limit ')+cash(info.approval_threshold))})
+  const ask=uiCard(opsHome('buy-ok buy-no',t('Đề nghị mua chờ duyệt','Requests to approve')),{right:node('small',owner?t('Bạn là chủ công ty','You are the owner'):t('Hạn mức của bạn ','Your limit ')+cash(info.approval_threshold))})
   if(requested.length&&!f.canChange)ask.append(uiNote('','',t('Tháng này đã khóa sổ nên chưa duyệt được. Chủ công ty có thể mở lại trong Báo cáo tháng.','This month is closed, so requests cannot be decided. The owner can reopen it in the monthly report.')))
   for(const r of requested){
     const {chip,buttons}=f.decide(r)

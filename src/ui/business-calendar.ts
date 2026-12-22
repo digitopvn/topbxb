@@ -19,7 +19,7 @@ async function calendarPage(root,top){
   const tabs=campaigns&&enabled('calendar')&&uiTabs([['week',t('Tuần','Week')],
     ['briefs',t('Lịch nội dung','Content calendar')+(waiting?' · '+waiting+t(' chờ duyệt',' in review'):'')]],briefs?'briefs':'week',
     key=>bParam({tab:key==='week'?null:key,brief:null,review:null,plan:null,version:null}),t('Loại lịch','Calendar type'))
-  if(briefs){await contentPage(root,top,tabs,plans);opsFocus();return}
+  if(briefs){await contentPage(root,top,tabs,plans);if(tabs)slShowTab(tabs);opsFocus();return}
   const valid=v=>v&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&bDay(v)===v
   const from=valid(p.get('from'))?p.get('from'):calShift(today,-((new Date(today).getUTCDay()+6)%7))
   const days=Array.from({length:7},(_,i)=>calShift(from,i))
@@ -48,6 +48,7 @@ async function calendarPage(root,top){
   root.append(legend,calGrid(days,today,shown,create),calList(days,today,shown))
   if(!shown.length)root.append(uiNote('',items.length?t('Không có mục nào trong phạm vi này.','Nothing in this scope.'):t('Tuần này chưa có lịch hẹn hoặc hạn việc.','No appointments or deadlines this week.'),'',
     items.length>0&&button(t('Xem tất cả','Show all'),()=>bParam({scope:null,team:null}))))
+  if(tabs)slShowTab(tabs)
   opsFocus()
 }
 function calItem(r){

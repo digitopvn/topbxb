@@ -7,6 +7,8 @@ const slShort=n=>{
 }
 const slDate=(d,year)=>d?new Date((d.length>10?bDay(d):d)+'T00:00:00Z').toLocaleDateString(vi?'vi-VN':'en-GB',
   {timeZone:'UTC',day:'numeric',month:vi?'numeric':'short',...(year||d.slice(0,4)!==bDay().slice(0,4)?{year:'numeric'}:{})}):''
+// The short amount always names its currency.
+const slMoney=n=>{const text=slShort(n);return text.includes('₫')?text:vi?text+' ₫':text.replace(/^-?/,'$&₫')}
 // Keep the open tab in view when the strip scrolls on a small screen.
 function slShowTab(strip){
   const tab=strip.querySelector('[aria-current]')
@@ -84,7 +86,7 @@ function slQuoteCard(s,d){
       d.voucher_vnd&&[t('Phiếu ','Voucher ')+(voucher||''),'− '+cash(d.voucher_vnd)],
       [t('Tổng báo giá','Quote total'),cash(d.amount_vnd),'total']]),
     node('small',t('Đơn giá được giữ theo lúc tạo báo giá. Đổi bảng giá chỉ áp dụng cho báo giá sau.','Unit prices were saved when the quote was created. A new price list applies to later quotes only.')),
-    group('ui-actions',...(pending&&s.write?s.actions(d).map(([label,run,tone])=>button(label,run,tone)):[]),...slCopy(d)))
+    group('ui-actions',...(pending&&s.write?s.actions(d).map(([label,run,tone])=>{const el=button(label,run,tone);return tone==='primary'?opsIcon('check',el):el}):[]),...slCopy(d)))
 }
 function slHistory(s,entries){
   const verbs={deals_create:t('tạo cơ hội','created the deal'),deals_set_close_date:t('đổi ngày dự kiến chốt','changed the expected close date'),

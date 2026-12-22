@@ -3,7 +3,7 @@ export const salesForecastView = String.raw`
 function slForecast(f,fix){
   const o=f.opportunities,r=f.revenue,c=f.comparison
   const month=p=>t('tháng '+Number(p.slice(5)),new Date(p+'-01T00:00:00Z').toLocaleDateString('en-GB',{month:'long',timeZone:'UTC'}))
-  const none=t('Chưa đủ dữ liệu','Not enough data'),big=n=>node('strong',n==null?none:slShort(n),'sl-big'+(n==null?' muted':''))
+  const none=t('Chưa đủ dữ liệu','Not enough data'),big=n=>node('strong',n==null?none:slMoney(n),'sl-big'+(n==null?' muted':''))
   const missing=o.missing+o.overdue
   const need=[missing&&[o.overdue&&t(o.overdue+' cơ hội quá ngày dự kiến',o.overdue+' past the expected date'),o.missing&&t(o.missing+' cơ hội chưa có ngày',o.missing+' without a date')].filter(Boolean).join(t(' và ',' and '))+t(' nên không được tính. Sửa ngày để dự báo đúng hơn.',', so they are not counted. Fix the dates for a better estimate.'),
     !o.eligible&&t('Chưa có cơ hội nào dự kiến chốt từ hôm nay đến cuối tháng.','No open deal is expected to close between today and month end.'),
@@ -19,7 +19,7 @@ function slForecast(f,fix){
   first.append(uiFacts([[t('Cơ hội từ hôm nay đến cuối tháng','Due from today to month end'),o.eligible],[t('Thắng / có kết quả (6 tháng)','Won / decided (6 months)'),o.won+' / '+(o.won+o.lost)],
     [t('Thiếu ngày dự kiến','No expected date'),o.missing,o.missing?'amber':''],[t('Quá ngày dự kiến','Past expected date'),o.overdue,o.overdue?'amber':''],[t('Dự kiến chốt tháng sau trở đi','Expected in later months'),o.later]]))
   if(need.length){const list=group('sl-need',...need.map(x=>node('span',x)));first.append(uiNote('amber','',list))}
-  if(missing)first.append(button(t('Xem '+missing+' cơ hội cần sửa ngày','See '+missing+' deals to fix'),()=>{fix.scrollIntoView({block:'start'});fix.querySelector('.ui-row-open')?.focus({preventScroll:true})}))
+  if(missing)first.append(opsIcon('arrow',button(t('Xem '+missing+' cơ hội cần sửa ngày','See '+missing+' deals to fix'),()=>{fix.scrollIntoView({block:'start'});fix.querySelector('.ui-row-open')?.focus({preventScroll:true})})))
 
   const shown=f.monthly.slice(0,4).reverse(),recorded=m=>m.fulfilled+m.refunded>0,gaps=shown.slice(0,3).filter(m=>!recorded(m))
   const second=uiCard(t('Doanh thu đã giao','Delivered revenue'),{},big(r.projected_vnd),
@@ -28,7 +28,7 @@ function slForecast(f,fix){
       [month(f.period).replace(/^t/,'T')+t(' đã ghi nhận (riêng)',' recorded so far (separate)'),cash(r.actual_to_date_vnd)]]))
   if(gaps.length)second.append(uiNote('amber','',t('Chưa có đơn đã giao hoặc hoàn tiền trong ','No deliveries or refunds recorded in ')+gaps.map(m=>month(m.period)).join(', ')+t('. Kiểm tra trạng thái đơn hàng của các tháng này.','. Check the order statuses for those months.'),link(t('Xem đơn hàng','View orders'),'#sales?tab=orders')))
 
-  const money=n=>n==null?t('Chưa ghi nhận','No records'):slShort(n),error=n=>n==null?'–':slShort(n)
+  const money=n=>n==null?t('Chưa ghi nhận','No records'):slMoney(n),error=n=>n==null?'–':slMoney(n)
   const third=uiCard(t('Kiểm tra với ','Check against ')+month(c.period),{flush:true},
     node('p',t('Giữ lại '+month(c.period)+' để xem cách tính lệch bao nhiêu so với thực tế.','Holds back '+month(c.period)+' to see how far the method was from the recorded amount.'),'sl-pad'),
     uiTable([t('Cách tính','Method'),t('Ước tính','Estimate'),t('Sai lệch','Error')],[

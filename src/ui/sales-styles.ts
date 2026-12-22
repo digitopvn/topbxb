@@ -88,7 +88,6 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 .fin-used{display:grid;gap:5px;flex:0 1 160px;min-width:0;font-size:.8125rem;font-weight:600}
 .fin-line .fin-used{text-align:right}
 .fin-in{color:var(--accent)}
-.fin-scope{justify-content:flex-end}
 .fin-check{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .fin-check label{font-size:.8125rem;font-weight:600}
 .fin-figure{display:grid;gap:7px;font-size:.8125rem;font-weight:600;min-width:0}
@@ -100,7 +99,7 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 @media(max-width:1180px){.fin-due{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
  .ui-board.sl-board{grid-auto-columns:minmax(260px,84%)}
- .sl-nav{gap:10px}.sl-nav .ui-tabs{flex-basis:100%}.fin-scope{justify-content:flex-start}
+ .sl-nav{gap:10px}.sl-nav .ui-tabs{flex-basis:100%}
  .sl-tools :is(select,input){font-size:1rem;max-width:100%}
  .ui-td button:not(.ui-row-open,.ui-toggle),.ui-menu>summary{min-height:44px}.ui-menu>summary{width:44px}
  .fin-check{grid-template-columns:minmax(0,1fr)}

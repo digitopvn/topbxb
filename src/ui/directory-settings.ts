@@ -101,7 +101,7 @@ function setReminders(){
       :t('Kết nối email hoặc xác minh một kênh riêng trước.','Connect email or verify a private chat first.'))
     :d.preferred!==d.effective&&uiNote('amber',null,t('Bạn đã chọn ','You chose ')+channelLabel[d.preferred]+t(', đang tạm gửi qua ',', sending by ')+channelLabel[d.effective]+t(' đến khi kênh sẵn sàng.',' until it is ready.'))
   const weekend=manager&&enabled('projects')&&projects.length&&button(t('Ngày cuối tuần có sự kiện','Event on a weekend'),setWeekend)
-  if(weekend){weekend.prepend(icon('calendar'));weekend.classList.add('with-icon')}
+  if(weekend){weekend.id='weekend-event';weekend.prepend(icon('calendar'));weekend.classList.add('with-icon')}
   return uiCard(labels.schedules+t(' riêng',''),{},banner,times,group('set-tools',edit,weekend),
     group('set-field',node('strong',t('Nhận ở đâu','Where to receive them')),list),warning,
     node('small',t('Kênh riêng bạn tự kết nối không tự chuyển sang kênh khác khi lỗi. Việc có giờ được nhắc trong 2 giờ trước hạn và khi quá hạn.','A private channel you connected never switches to another one. Timed tasks are reminded within 2 hours of the deadline and once overdue.')),
@@ -301,6 +301,7 @@ function settingsView(){
   // Links such as #settings?state=paused open the switches they filter.
   const asked=p.get('tab')||(p.has('state')||p.has('feature')?'features':'personal')
   const active=tabs.some(([key])=>key===asked)?asked:'personal'
+  dirTrail(t('Cài đặt','Settings'),'#settings',tabs.find(([key])=>key===active)[1])
   if(active==='features')uiHead(top,{title:t('Tính năng cho cả công ty','Company features'),text:t('Mặc định bật hết. Thay đổi áp dụng cho mọi người tại ','Everything is on by default. Changes apply to everyone at ')+me.organization+'.',
     actions:[uiChip(t('Chỉ chủ công ty và quản trị viên','Owners and admins only'),'','lock')]})
   else uiHead(top,{text:me.name+' · '+(roles[me.role]||me.role)+t(' tại ',' at ')+me.organization})

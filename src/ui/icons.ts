@@ -56,6 +56,7 @@ export const iconPaths: Record<string, string> = {
   download: 'M12 3v12m0 0 5-5m-5 5-5-5M4 20h16',
   upload: 'M12 16V4m0 0L7 9m5-5 5 5M4 20h16',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   mail: 'M3 5h18v14H3zM3 7l9 6 9-6',
   info: 'M12 8h.01M12 12v4m9-4a9 9 0 1 1-18 0 9 9 0 0 1 18 0',

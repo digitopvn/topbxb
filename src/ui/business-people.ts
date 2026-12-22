@@ -12,6 +12,7 @@ async function peoplePage(root,top){
   const strip=uiTabs(tabs,tab,key=>bParam({tab:key,pay:null}),t('Nhân sự','People'))
   const page={root,top,manage,month,selected,shifts,pays,goals,strip}
   if(tab==='goals')goalsPage(page);else timePage(page,tab)
+  slShowTab(strip)
   opsFocus()
 }
 const goalKinds={objective:t('Mục tiêu','Objective'),key_result:t('Kết quả then chốt','Key result'),kpi:'KPI'}
@@ -97,7 +98,7 @@ function goalsPage({root,top,manage,month,selected,goals,strip}){
       sent.textContent=last?t('gửi ','sent ')+bDate(last.happened_at,true)+' · '+last.actor:'';if(last){quote.textContent=last.reason;quote.hidden=false}
     }).catch(err=>{sent.textContent=err.message;sent.className='red'})
     return group('goal-review',group('ui-person',uiAvatar(r.member,32),uiTwo(r.member+' · '+r.name,sent)),goalCompare(r),quote,
-      group('ui-actions',opsId('goal-no:'+r.ref,button(t('Từ chối…','Reject…'),()=>goalUpdate(r,'reject'))),opsId('goal-ok:'+r.ref,button(t('Duyệt giá trị ','Approve ')+goalNumber(r.pending),()=>goalUpdate(r,'approve'),'primary'))))
+      group('ui-actions',opsId('goal-no:'+r.ref,button(t('Từ chối…','Reject…'),()=>goalUpdate(r,'reject'))),opsId('goal-ok:'+r.ref,opsIcon('check',button(t('Duyệt giá trị ','Approve ')+goalNumber(r.pending),()=>goalUpdate(r,'approve'),'primary')))))
   }
   const rules=node('ul',null,'goal-rules')
   rules.append(...[t('Tự nhập: gửi giá trị tổng kèm căn cứ, quản trị viên duyệt.','By hand: send the total with evidence. An administrator approves it.'),
@@ -105,7 +106,7 @@ function goalsPage({root,top,manage,month,selected,goals,strip}){
     t('Đúng tiến độ: % đạt không thấp hơn phần tháng đã trôi qua.','On pace: the share reached is not below the share of the month that has passed.'),
     t('Không dùng để tính lương hay đánh giá tuân thủ.','Not used for pay or compliance.')].map(text=>node('li',text)))
   root.append(group('ops-split goals-split',group('ops-stack',...cards),group('ops-stack',
-    pending.length>0&&uiCard(t('Cập nhật chờ bạn duyệt','Check-ins to review'),{},...pending.map(review),node('small',t('Giá trị cũ vẫn hiện cho tới khi bạn duyệt.','The previous value stays visible until you approve.'))),
+    pending.length>0&&uiCard(opsHome('goal-ok goal-no',t('Cập nhật chờ bạn duyệt','Check-ins to review')),{},...pending.map(review),node('small',t('Giá trị cũ vẫn hiện cho tới khi bạn duyệt.','The previous value stays visible until you approve.'))),
     uiCard(t('Cách tính','How it is measured'),{},rules))))
 }
 `
