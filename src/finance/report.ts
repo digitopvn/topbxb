@@ -17,7 +17,9 @@ const actual = `CASE WHEN m.direction='inflow' OR (m.direction='refund' AND (i.d
   THEN m.amount ELSE -m.amount END`
 
 // Use one snapshot. Recompute historical balances from dated movements instead
-// of reusing today's paid field or today's purchase status.
+// of reusing today's paid field or today's purchase status. Read each source once:
+// SQLite 3.54 refuses a statement that expands these nested views too many times.
+// A visible cash row always has a visible invoice, so moves can join the table itself.
 const reportSql = `, target AS (SELECT ? month,? center,? project),
   selected AS (SELECT id FROM centers,target WHERE (center IS NULL OR id=center) AND (project IS NULL OR project_id=project)),
   plans AS (SELECT b.* FROM finance_budgets b JOIN principal USING(org_id),target WHERE b.period=month
@@ -27,14 +29,13 @@ const reportSql = `, target AS (SELECT ? month,? center,? project),
       CASE WHEN m.direction='refund' THEN COALESCE(i.direction='receivable',m.original_direction='inflow') ELSE m.direction='inflow' END income,
       CASE WHEN (${actual})>0 THEN x.amount ELSE -x.amount END movement
     FROM cash m JOIN finance_allocations x ON x.org_id=m.org_id AND x.cash_id=m.id
-    LEFT JOIN invoices i ON i.id=m.invoice_id,target
+    LEFT JOIN finance_invoices i ON i.org_id=m.org_id AND i.id=m.invoice_id,target
     WHERE x.center_id IN (SELECT id FROM selected) AND substr(m.date,1,7)=month),
   bills AS (SELECT i.*,COALESCE((SELECT SUM(CASE WHEN m.direction='refund' THEN -m.amount ELSE m.amount END)
     FROM cash m WHERE m.invoice_id=i.id AND substr(m.date,1,7)<=month),0) settled
-    FROM invoices i,target WHERE (i.void_date IS NULL OR substr(i.void_date,1,7)>month)
-      AND substr(i.date,1,7)<=month AND i.center_id IN (SELECT id FROM selected)),
-  voids AS (SELECT direction,amount FROM invoices,target WHERE substr(void_date,1,7)=month AND center_id IN (SELECT id FROM selected)),
-  commitments AS (SELECT b.amount-COALESCE((SELECT SUM(settled) FROM bills WHERE purchase_id=b.id),0) due
+    ,COALESCE(substr(i.void_date,1,7)=month,0) voided,(i.void_date IS NULL OR substr(i.void_date,1,7)>month) AND substr(i.date,1,7)<=month live
+    FROM invoices i,target WHERE i.center_id IN (SELECT id FROM selected)),
+  commitments AS (SELECT b.amount-COALESCE((SELECT SUM(settled) FROM bills WHERE live AND purchase_id=b.id),0) due
     FROM purchases b,target WHERE b.center_id IN (SELECT id FROM selected)
     AND (SELECT status FROM finance_purchase_events h WHERE h.org_id=b.org_id AND h.purchase_id=b.id
       AND substr(h.date,1,7)<=month ORDER BY version DESC LIMIT 1) IN ('approved','ordered','partial','received'))
@@ -45,17 +46,17 @@ const reportSql = `, target AS (SELECT ? month,? center,? project),
     COALESCE((SELECT version FROM periods WHERE period=month),0) version,
     CASE WHEN project IS NULL AND center IS NULL AND ${complete}
       THEN (SELECT statement_net FROM periods WHERE period=month) END statement_net,
-    (SELECT SUM(budget) FROM plans) budget,(SELECT SUM(planned_inflow) FROM plans) planned_inflow,
-    (SELECT SUM(delta) FROM moves WHERE income) inflow,(SELECT SUM(delta) FROM moves WHERE NOT income) expenses,
-    (SELECT SUM(movement) FROM moves WHERE movement>0) cash_in,(SELECT SUM(-movement) FROM moves WHERE movement<0) cash_out,
-    (SELECT SUM(amount-settled) FROM bills WHERE direction='receivable') receivable,
-    (SELECT SUM(amount-settled) FROM bills WHERE direction='payable') payable,
-    (SELECT SUM(amount) FROM bills WHERE direction='receivable' AND substr(date,1,7)=month) billed_in,
-    (SELECT SUM(amount) FROM bills WHERE direction='payable' AND substr(date,1,7)=month) billed_out,
-    (SELECT SUM(amount) FROM voids WHERE direction='receivable') voided_in,
-    (SELECT SUM(amount) FROM voids WHERE direction='payable') voided_out,
-    (SELECT SUM(due) FROM commitments) committed
-  FROM target,principal`
+    plan.*,flow.*,balance.*,(SELECT SUM(due) FROM commitments) committed
+  FROM target,principal,
+    (SELECT SUM(budget) budget,SUM(planned_inflow) planned_inflow FROM plans) plan,
+    (SELECT SUM(delta) FILTER (WHERE income) inflow,SUM(delta) FILTER (WHERE NOT income) expenses,
+      SUM(movement) FILTER (WHERE movement>0) cash_in,SUM(-movement) FILTER (WHERE movement<0) cash_out FROM moves) flow,
+    (SELECT SUM(amount-settled) FILTER (WHERE live AND direction='receivable') receivable,
+      SUM(amount-settled) FILTER (WHERE live AND direction='payable') payable,
+      SUM(amount) FILTER (WHERE live AND direction='receivable' AND substr(date,1,7)=month) billed_in,
+      SUM(amount) FILTER (WHERE live AND direction='payable' AND substr(date,1,7)=month) billed_out,
+      SUM(amount) FILTER (WHERE voided AND direction='receivable') voided_in,
+      SUM(amount) FILTER (WHERE voided AND direction='payable') voided_out FROM bills,target) balance`
 
 async function report(
   e: Env,
