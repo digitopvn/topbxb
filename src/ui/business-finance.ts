@@ -1,17 +1,32 @@
 export const financeView = String.raw`
 async function financePage(root,top){
-  const tabs=[['cash',t('Thu chi','Cash')],['invoice',t('Công nợ','Invoices')],['purchase',t('Mua hàng','Purchases')],
-    ['budget',t('Ngân sách','Budgets')],['vendor',t('Đối tác','Partners')]]
-  const tab=tabs.find(([k])=>k===params().get('tab'))?.[0]||'cash',owner=me.role==='owner'
-  const today=bDay(),month=params().get('period')
-  const period=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month:today.slice(0,7)
+  const tabs=[['due',t('Cần xử lý','Action needed')],['cash',t('Thu chi','Cash')],['invoice',t('Công nợ','Invoices')],['purchase',t('Mua hàng','Purchases')],
+    ['budget',t('Ngân sách','Budgets')],['vendor',t('Đối tác','Partners')],['month',t('Báo cáo tháng','Monthly report')]]
+  const tab=tabs.find(([k])=>k===params().get('tab'))?.[0]||'due',owner=me.role==='owner',write=!me.scopes||me.scopes.includes('org:admin')
+  const today=bDay(),wanted=params().get('period')
+  // The action list always looks at today, whatever month was open before.
+  const period=tab!=='due'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(wanted)?wanted:today.slice(0,7)
+  const shown=Number(period.slice(5))+'/'+period.slice(0,4)
   const date=today.startsWith(period)?today:period+'-01'
   const load=(kind,when)=>readAll('finance_list',{kind,period:when})
-  const [info,centers,rows,vendors,invoices,orders]=await Promise.all([
-    call('finance_report',{period}),load('cost_center'),load(tab,['cash','budget'].includes(tab)?period:undefined),
+  const strip=uiTabs(tabs,tab,key=>bParam({tab:key==='due'?null:key,invoice:null,center:null}),labels.finance),tools=group('sl-tools')
+  if(!['due','vendor'].includes(tab)){
+    const picker=node('input');picker.type='month';picker.id='finance-period';picker.value=period;picker.setAttribute('aria-label',t('Kỳ báo cáo','Report month'))
+    picker.onchange=()=>picker.value&&bParam('period',picker.value);tools.append(picker)
+  }
+  root.prepend(group('sl-nav',strip,tools));slShowTab(strip)
+  uiHead(top,tab==='month'?{title:t('Tháng ','Month ')+Number(period.slice(5))+'/'+period.slice(0,4),text:t('Tiền thực thu chi, hóa đơn, công nợ cuối tháng và đối chiếu sao kê. Giờ Việt Nam.','Actual cash, invoices, month-end balances and statement check. Vietnam time.')}
+    :{text:t('Sổ nội bộ bằng VND. Không chuyển tiền, không gửi đơn mua, không xuất hóa đơn điện tử.','Internal records in VND. No money is moved, no orders are sent, no official invoices are issued.')})
+  if(tab!=='month')top.append(uiChip(t('Chỉ chủ công ty và quản trị viên','Owner and admins only'),'','lock'))
+  const [info,centers,rows,vendors,invoices,orders,due]=await Promise.all([
+    call('finance_report',{period}),load('cost_center'),
+    ['due','month'].includes(tab)?[]:load(tab,['cash','budget'].includes(tab)?period:undefined),
     ['purchase','invoice'].includes(tab)?load('vendor'):[],tab==='purchase'?load('invoice'):[],
-    tab==='invoice'&&enabled('sales')?readAll('sales_summary',{kind:'order'}):[]
+    tab==='invoice'&&enabled('sales')?readAll('sales_summary',{kind:'order'}):[],
+    call('finance_due',{limit:tab==='due'?100:1})
   ])
+  if(!root.isConnected)return
+  if(due.count)strip.querySelector('#tab-due').append(node('small',due.count))
   const locked=info.closed||info.locked_by_later
   const dateField=()=>field('date',t('Ngày ghi nhận','Record date'),'date',date)
   const centerLabel=t('Trung tâm chi phí','Cost center'),center=()=>field('center_ref',centerLabel,choices(centers))
@@ -24,7 +39,7 @@ async function financePage(root,top){
   const inText=t('Thu','Inflow'),outText=t('Chi','Expense'),refund=t('Hoàn tiền','Refund')
   const funds=t('Chỉ ghi sổ nội bộ. Không chuyển tiền hoặc gửi chứng từ.','Internal records only. No money or documents are sent.')
   const codes={requested:t('Chờ duyệt','Requested'),approved:t('Đã duyệt','Approved'),ordered:t('Đã đặt','Ordered'),
-    received:t('Đã nhận','Received'),partial:t('Một phần','Partial'),cancelled:t('Đã hủy','Cancelled'),paid:t('Đã trả','Paid'),
+    received:t('Đã nhận đủ','Received'),partial:t('Một phần','Partial'),cancelled:t('Đã hủy','Cancelled'),paid:t('Đã trả','Paid'),
     open:t('Chưa trả','Unpaid'),void:t('Đã hủy','Void'),inflow:inText,expense:outText,refund}
   function createCenter(){
     openForm(newCenter,[field('name',centerLabel),maybe('project_ref',labels.projects,projects)],(v,w)=>w('cost_centers_create',v))
@@ -106,81 +121,108 @@ async function financePage(root,top){
       bText('note',t('Lý do','Reason'))],(v,w)=>w('cash_record',{...v,direction:'refund',cash_ref:item.ref,
         expected_version:item.version,amount:item.amount}),title)
   }
-  function reconcile(){
-    const value=numeric('statement_net',t('Chênh lệch thu trừ chi trên sao kê (₫)','Net change on the statement (₫)'))
-    value.lastChild.removeAttribute('min')
-    const close=t('Chốt kỳ','Close month'),reopen=t('Mở lại kỳ','Reopen month')
-    const data={period,expected_version:info.version,closed:!info.closed}
-    if(info.closed)return openForm(meta(reopen,period),[reason()],(v,w)=>w('finance_period_set',{...data,...v}),reopen)
-    openForm(meta(t('Đối soát','Reconcile'),period),[hint(t('Nhập số âm nếu chi nhiều hơn thu.','Enter a negative amount if outflows exceed receipts.')),value],
-      async v=>{
-        const statement_net=Number(v.statement_net),result=await call('finance_report',{period,statement_net})
-        if(!result.reconciled)throw Error(t('Sổ trừ sao kê chênh ','Ledger minus statement differs by ')+cash(result.difference))
-        openForm(t('Số tiền đã khớp','Cash totals match'),[hint(meta(period,cash(result.net))),
-          owner&&hint(t('Chốt kỳ này sẽ khóa các giao dịch từ trước đến hết tháng.','Closing locks this month and all earlier activity.'))],
-          owner?(_,w)=>w('finance_period_set',{...data,statement_net}):null,close)
-        return false
-      },t('Đối chiếu','Compare'))
+  const canChange=write&&!locked
+  const over=item=>item.amount>info.approval_threshold
+  // Approve or decline a request. An administrator over the limit sees why the button is off. The service checks again.
+  function decide(item){
+    const no=button(t('Từ chối','Decline'),()=>advance(item,'cancel',t('Từ chối đề nghị','Decline request')))
+    const yes=button(t('Duyệt','Approve'),()=>advance(item,'approve',t('Duyệt','Approve')),'primary with-icon');yes.prepend(icon('check'))
+    const chip=over(item)?uiChip(t('Vượt hạn mức ','Over the limit of ')+cash(info.approval_threshold)+t(' · cần chủ công ty',' · owner needed'),'amber','alert')
+      :uiChip(t('Trong hạn mức quản trị viên','Within the admin limit'),'green','check')
+    if(over(item)&&!owner){yes.disabled=true;chip.id='limit-'+item.ref;yes.setAttribute('aria-describedby',chip.id)}
+    return {chip,buttons:canChange?[no,yes]:[]}
   }
-  const picker=node('input');picker.type='month';picker.value=period;picker.setAttribute('aria-label',t('Kỳ báo cáo','Report month'))
-  picker.onchange=()=>bParam('period',picker.value)
-  const actions={cash:[t('Ghi thu chi','Record cash'),()=>entry()],invoice:[invoiceName,()=>invoice()],
+  const spend=async()=>{
+    // One authorized report per center keeps refunds and splits consistent with the monthly report.
+    const shown=centers.slice(0,12)
+    return Promise.all(shown.map(async c=>({center:c,report:await call('finance_report',{period,center_ref:c.ref})})))
+  }
+  const actions={cash:[t('Ghi thu chi','Record cash'),()=>entry()],due:[t('Ghi thu chi','Record cash'),()=>entry()],month:[t('Ghi thu chi','Record cash'),()=>entry()],invoice:[invoiceName,()=>invoice()],
     purchase:vendors.length?[t('Đề nghị mua','Request purchase'),request]:[newPartner,()=>editVendor()],
     budget:[newCenter,createCenter],vendor:[newPartner,()=>editVendor()]}
   const [label,start]=!centers.length&&tab!=='vendor'?[newCenter,createCenter]:actions[tab]
-  if(!locked||['vendor','budget'].includes(tab))top.append(button('＋ '+label,start,'primary'))
-  root.append(group('tools',picker,bPill(locked?t('Đã chốt','Closed'):t('Đang mở','Open'),locked?'green':''),
-    info.locked_by_later?hint(t('Mở lại tháng chốt gần nhất để chỉnh sửa.','Reopen the latest closed month to make changes.')):(!info.closed||owner)&&button(info.closed?t('Mở lại kỳ','Reopen month'):t('Đối soát','Reconcile'),reconcile)),
-    bStats([[t('Thực thu','Net receipts'),cash(info.inflow),t('Dự thu ','Plan ')+cash(info.planned_inflow)],
-      [t('Thực chi','Net expenses'),cash(info.expenses),t('Ngân sách ','Budget ')+cash(info.budget)],
-      [t('Dòng tiền ròng','Net cash flow'),cash(info.net),t('Còn lại sau cam kết ','After commitments ')+cash(info.uncommitted)]]),
-    bTabs(tabs,tab,key=>bParam({tab:key,invoice:null})))
-  const focus=tab==='invoice'&&params().get('invoice')
-  if(focus)root.append(group('b-detail',hint(t('Hôm nay chỉ tính giao dịch đến hết hôm nay. Số dư và trạng thái ở đây bao gồm cả giao dịch đã ghi cho ngày sau.','Today counts movements effective through today. This balance and status include entries recorded for future dates.')),link(t('Xem tất cả hóa đơn','View all invoices'),'#finance?tab=invoice')))
-  const results=[]
-  if(tab==='budget'){
-    if(owner)results.push(bRow(t('Hạn mức quản trị viên','Admin approval limit'),cash(info.approval_threshold),
-      button(t('Đổi hạn mức','Change limit'),()=>openForm(t('Hạn mức duyệt','Approval limit'),[
-        numeric('threshold',t('Tối đa mỗi khoản (₫)','Maximum per request (₫)'),info.approval_threshold)],
-        (v,w)=>w('finance_policy_set',{threshold:Number(v.threshold),expected_version:info.policy_version})))))
-    for(const c of centers){
-      const planRow=rows.find(r=>r.center_ref===c.ref)
-      results.push(bRow(c.name,planRow?meta(t('Dự thu ','Planned in ')+cash(planRow.planned_inflow),t('Dự chi ','Budget ')+cash(planRow.budget),planRow.assumptions):t('Chưa lập kế hoạch','No plan yet'),
-        !locked&&button(planRow?t('Điều chỉnh','Revise'):t('Lập ngân sách','Set budget'),()=>plan(c,planRow))))
-    }
+  if(write&&(!locked||['vendor','budget'].includes(tab)))barAction(button('+ '+label,start,'primary'))
+  const f={root,info,centers,due,today,period,owner,write,canChange,codes,meta,decide,over,spend,plan}
+  if(tab==='due')return financeDuePage(f)
+  if(tab==='month')return financeMonthPage(f)
+  if(locked)root.append(uiNote('','',t('Kỳ này đã khóa sổ nên chỉ xem được. Muốn sửa, ghi bút toán trong một kỳ còn mở.','This month is closed and read only. Record corrections in an open month.'),link(t('Báo cáo tháng','Monthly report'),'#finance?tab=month&period='+period)))
+  const table=(columns,list,widths)=>uiTable(columns,list,widths,tabs.find(([k])=>k===tab)[1])
+  const act=list=>{
+    const [first,...rest]=list
+    return group('sl-row-actions',first&&button(...first),rest.length&&uiMenu(t('Thao tác khác','More actions'),rest))
   }
-  if(tab==='invoice')root.append(bStats([[t('Phải thu cuối kỳ','Receivable at month end'),cash(info.receivable)],[t('Phải trả cuối kỳ','Payable at month end'),cash(info.payable)]]))
-  if(tab==='purchase')root.append(hint(t('Cam kết chưa chi cuối kỳ ','Unpaid commitments at month end ')+cash(info.committed)))
-  for(const r of rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
-    if(tab==='cash')results.push(bRow(r.name,meta(r.date,r.invoice,r.original_name,r.allocations.map(x=>x.center+' '+cash(x.amount)).join(', '),r.note),
-      bPill(meta(codes[r.direction],cash(r.amount)),r.direction==='inflow'?'green':''),
-      !r.invoice_ref&&!r.original_ref&&(r.version===1?button(t('Ghi đảo','Reverse entry'),()=>reverse(r)):bPill(t('Đã ghi đảo','Reversed')))))
-    if(tab==='vendor')results.push(bRow(r.name,meta(r.kind==='vendor'?partnerLabel:t('Đối tác','Partner'),r.contact,r.terms),button(t('Chỉnh sửa','Edit'),()=>editVendor(r))))
-    if(tab==='invoice'){
-      if(focus&&r.ref!==focus)continue
+  const none=uiEmpty('finance',!centers.length&&tab!=='vendor'?t('Thêm trung tâm chi phí để bắt đầu','Add a cost center to get started'):t('Chưa có bản ghi','No records yet'),
+    !centers.length&&tab!=='vendor'?t('Mỗi khoản thu chi, hóa đơn và đề nghị mua đều thuộc một trung tâm.','Every entry, invoice and request belongs to a center.'):'',write&&(!locked||['vendor','budget'].includes(tab))&&button(label,start,'primary'))
+  const sorted=rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''))
+  const byDate=t('Ngày','Date'),money=t('Số tiền','Amount'),state=t('Trạng thái','Status')
+  if(tab==='cash'){
+    root.append(uiMetrics(uiMetric(t('Thực thu','Net receipts'),slShort(info.inflow),t('Dự thu ','Plan ')+cash(info.planned_inflow)),
+      uiMetric(t('Thực chi','Net expenses'),slShort(info.expenses),t('Ngân sách ','Budget ')+cash(info.budget)),
+      uiMetric(t('Dòng tiền ròng','Net cash flow'),slShort(info.net),t('Còn lại sau cam kết ','After commitments ')+cash(info.uncommitted),{tone:info.net<0?'amber':'green'})))
+    if(!rows.length)return root.append(none)
+    root.append(uiCard(t('Các khoản đã ghi','Recorded entries'),{flush:true,right:node('small',rows.length)},table([t('Số giao dịch','Reference'),byDate,t('Trung tâm','Center'),t('Ghi chú','Note'),money,''],sorted.map(r=>({cells:[
+      uiTwo(r.name,meta(codes[r.direction],r.invoice||r.original_name)),slDate(r.date),r.allocations.map(x=>x.center+(r.allocations.length>1?' '+cash(x.amount):'')).join(', '),r.note||'',
+      node('strong',cash(r.amount),r.direction==='inflow'?'fin-in':''),
+      r.invoice_ref||r.original_ref?'':r.version!==1?uiChip(t('Đã ghi đảo','Reversed')):write&&act([[t('Ghi đảo','Reverse entry'),()=>reverse(r)]])]})),'minmax(0,1.3fr) minmax(0,.6fr) minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,.9fr)')))
+  }
+  if(tab==='invoice'){
+    const focus=params().get('invoice'),list=focus?sorted.filter(r=>r.ref===focus):sorted
+    if(focus)root.append(uiNote('blue','',t('Tab Cần xử lý chỉ tính giao dịch đến hết hôm nay. Số dư và trạng thái ở đây gồm cả giao dịch đã ghi cho ngày sau.','Action needed counts movements up to today. The balance and status here include entries recorded for later dates.'),link(t('Xem tất cả hóa đơn','View all invoices'),'#finance?tab=invoice')))
+    else root.append(uiMetrics(uiMetric(t('Phải thu cuối kỳ ','Receivable at end of ')+shown,slShort(info.receivable),cash(info.receivable)),uiMetric(t('Phải trả cuối kỳ ','Payable at end of ')+shown,slShort(info.payable),cash(info.payable))))
+    if(!list.length)return root.append(focus?uiEmpty('finance',t('Không tìm thấy hóa đơn này','This invoice was not found'),t('Hóa đơn có thể đã bị ẩn theo quyền xem hiện tại.','It may be hidden by your current access.')):none)
+    root.append(uiCard(t('Hóa đơn','Invoices'),{flush:true,right:node('small',t('Tất cả các kỳ, trạng thái hiện tại','All months, current status'))},table([t('Số hóa đơn','Invoice'),t('Loại','Type'),t('Hạn','Due'),t('Còn lại','Remaining'),state,''],list.map(r=>{
       const controls=[]
-      if(!locked&&r.status!=='void'){
-        if(r.outstanding)controls.push(button(r.direction==='receivable'?t('Ghi thu','Record receipt'):t('Ghi chi','Record expense'),()=>entry(r)))
-        if(r.paid)controls.push(button(refund,()=>entry(r,true)))
-        else controls.push(button(t('Hủy','Void'),()=>openForm(meta(t('Hủy hóa đơn','Void invoice'),r.name),[field('date',t('Ngày hủy','Void date'),'date',date),reason()],
-          (v,w)=>w('invoices_void',{invoice_ref:r.ref,expected_version:r.version,...v}),t('Xác nhận hủy','Confirm void'))))
+      if(canChange&&r.status!=='void'){
+        if(r.outstanding)controls.push([r.direction==='receivable'?t('Ghi thu','Record receipt'):t('Ghi chi','Record expense'),()=>entry(r)])
+        if(r.paid)controls.push([refund,()=>entry(r,true)])
+        else controls.push([t('Hủy hóa đơn','Void invoice'),()=>openForm(meta(t('Hủy hóa đơn','Void invoice'),r.name),[field('date',t('Ngày hủy','Void date'),'date',date),reason()],
+          (v,w)=>w('invoices_void',{invoice_ref:r.ref,expected_version:r.version,...v}),t('Xác nhận hủy','Confirm void')),'red'])
       }
-      results.push(bRow(meta(r.name,r.party),meta(r.center,r.void_date?t('Hủy ngày ','Voided ')+r.void_date:r.due_date,r.direction==='receivable'?t('Phải thu','Receivable'):t('Phải trả','Payable'),cash(r.outstanding)+' / '+cash(r.amount)),
-        bPill(codes[r.status],r.status==='paid'?'green':''),...controls))
-    }
-    if(tab==='purchase'){
-      const controls=[],next={requested:['approve',t('Duyệt','Approve')],approved:['order',t('Ghi nhận đặt hàng','Record order')],
-        ordered:['receive',t('Nhận hàng','Receive')],partial:['receive',t('Nhận thêm','Receive more')]}[r.status]
-      if(next&&!locked){
-        controls.push(!owner&&next[0]==='approve'&&r.amount>info.approval_threshold?bPill(t('Cần chủ công ty duyệt','Owner approval required'),'amber'):button(next[1],()=>advance(r,...next)))
-        if(!r.received)controls.push(button(t('Hủy','Cancel'),()=>advance(r,'cancel',t('Hủy đề nghị','Cancel request'))))
+      const late=r.outstanding&&r.due_date<today
+      return {tone:late?'attention':'',cells:[uiTwo(r.name,meta(r.party,r.center)),r.direction==='receivable'?uiChip(t('Phải thu','Receivable'),'green'):uiChip(t('Phải trả','Payable'),'blue'),
+        r.void_date?t('Hủy ngày ','Voided ')+slDate(r.void_date):node('span',(late?t('Quá hạn ','Overdue '):'')+slDate(r.due_date),late?'red':''),
+        uiTwo(cash(r.outstanding),t('trên ','of ')+cash(r.amount)),uiChip(codes[r.status],{paid:'green',partial:'blue',void:''}[r.status]??'amber'),act(controls)]}
+    }),'minmax(0,1.5fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.3fr)')))
+  }
+  if(tab==='purchase'){
+    root.append(uiMetrics(uiMetric(t('Chờ duyệt','Awaiting approval'),rows.filter(r=>r.status==='requested').length,t('hạn mức quản trị viên ','admin limit ')+cash(info.approval_threshold)),
+      uiMetric(t('Cam kết chưa chi cuối kỳ ','Unpaid commitments at end of ')+shown,slShort(info.committed),cash(info.committed))))
+    if(!rows.length)return root.append(none)
+    root.append(uiCard(t('Đề nghị mua','Purchase requests'),{flush:true,right:node('small',t('Tất cả các kỳ, trạng thái hiện tại','All months, current status'))},table([t('Đề nghị','Request'),t('Nhà cung cấp','Supplier'),byDate,t('Đã nhận','Received'),state,''],sorted.map(r=>{
+      const step={approved:['order',t('Ghi nhận đặt hàng','Record order')],ordered:['receive',t('Nhận hàng','Receive')],partial:['receive',t('Nhận thêm','Receive more')]}[r.status],controls=[]
+      if(step&&canChange){
+        controls.push([step[1],()=>advance(r,...step)])
+        if(!r.received)controls.push([t('Hủy đề nghị','Cancel request'),()=>advance(r,'cancel',t('Hủy đề nghị','Cancel request')),'red'])
       }
       const remaining=r.received-invoices.filter(i=>i.purchase_ref===r.ref&&i.status!=='void').reduce((n,i)=>n+i.amount,0)
-      if(remaining>0&&!locked)controls.push(button(invoiceName,()=>invoice(r,remaining)))
-      results.push(bRow(meta(r.name,r.description),meta(r.vendor,r.center,t('Đã nhận ','Received ')+cash(r.received)+' / '+cash(r.amount)),bPill(codes[r.status]),...controls))
-    }
+      if(remaining>0&&canChange)controls.push([invoiceName,()=>invoice(r,remaining)])
+      const ask=r.status==='requested'&&decide(r)
+      return {cells:[uiTwo(r.name,r.description),uiTwo(node('span',r.vendor),r.center),slDate(r.date),uiTwo(cash(r.received),t('trên ','of ')+cash(r.amount)),
+        ask?group('sl-stack',uiChip(codes.requested,'amber'),over(r)&&ask.chip):uiChip(codes[r.status],{received:'green',cancelled:''}[r.status]??'blue'),ask?group('sl-row-actions',...ask.buttons):act(controls)]}
+    }),'minmax(0,1.3fr) minmax(0,1fr) minmax(0,.6fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.5fr)')))
   }
-  const heading=meta(tabs.find(([k])=>k===tab)[1],['invoice','purchase'].includes(tab)?t('Tất cả các kỳ, trạng thái hiện tại','All months, current status'):null)
-  root.append(bSection(heading,...(results.length?results:[bEmpty(!centers.length&&tab!=='vendor'?t('Thêm trung tâm chi phí để bắt đầu.','Add a cost center to get started.'):t('Chưa có bản ghi.','No records yet.'))])))
+  if(tab==='budget'){
+    root.append(uiCard(t('Hạn mức duyệt của quản trị viên','Admin approval limit'),{right:owner&&button(t('Đổi hạn mức','Change limit'),()=>openForm(t('Hạn mức duyệt','Approval limit'),[
+        numeric('threshold',t('Tối đa mỗi khoản (₫)','Maximum per request (₫)'),info.approval_threshold)],
+        (v,w)=>w('finance_policy_set',{threshold:Number(v.threshold),expected_version:info.policy_version})))},
+      node('strong',cash(info.approval_threshold),'sl-big'),node('p',t('Đề nghị cao hơn mức này cần chủ công ty duyệt.','Requests above this need the owner.'))))
+    if(!centers.length)return root.append(none)
+    const actual=await spend().catch(()=>[])
+    if(!root.isConnected)return
+    root.append(uiCard(t('Kế hoạch ','Plan for ')+shown,{flush:true},table([t('Trung tâm','Center'),t('Dự thu','Planned inflow'),t('Ngân sách chi','Expense budget'),t('Đã chi','Spent'),''],centers.map(c=>{
+      const row=rows.find(r=>r.center_ref===c.ref),used=actual.find(x=>x.center.ref===c.ref)?.report.expenses
+      return {cells:[uiTwo(c.name,row?row.assumptions:t('Chưa lập kế hoạch','No plan yet')),row?cash(row.planned_inflow):'',row?node('strong',cash(row.budget)):'',
+        used==null?'':finUsed(used,row?.budget),canChange&&act([[row?t('Điều chỉnh','Revise'):t('Lập ngân sách','Set budget'),()=>plan(c,row)]])]}
+    }),'minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)')))
+  }
+  if(tab==='vendor'){
+    if(!rows.length)return root.append(none)
+    root.append(uiCard(t('Đối tác và nhà cung cấp','Partners and suppliers'),{flush:true,right:node('small',rows.length)},table([t('Tên','Name'),t('Liên hệ','Contact'),t('Điều khoản','Terms'),''],rows.map(r=>({cells:[
+      uiTwo(r.name,r.kind==='vendor'?partnerLabel:t('Đối tác','Partner')),r.contact||'',r.terms||'',write&&act([[t('Chỉnh sửa','Edit'),()=>editVendor(r)]])]})),'minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1.4fr) minmax(0,.7fr)')))
+  }
+}
+function finUsed(used,budget){
+  const share=budget?used/budget*100:used>0?101:0,tone=share>100?'red':share>=80?'amber':''
+  return group('fin-used',node('span',slShort(used)+(budget==null?t(' · chưa có ngân sách',' · no budget'):' / '+slShort(budget)),tone),budget>0&&uiBar(share,tone,t('Đã chi so với ngân sách','Spent against budget')))
 }
 `

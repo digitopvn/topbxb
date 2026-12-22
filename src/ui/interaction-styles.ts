@@ -30,6 +30,7 @@ dialog[open] #edit{gap:0}
 #edit>.actions>button{min-width:92px;overflow-wrap:anywhere}
 #modal-extra{display:flex;flex-wrap:wrap;gap:8px;margin-right:auto}
 dialog.side[open]{margin:0 0 0 auto;width:min(622px,100vw);height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line);border-radius:0}
+@media(min-width:561px){dialog.side:not(#finder){max-height:100dvh}}
 dialog.side[open] #edit{min-height:100%;grid-template-rows:auto 1fr auto auto}
 dialog.side #fields{align-content:start}
 dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}

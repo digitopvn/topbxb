@@ -3,6 +3,7 @@ import { searchStyles } from './search-styles.js'
 import { directoryStyles } from './directory-styles.js'
 import { shellStyles } from './shell-styles.js'
 import { interactionStyles } from './interaction-styles.js'
+import { salesStyles } from './sales-styles.js'
 import { kitStyles } from './kit.js'
 import { fontStyles } from './fonts.js'
 
@@ -148,4 +149,5 @@ ${shellStyles}
 ${searchStyles}
 ${dayStyles}
 ${directoryStyles}
-${interactionStyles}`
+${interactionStyles}
+${salesStyles}`
