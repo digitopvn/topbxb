@@ -4,20 +4,37 @@ const compactNav=matchMedia('(max-width:880px)')
 const moreButton=byId('more-trigger'), accountButton=byId('account-link'), profile=byId('account-panel')
 const themeKey='topbxb.theme', root=document.documentElement
 let panelOwner
+const modeLabels={light:t('Sáng','Light'),dark:t('Tối','Dark'),system:t('Hệ thống','System')}
 function syncProfile(){
-  const company=byId('company')
-  company.textContent=me.organization
-  const org=company.parentElement
+  byId('company').textContent=me.organization
+  byId('org-role').textContent=roles[me.role]||me.role
+  byId('org-mark').replaceChildren(uiAvatar(me.organization,30))
+  const org=byId('company').closest('a')
   org.title=t('Đổi công ty','Switch organization')+' · '+me.organization
   org.setAttribute('aria-label',org.title)
+  byId('account-avatar').replaceChildren(uiAvatar(me.name,32))
   accountButton.disabled=false
   accountButton.setAttribute('aria-label',t('Tài khoản','Account')+' · '+me.name)
   byId('profile-name').textContent=me.name
   byId('profile-context').textContent=(roles[me.role]||me.role)+' · '+me.organization
+  syncAppearance(root.dataset.theme)
+}
+// Counts and the reminder card repeat what the signed-in person can already open.
+function syncRail(){
+  const due=tasks.filter(r=>r.open&&r.assignee_ref===me.member_ref&&(r.overdue||dueToday(r))).length
+  const work=byId('nav-work')
+  if(due){work.dataset.count=due;work.setAttribute('aria-label',work.textContent.trim()+', '+due+t(' việc của bạn cần xong',' of your tasks due'))}
+  else{delete work.dataset.count;work.removeAttribute('aria-label')}
+  const card=byId('rail-reminder'),plan=schedule?.schedule
+  card.hidden=!schedule||!canEdit
+  if(card.hidden)return
+  const via=channelLabel[schedule.destination?.effective]
+  byId('rail-reminder-state').textContent=schedule.active&&plan?plan.brief_at+t(' mỗi sáng',' every morning')+(via&&schedule.destination.effective!=='unavailable'?t(' qua ',' by ')+via:''):plan?t('Đang tạm dừng','Paused'):t('Chưa bật','Off')
 }
 function syncAppearance(value){
   const mode=['dark','light'].includes(value)?value:'system'
   root.dataset.theme=mode
+  byId('account-role').textContent=(vi?'Tiếng Việt':'English')+' · '+modeLabels[mode]
   for(const b of document.querySelectorAll('button[data-mode]')){
     const active=b.dataset.mode===mode
     b.setAttribute('aria-checked',String(active));b.tabIndex=active?0:-1
@@ -69,7 +86,6 @@ function togglePanel(trigger){
   selected?.focus({preventScroll:true})
 }
 function bindNavigation(){
-  byId('desktop-appearance').append(appearanceControls())
   byId('compact-appearance').append(appearanceControls())
   if(/Mac|iPhone|iPad/.test(navigator.platform))finderTrigger.querySelector('kbd').textContent='⌘ K'
   for(const trigger of [accountButton,moreButton])trigger.onclick=()=>togglePanel(trigger)

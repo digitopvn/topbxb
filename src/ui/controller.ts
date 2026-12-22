@@ -3,8 +3,8 @@ export const controller = String.raw`
 const byId = id=>document.getElementById(id), main=byId('main'), dialog=document.querySelector('dialog[aria-labelledby="modal-title"]')
 const vi=document.documentElement.lang==='vi', t=(vn,en)=>vi?vn:en
 const statuses={
-  todo:t('Chờ làm','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
-  done:t('Hoàn tất','Done'),cancelled:t('Đã hủy','Cancelled')
+  todo:t('Chưa bắt đầu','To do'),in_progress:t('Đang làm','In progress'),blocked:t('Bị kẹt','Blocked'),
+  done:t('Đã xong','Done'),cancelled:t('Đã hủy','Cancelled')
 }
 const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
   member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
@@ -45,17 +45,22 @@ function button(label,action,cls='') {
   if(add){el.prepend(icon('progress'));el.classList.add('with-icon')}
   return el
 }
+// One primary action per page. Omit it when the action is unavailable.
+function barAction(control){
+  if(control)byId('bar-actions').append(control)
+  return control
+}
 function dismissNotice(){
   clearTimeout(noticeTimer)
   byId('notice').hidden=true
   byId('notice-text').replaceChildren()
 }
-function notice(text,tone='info') {
+function notice(text,tone='info',action) {
   const box=byId('notice')
   clearTimeout(noticeTimer)
   box.hidden=false;box.dataset.tone=tone
-  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text))
-  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,5000)
+  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text),...(action?[action]:[]))
+  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,action?8000:6000)
 }
 async function call(name,args={},signal,background=false,snapshot=false,webStamp,validate=false) {
   const response=await fetch('/v1/tools/'+name+(validate?'?dry_run=true':''),{
@@ -152,8 +157,8 @@ async function refreshWorkspace() {
     admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
     byId('account').textContent=me.name
     byId('account-role').textContent=roles[me.role]||me.role
-    byId('account-avatar').textContent=me.name.split(/\s+/).filter(Boolean).slice(0,2).map(name=>name[0]).join('').toLocaleUpperCase()||'•'
     syncProfile()
+    syncRail()
     byId('nav-work').hidden=!dayQueueRoutes().length
     byId('nav-team').hidden=!active('members')&&!active('teams')
     for(const key of ['customers','projects'])byId('nav-'+key).hidden=!active(key)
@@ -194,10 +199,12 @@ function render() {
   main.dataset.view=view
   main.replaceChildren()
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+  // Pages put the one primary action in the bar. It becomes a floating button on a phone.
+  byId('bar-actions').replaceChildren()
   const title=node('h1',label)
   title.tabIndex=-1
-  const top=group('top',group('',node('small',today,'date'),title))
-  top.querySelector('.date').prepend(icon('calendar'))
+  const top=group('top',group('',title))
   main.append(top)
   if(view==='work')workView(top)
   else if(view==='settings')settingsView()

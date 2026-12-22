@@ -12,24 +12,36 @@ button:not(:disabled):active,.rail a:active{transform:translateY(1px);opacity:.8
 #account-panel:not([hidden]),#more-trigger[aria-expanded=true]+div,dialog[open],#notice:not([hidden]){
   animation:appear var(--time) cubic-bezier(.23,1,.32,1)}
 dialog::backdrop{backdrop-filter:blur(3px);animation:fade var(--time) ease-out}
-dialog:not(#finder){padding:0;max-height:min(92dvh,940px);width:min(530px,calc(100vw - 32px));overscroll-behavior:contain;
+dialog:not(#finder){padding:0;max-height:min(92dvh,940px);width:min(600px,calc(100vw - 32px));overscroll-behavior:contain;
   box-shadow:var(--elevation);scroll-padding-block:76px 108px}
 dialog[open] #edit{gap:0}
 #fields{padding:20px 24px;gap:18px;overflow-wrap:anywhere}
 #fields:empty{padding:0}
 #fields label{font-size:.875rem;gap:7px;font-weight:570}
 #fields :is(input:not([type=checkbox]),select,textarea){min-width:0;max-width:100%;font-size:1rem;min-height:46px;font-weight:420}
-#modal-title,#edit>.actions{position:sticky;z-index:3;isolation:isolate;padding:18px 24px;background:var(--paper)}
-#modal-title{top:0;border-bottom:1px solid var(--line)}
-#edit>.actions{bottom:0;padding-block:14px;border-top:1px solid var(--line);gap:10px}
-#edit>.actions button{min-width:92px;overflow-wrap:anywhere}
+.modal-head,#edit>.actions{position:sticky;z-index:5;isolation:isolate;padding:20px 24px 16px;background:var(--paper)}
+.modal-head{top:0;display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line)}
+.modal-head>div{display:grid;gap:4px;min-width:0;flex:1}
+#modal-title{font-size:1.25rem;font-weight:750}
+#modal-hint:empty,#modal-extra:empty{display:none}
+#modal-close{flex:none;display:grid;place-items:center;width:var(--hit);padding:0;background:var(--wash);color:var(--muted)}
+#modal-close .ui-icon{width:17px;height:17px}
+#edit>.actions{bottom:0;padding-block:14px;border-top:1px solid var(--line);gap:10px;background:var(--wash)}
+#edit>.actions>button{min-width:92px;overflow-wrap:anywhere}
+#modal-extra{display:flex;flex-wrap:wrap;gap:8px;margin-right:auto}
+dialog.side[open]{margin:0 0 0 auto;width:min(622px,100vw);height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line);border-radius:0}
+dialog.side[open] #edit{min-height:100%;grid-template-rows:auto 1fr auto auto}
+dialog.side #fields{align-content:start}
+dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
+.form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;align-items:start}
 #problem:not(:empty){display:block;padding:12px 16px;background:color-mix(in srgb,var(--danger) 8%,var(--paper));margin:0 22px 18px;border-radius:10px;font-size:var(--body)}
 #notice{position:fixed;z-index:6;right:var(--gutter);bottom:20px;padding:5px 5px 5px 15px;display:flex;
-  align-items:center;gap:10px;background:var(--ink);color:var(--paper);box-shadow:var(--elevation);border-radius:14px;max-width:min(450px,calc(100vw - 24px))}
+  align-items:center;gap:10px;background:var(--hero);color:var(--heroink);box-shadow:var(--elevation);border-radius:14px;max-width:min(450px,calc(100vw - 24px))}
+#notice-text button{width:auto;padding:0 12px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:9px;color:var(--heroaccent);min-height:36px}
 #notice-text{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;font-size:.875rem;font-weight:550}
 #notice button{background:transparent;border:0;flex:none;padding:0;width:var(--hit);display:grid;place-items:center}
 #notice button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
-#notice[data-tone=success] svg:first-child:not(button svg){color:var(--accent);background:var(--soft);border-radius:50%;padding:3px;stroke-width:2.5}
+#notice[data-tone=success] svg:first-child:not(button svg){color:var(--heroaccent);border-radius:50%;padding:3px;stroke-width:2.5}
 #notice[data-tone=error]{background:var(--danger);color:var(--paper)}
 #notice button:focus-visible{outline-color:currentColor;outline-offset:-2px}
 .skeleton{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);animation:wait 1.35s ease-in-out infinite alternate}
@@ -46,6 +58,7 @@ button[aria-busy=true]::before,.busy::before{content:'';display:inline-block;mar
 @keyframes loading{from{transform:scaleX(.08)}to{transform:scaleX(.95)}}
 @keyframes wait{from{opacity:.45}to{opacity:.92}}
 @keyframes fade{from{opacity:0}}
+@keyframes slide-in{from{opacity:.4;transform:translateX(28px)}}
 @keyframes appear{from{opacity:0;transform:translateY(5px)}}
 @keyframes confirm{from{opacity:.5;transform:scale(.8)}60%{transform:scale(1.08)}}
 @keyframes spin{to{transform:rotate(1turn)}}
@@ -54,10 +67,11 @@ button[aria-busy=true]::before,.busy::before{content:'';display:inline-block;mar
  main :is(input:not([type=checkbox]),textarea,select){font-size:1rem}
 }
 @media(max-width:560px){
- dialog:not(#finder){margin:auto auto 0;max-width:100vw;width:100%;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
- #fields,#modal-title{padding:16px 18px}
+ dialog:not(#finder),dialog.side[open]{margin:auto auto 0;max-width:100vw;width:100%;height:auto;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
+ .form-pair{grid-template-columns:minmax(0,1fr)}
+ #fields,.modal-head{padding:16px 18px}
  #edit>.actions{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
- #edit>.actions button{flex:1;min-width:0}
+ #edit>.actions{flex-wrap:wrap}#edit>.actions>button{flex:1;min-width:0}#modal-extra:not(:empty){flex:1 0 100%}
  #notice{width:calc(100vw - 24px);justify-content:space-between}
 }
 @media(prefers-reduced-motion:reduce){

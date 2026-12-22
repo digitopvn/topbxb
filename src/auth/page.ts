@@ -12,7 +12,7 @@ export function page(c: AuthContext, title: string, body: ReturnType<typeof html
   c.header('Cache-Control', 'no-store')
   c.header(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
   )
   c.header('Referrer-Policy', 'strict-origin')
   return c.html(

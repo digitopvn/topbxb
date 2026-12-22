@@ -42,13 +42,29 @@ function field(name,label,type='text',value='',required=true) {
   wrap.append(input)
   return wrap
 }
-function openForm(title,controls,submit,action=saveText) {
+// side: a right-hand panel that keeps the page in view. extra: secondary actions at the start of the footer.
+// dirty: treat prefilled values as an unsaved draft.
+let formClean='',formArmed=false
+const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
+function closeForm() {
+  if(save.disabled)return
+  const changed=!save.hidden&&formClean!==formState()
+  if(!changed||formArmed)return dialog.close()
+  formArmed=true
+  byId('problem').textContent=t('Bạn có thay đổi chưa lưu. Bấm lần nữa để bỏ.','You have unsaved changes. Press again to discard them.')
+  cancel.textContent=t('Bỏ thay đổi','Discard')
+  cancel.focus()
+}
+function openForm(title,controls,submit,action=saveText,{side=false,hint='',extra=[],dirty=false}={}) {
   closePanels()
   byId('modal-title').textContent=title
+  byId('modal-hint').replaceChildren(...[hint].flat().filter(Boolean))
+  byId('modal-extra').replaceChildren(...extra.filter(Boolean))
+  dialog.classList.toggle('side',side)
   fields.replaceChildren(...controls.filter(Boolean)); byId('problem').textContent=''
   save.textContent=action; save.hidden=!submit
   cancel.textContent=submit?t('Hủy','Cancel'):t('Đóng','Close')
-  cancel.onclick=()=>dialog.close()
+  cancel.onclick=closeForm
   const requests=new Map()
   function write(name,args) {
     const signature=JSON.stringify([name,args])
@@ -84,9 +100,19 @@ function openForm(title,controls,submit,action=saveText) {
     }
   }
   if(!dialog.open)dialog.showModal()
+  fields.scrollTop=0;formArmed=false;formClean=dirty?'':formState()
   requestAnimationFrame(()=>fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')?.focus())
 }
-dialog.addEventListener('cancel',e=>{if(save.disabled)e.preventDefault()})
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm()})
+dialog.addEventListener('pointerdown',e=>{if(e.target===dialog&&dialog.classList.contains('side'))closeForm()})
+byId('modal-close').onclick=closeForm
+editor.addEventListener('input',()=>{
+  if(!formArmed)return
+  formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')
+})
+editor.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!save.hidden&&!save.disabled){e.preventDefault();editor.requestSubmit(save)}
+})
 function organization(create) {
   const title=create?t('Tạo công ty','Create organization'):t('Đổi tên công ty','Rename organization')
   openForm(title,[field('name',t('Tên công ty','Organization name'),'text',create?'':me.organization)],
