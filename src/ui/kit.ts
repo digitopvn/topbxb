@@ -264,6 +264,9 @@ export const kitStyles = String.raw`
 .ui-seg .ui-icon{width:15px;height:15px}
 .ui-seg button[aria-pressed=true]{background:var(--paper);color:var(--accent);box-shadow:var(--shadow)}
 .ui-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+/* Four cards read as one row or two pairs, never three and one. */
+.ui-metrics:where(:has(>:nth-child(4):last-child)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.ui-metrics:where(:has(>:nth-child(4):last-child)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ui-metric{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);box-shadow:var(--shadow);font-weight:400}
 .ui-metric>span{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .ui-metric>strong{font-size:clamp(1.25rem,1.9vw,1.75rem);font-weight:800;line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}
