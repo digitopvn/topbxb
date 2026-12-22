@@ -185,6 +185,10 @@ async function refreshWorkspace() {
     return false
   } finally {if(stamp===revision)main.removeAttribute('aria-busy')}
 }
+function syncBarDate(){
+  const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+}
 // A link to a paused or restricted area explains itself instead of opening another page.
 function renderUnavailable(key){
   const name=byId('nav-'+key).textContent.trim(),restricted=key==='sales'&&!manager||key==='finance'&&!admin
@@ -192,6 +196,7 @@ function renderUnavailable(key){
   syncLanguageLink()
   document.title=name+' · TOPBXB'
   main.dataset.view='unavailable'
+  syncBarDate()
   byId('bar-actions').replaceChildren()
   const title=node('h1',name)
   title.tabIndex=-1
@@ -216,8 +221,7 @@ function render() {
   byId('more-trigger').setAttribute('aria-label',byId('more-trigger').textContent.trim()+(more?' · '+label:''))
   main.dataset.view=view
   main.replaceChildren()
-  const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
-  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+  syncBarDate()
   // Pages put the one primary action in the bar. It becomes a floating button on a phone.
   byId('bar-actions').replaceChildren()
   const title=node('h1',label)

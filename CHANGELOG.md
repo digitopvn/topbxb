@@ -23,3 +23,7 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 - **finance:** the monthly report works on Node versions that bundle SQLite 3.54 (#40)
 - **files:** closing Files always returns to the open draft (#40)
+- **forms:** Escape and Back ask before dropping a changed form, and customer and project forms keep your draft when someone else saves first (#40)
+- **people:** approving a shift, pay statement, goal, post or purchase never moves the keyboard to the next record’s approve button (#40)
+- **errors:** a closed month or a repeated number now says so instead of asking for a refresh (#40)
+- **access:** a link to a paused or restricted page explains why it is unavailable (#40)

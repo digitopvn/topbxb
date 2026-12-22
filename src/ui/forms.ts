@@ -109,7 +109,10 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm()})
 // A browser may skip cancel on a second Escape and close at once, so handle the key as well.
-dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing){e.preventDefault();closeForm()}})
+// While saving, the fields are inert and the key arrives at the page, so listen there.
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&dialog.open&&!e.defaultPrevented&&!e.isComposing&&document.querySelectorAll('dialog[open]').length===1){e.preventDefault();closeForm()}
+})
 // Holding Enter must not press the same or the next button again and again.
 document.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.closest?.('button,summary,a'))e.preventDefault()},true)
 // Closing on pointerdown would let the same tap reach the page behind the panel.

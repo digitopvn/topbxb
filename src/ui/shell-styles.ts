@@ -97,7 +97,7 @@ export const shellStyles = String.raw`
 @media(max-width:1240px){.bar .finder-trigger{width:min(260px,26vw)}.bar .date{font-size:.8125rem}}
 @media(max-width:1100px){
  :root{--side:220px;--gutter:24px}
- #dewee-trigger span{display:none}
+ #dewee-trigger span,.finder-trigger kbd{display:none}
  .rail{padding-inline:12px}
  .rail nav a{gap:9px;padding-inline:10px}
 }
