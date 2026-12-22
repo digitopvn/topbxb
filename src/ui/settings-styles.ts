@@ -5,7 +5,7 @@ export const settingsStyles = String.raw`
 .set-field{display:grid;gap:7px;min-width:0}
 .set-field>strong{font-size:.8125rem;font-weight:700}
 .set-value{display:flex;align-items:center;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);font-size:1rem;font-weight:550}
-.set-grid .ui-seg button{gap:6px;padding-inline:4px;white-space:nowrap}
+.set-grid .appearance [data-mode]{flex:1 1 auto;gap:5px;padding-inline:4px;font-size:.8125rem;white-space:nowrap}.set-grid .appearance .ui-icon{width:16px;height:16px}
 .set-languages a{flex:1;justify-content:center;min-height:var(--hit);padding:6px;border-radius:9px;color:var(--muted);font-size:var(--tiny);font-weight:560;text-decoration:none}
 .set-languages a[aria-current]{background:var(--paper);color:var(--accent);box-shadow:0 1px 4px #142c2226}
 .set-banner{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:var(--wash)}

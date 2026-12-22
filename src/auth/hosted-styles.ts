@@ -73,13 +73,14 @@ input:focus{border-color:var(--accent)}
 .providers form{margin-top:var(--s3);grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s4);margin-top:var(--s3);font-size:.8125rem;color:var(--muted)}
 .foot a{color:var(--muted)}
-/* One real input over six drawn cells, so paste and one-time-code autofill work without scripts. */
+/* One real input over six drawn cells, so paste and one-time-code autofill work without scripts.
+   Every digit needs the same width to stay centered, hence the monospace stack. */
 .sheet{padding:16px;border-radius:var(--radius-md);background:var(--wash)}
-.code{--cell:54px;--gap:8px;position:relative;width:calc(var(--cell)*6 + var(--gap)*5);max-width:100%;height:58px;overflow:hidden}
+.code{--cell:54px;--gap:8px;position:relative;width:calc(var(--cell)*6 + var(--gap)*5);max-width:100%;height:58px;overflow:clip}
 .code span{position:absolute;top:0;bottom:0;width:var(--cell);left:calc((var(--cell) + var(--gap))*var(--n));border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--paper)}
 .code input{position:absolute;inset:0;z-index:1;width:calc(100% + var(--cell) + var(--gap));max-width:none;height:100%;border:0;background:transparent;
   font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;
-  letter-spacing:calc(var(--cell) + var(--gap) - 1ch);padding:0 0 0 calc((var(--cell) - 1ch)/2)}
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:calc(var(--cell) + var(--gap) - 1ch);padding:0 0 0 calc((var(--cell) - 1ch)/2)}
 .code input:focus{outline:0;box-shadow:none}
 .code:has(input[aria-invalid=true]) span{border-color:var(--danger)}
 .code:has(input:focus:not([data-count])) span,.code span.now{border:2px solid var(--accent)}
