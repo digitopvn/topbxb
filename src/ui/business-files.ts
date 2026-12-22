@@ -20,22 +20,18 @@ function attachmentButton(kind,record,webStamp){
   upload.hidden=true
   const panel=group('b-detail',upload,status,feedback,policy,list)
   // Keep the original controls and submit handler so opening a file never loses a task draft.
-  const layout={side:dialog.classList.contains('side')}
+  const side=dialog.classList.contains('side')
   const previous=dialog.open&&[byId('modal-title').textContent,[...fields.children],save.hidden?null:editor.onsubmit,save.textContent,
-   {...layout,hint:[...byId('modal-hint').childNodes],extra:[...byId('modal-extra').childNodes],dirty:!save.hidden&&formClean!==formState()}]
+   {side,hint:[...byId('modal-hint').childNodes],extra:[...byId('modal-extra').childNodes],dirty:!save.hidden&&formClean!==formState()}]
   const problem=byId('problem').textContent
-  openForm(labels.files+' · '+name,[panel],null,saveText,layout)
+  openForm(labels.files+' · '+name,[panel],null,saveText,{side:!!previous&&side})
   if(previous){
    // Every way out of this dialog returns to the draft beneath it.
-   const leave=byId('modal-close'),outside=e=>{if(e.target===dialog&&layout.side)back(e)}
-   const settle=()=>{dialog.removeEventListener('cancel',back,true);dialog.removeEventListener('pointerdown',outside,true);dialog.removeEventListener('close',settle);leave.onclick=closeForm}
-   const back=e=>{
-    e.preventDefault();e.stopImmediatePropagation();settle()
+   formLeave=()=>{
     openForm(...previous);if(previous[2])editor.onsubmit=previous[2]
     byId('problem').textContent=problem;requestAnimationFrame(()=>trigger.focus())
    }
-   cancel.textContent=t('Quay lại','Back');cancel.onclick=back;leave.onclick=back
-   dialog.addEventListener('cancel',back,true);dialog.addEventListener('pointerdown',outside,true);dialog.addEventListener('close',settle)
+   cancel.textContent=t('Quay lại','Back')
   }
   async function run(message,work){
    if(list.ariaBusy==='true')return

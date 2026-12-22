@@ -70,3 +70,36 @@ test('Reviewing repeated task conflicts keeps edits and explicit clears without 
   await run('tasks_archive', { task_ref: task.ref, expected_version: final.version })
   assert.equal(taskReview(final, draft, await get()), null)
 })
+
+test('Reviewing a date-only deadline clears a time set meanwhile and leaves collaborators alone', () => {
+  const opened = { ref: 't', version: 1, status: 'todo', due_date: '2027-01-10', collaborators: [] }
+  const latest = {
+    ...opened,
+    version: 2,
+    leaf: true,
+    can_update: true,
+    can_manage: true,
+    due_date: null,
+    due_at: '2027-01-12T09:00:00.000Z',
+    collaborators: [{ ref: 'b' }],
+  }
+  assert.deepEqual(taskReview(opened, { due_date: '2027-01-11' }, latest), {
+    draft: { due_date: '2027-01-11', due_at: null },
+    allowed: true,
+  })
+})
+
+test('Undoing a completed task restores its progress and refuses to overwrite a later change', async () => {
+  const { env, owner } = await setup()
+  const run = (op: string, input: object) => invoke(env, owner, op, input)
+  const team = await run('teams_create', { name: 'Studio' })
+  const project = await run('projects_create', { name: 'Gala', team_ref: team.ref })
+  const task = await run('tasks_create', { title: 'Stage', project_ref: project.ref, status: 'in_progress', progress: 60 })
+  const set = (expected_version: number, edits: object) =>
+    run('tasks_update', { task_ref: task.ref, expected_version, ...edits })
+  const done = await set(task.version, { status: 'done' })
+  const undo = { status: 'in_progress', progress: 60 }
+  const restored = await set(done.version, undo)
+  assert.deepEqual([restored.status, restored.progress], ['in_progress', 60])
+  await assert.rejects(set(done.version, undo), { code: 'VERSION_CONFLICT' })
+})

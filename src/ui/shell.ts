@@ -7,6 +7,7 @@ let panelOwner
 const modeLabels={light:t('Sáng','Light'),dark:t('Tối','Dark'),system:t('Hệ thống','System')}
 function syncProfile(){
   byId('company').textContent=me.organization
+  document.querySelector('.sheet-org').textContent=me.organization
   byId('org-role').textContent=roles[me.role]||me.role
   byId('org-mark').replaceChildren(uiAvatar(me.organization,30))
   const org=byId('company').closest('a')
@@ -65,6 +66,22 @@ function appearanceControls(){
   }
   return controls
 }
+// On a phone the operations links open as a bottom sheet with the same appearance, organization and language choices.
+function buildMoreSheet(){
+  const sheet=byId('nav-more-list')
+  const about={calendar:t('Lịch hẹn và nội dung','Appointments and content'),crm:t('Hẹn gọi lại, lịch sử','Follow-ups and history'),sales:t('Cơ hội, báo giá, đơn hàng','Deals, quotes and orders'),
+    finance:t('Thu chi, hóa đơn','Cash and invoices'),people:t('Chấm công, mục tiêu','Attendance and goals'),settings:t('Tính năng, nhắc việc','Features and reminders')}
+  for(const [key,text] of Object.entries(about))byId('nav-'+key).dataset.about=text
+  const shut=button('',()=>closePanels(true))
+  shut.append(icon('close'));shut.setAttribute('aria-label',t('Đóng','Close'))
+  const org=link('','/organizations?manage=1'),lang=button('',()=>byId('lang').click(),'sheet-row')
+  org.className='sheet-row';org.append(icon('swap'),node('span',t('Đổi công ty','Switch organization')),node('small',null,'sheet-org'))
+  lang.lang=vi?'en':'vi';lang.append(icon('language'),node('span',vi?'English':'Tiếng Việt'))
+  sheet.prepend(group('sheet-head',node('h2',t('Nghiệp vụ','Operations')),shut))
+  sheet.append(group('sheet-foot',node('small',t('Giao diện','Appearance')),appearanceControls(),org,lang))
+  // A press on the backdrop lands on the wrapper that draws it.
+  sheet.parentElement.addEventListener('click',e=>{if(e.target===sheet.parentElement)closePanels(true)})
+}
 function closePanels(restore=false){
   const trigger=panelOwner
   panelOwner=null
@@ -87,9 +104,17 @@ function togglePanel(trigger){
 }
 function bindNavigation(){
   byId('compact-appearance').append(appearanceControls())
+  buildMoreSheet()
   if(/Mac|iPhone|iPad/.test(navigator.platform))finderTrigger.querySelector('kbd').textContent='⌘ K'
   for(const trigger of [accountButton,moreButton])trigger.onclick=()=>togglePanel(trigger)
-  compactNav.addEventListener('change',()=>closePanels())
+  // Keep keyboard order equal to the visual order, which differs between the rail and the phone bar.
+  const placeBar=()=>{
+    const bar=document.querySelector('.bar'),rail=document.querySelector('.rail'),footer=rail.querySelector('footer')
+    if(compactNav.matches)rail.querySelector('.org').after(bar,footer)
+    else{document.querySelector('.stage').prepend(bar);rail.append(footer)}
+  }
+  placeBar()
+  compactNav.addEventListener('change',()=>{closePanels();placeBar()})
   document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()}
   document.addEventListener('click',e=>{
     if(panelOwner&&(e.target.closest('a')||!panelOwner.parentElement.contains(e.target)))closePanels()

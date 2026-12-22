@@ -45,7 +45,7 @@ function uiTabs(options,active,change,label){
   const el=group('ui-tabs',...options.filter(Boolean).map(([key,text,count])=>{
     const tab=button(text,()=>change(key))
     tab.id='tab-'+key
-    if(count!=null)tab.append(node('small',count))
+    if(count!=null)tab.append(' ',node('small',count))
     if(key===active)tab.setAttribute('aria-current','true')
     return tab
   }))
@@ -145,15 +145,27 @@ function uiTable(columns,rows,widths,label){
 function uiMenu(label,items){
   const details=node('details',null,'ui-menu'),summary=node('summary')
   summary.append(icon('dots'));summary.setAttribute('aria-label',label);summary.title=label
-  const panel=group('ui-menu-list',...items.filter(Boolean).map(([text,run,tone])=>button(text,()=>{details.open=false;run()},tone||'')))
+  const panel=group('ui-menu-list',...items.filter(Boolean).map(([text,run,tone])=>button(text,()=>{details.open=false;summary.focus();run()},tone||'')))
+  // The top layer keeps the list whole inside scrolling boards and clipped cards.
+  panel.popover='manual'
   details.append(summary,panel)
+  details.addEventListener('toggle',()=>{
+    if(!details.open){if(panel.matches(':popover-open'))panel.hidePopover();return}
+    if(!details.isConnected)return
+    panel.showPopover()
+    const at=summary.getBoundingClientRect(),size=panel.getBoundingClientRect(),room=innerHeight-at.bottom-8
+    panel.style.left=Math.max(8,Math.min(at.right-size.width,innerWidth-size.width-8))+'px'
+    panel.style.top=Math.max(8,size.height>room?Math.max(at.top-size.height-4,innerHeight-size.height-8>at.bottom?at.bottom+4:8):at.bottom+4)+'px'
+  })
   details.addEventListener('keydown',e=>{if(e.key==='Escape'&&details.open){e.preventDefault();e.stopPropagation();details.open=false;summary.focus()}})
   details.addEventListener('focusout',e=>{if(e.relatedTarget&&!details.contains(e.relatedTarget))details.open=false})
   return details
 }
 document.addEventListener('pointerdown',e=>{for(const menu of document.querySelectorAll('.ui-menu[open]'))if(!menu.contains(e.target))menu.open=false})
+document.addEventListener('scroll',e=>{for(const menu of document.querySelectorAll('.ui-menu[open]'))if(!menu.contains(e.target)||e.target===document)menu.open=false},true)
 // Columns with drag, a Space/arrow/Enter keyboard path and per-card menus supplied by the caller.
 // columns:[{key,head:Node[],items,foot?:Node,accepts?:boolean}], options:{id,name,card,canMove,move,label}
+// move reports its own result through notice, because a move can also open a form first.
 function uiBoard(columns,{id,name,card,canMove,move,label}){
   const board=group('ui-board'),live=node('p',null,'sr-only')
   live.setAttribute('role','status')
@@ -163,13 +175,13 @@ function uiBoard(columns,{id,name,card,canMove,move,label}){
   function mark(key){for(const [k,lane] of lanes)lane.classList.toggle('over',k===key)}
   function release(text){
     held?.el.classList.remove('held');held?.grip.setAttribute('aria-pressed','false')
-    held=null;target=null;mark(null);if(text)live.textContent=text
+    held=null;target=null;mark(null);live.textContent=text||''
   }
   async function drop(item,from,to,el){
     release()
     if(to===from||!canMove(item,to))return
     el.setAttribute('aria-busy','true')
-    try{await move(item,to)}finally{el.removeAttribute('aria-busy')}
+    try{await move(item,to)}catch(err){notice(err.message,'error')}finally{el.removeAttribute('aria-busy')}
   }
   for(const column of columns){
     const lane=node('section',null,'ui-lane');lane.dataset.key=column.key
@@ -184,7 +196,7 @@ function uiBoard(columns,{id,name,card,canMove,move,label}){
         grip.setAttribute('aria-pressed','false')
         grip.setAttribute('aria-label',t('Chuyển cột bằng bàn phím: ','Move with the keyboard: ')+name(item))
         grip.onclick=()=>{
-          if(held){release();return}
+          if(held){release(t('Đã hủy.','Cancelled.'));return}
           held={item,el,grip,from:column.key};target=column.key
           el.classList.add('held');grip.setAttribute('aria-pressed','true');mark(target)
           live.textContent=t('Đã nhặt. Dùng mũi tên trái phải để chọn cột, Enter để thả, Esc để hủy.','Picked up. Use the left and right arrows, Enter to drop, Escape to cancel.')
@@ -267,6 +279,7 @@ export const kitStyles = String.raw`
 .ui-toggle span{position:absolute;left:3px;width:22px;height:22px;border-radius:50%;background:var(--paper);box-shadow:0 1px 3px #0004;transition:transform var(--time)}
 .ui-toggle[aria-checked=true]:before{background:var(--accent)}.ui-toggle[aria-checked=true] span{transform:translateX(24px)}
 @media(hover:hover){.ui-toggle:not(:disabled):hover{background:transparent}}
+.ui-note:is(.amber,.red){color:var(--ink)}
 .ui-note{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:12px 14px;border-radius:12px;background:var(--wash);font-size:.8438rem}
 .ui-note>.ui-icon{width:18px;height:18px;align-self:flex-start;margin-top:2px}
 .ui-note-copy{display:grid;gap:2px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
@@ -294,6 +307,8 @@ export const kitStyles = String.raw`
 .ui-td button:not(.ui-row-open,.ui-toggle){min-height:38px;font-size:.8125rem}
 .ui-row-open{display:block;width:100%;min-height:0;padding:0;border:0;background:transparent!important;text-align:left;font-weight:inherit;color:inherit;border-radius:6px}
 .ui-row-open:hover{text-decoration:none}
+/* A pressed transform would shrink the row-wide target to the first cell. */
+.ui-row-open:not(:disabled):active{transform:none}
 .ui-row-open:after{content:'';position:absolute;inset:0}
 .ui-row-open:focus-visible{position:static;outline:0;box-shadow:none}
 .ui-tr:has(.ui-row-open:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
@@ -302,7 +317,7 @@ export const kitStyles = String.raw`
 .ui-menu{position:relative}
 .ui-menu>summary{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;cursor:pointer;list-style:none;color:var(--muted)}
 .ui-menu>summary::-webkit-details-marker{display:none}.ui-menu>summary:hover{background:var(--wash);color:var(--ink)}
-.ui-menu-list{position:absolute;right:0;top:100%;z-index:4;display:grid;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--elevation)}
+.ui-menu-list:popover-open{position:fixed;inset:auto;margin:0;display:grid;min-width:200px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;color:var(--ink);padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--elevation)}
 .ui-menu-list button{border:0;background:transparent;text-align:left;font-size:.8438rem;font-weight:550}
 .ui-menu-list button.red{color:var(--danger)}
 .ui-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(264px,1fr);gap:14px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;align-items:start}
@@ -327,5 +342,11 @@ export const kitStyles = String.raw`
  .ui-td>.ui-two{justify-items:end}.ui-td:first-child .ui-two{justify-items:start}
  .ui-board{grid-auto-columns:minmax(280px,86%);scroll-snap-type:x proximity}.ui-lane{scroll-snap-align:start}
  .ui-seg button{min-height:44px}
+}
+@media(forced-colors:active){
+ .ui-toggle:before,.ui-bar{border:1px solid ButtonText;box-sizing:border-box}
+ .ui-toggle span{forced-color-adjust:none;background:ButtonText}.ui-toggle[aria-checked=true]:before{forced-color-adjust:none;background:Highlight}
+ .ui-bar>span{forced-color-adjust:none;background:Highlight}
+ .ui-chip,.ui-tile,.ui-lane{border:1px solid CanvasText}
 }
 `

@@ -44,12 +44,14 @@ function field(name,label,type='text',value='',required=true) {
   return wrap
 }
 // side: a right-hand panel that keeps the page in view. extra: secondary actions at the start of the footer.
-// dirty: treat prefilled values as an unsaved draft.
-let formClean='',formArmed=false
+// dirty: treat prefilled values, or a read-only copy of a draft, as unsaved.
+// formLeave: set after openForm when leaving must do something other than close, such as return to a draft.
+let formClean='',formHeld=false,formArmed=false,formLeave=null
 const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
 function closeForm() {
   if(save.disabled)return
-  const changed=!save.hidden&&formClean!==formState()
+  if(formLeave)return formLeave()
+  const changed=formHeld||!save.hidden&&formClean!==formState()
   if(!changed||formArmed)return dialog.close()
   formArmed=true
   byId('problem').textContent=t('Bạn có thay đổi chưa lưu. Bấm lần nữa để bỏ.','You have unsaved changes. Press again to discard them.')
@@ -65,7 +67,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
   fields.replaceChildren(...controls.filter(Boolean)); byId('problem').textContent=''
   save.textContent=action; save.hidden=!submit
   cancel.textContent=submit?t('Hủy','Cancel'):t('Đóng','Close')
-  cancel.onclick=closeForm
+  cancel.onclick=closeForm;formLeave=null
   const requests=new Map()
   function write(name,args) {
     const signature=JSON.stringify([name,args])
@@ -76,6 +78,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
     e.preventDefault()
     if(save.disabled||!submit)return
     const values=Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))
+    if(formArmed){formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')}
     save.disabled=cancel.disabled=true
     save.setAttribute('aria-busy','true')
     save.textContent=t('Đang lưu…','Saving…')
@@ -84,7 +87,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       if(result===false)return
       dialog.close()
       const returnTo=document.activeElement?.id
-      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success')
+      notice(result?.summary||t('Đã lưu thay đổi.','Changes saved.'),'success',result?.noticeAction)
       const loaded=await refresh()
       if(loaded&&returnTo&&document.activeElement===document.body){
         const target=byId(returnTo)||byId('timeline-today')||main.querySelector('h1')
@@ -101,18 +104,21 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
     }
   }
   if(!dialog.open)dialog.showModal()
-  fields.scrollTop=0;formArmed=false;formClean=dirty?'':formState()
+  fields.scrollTop=0;formArmed=false;formClean=dirty?'':formState();formHeld=dirty&&!submit
   requestAnimationFrame(()=>fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')?.focus())
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm()})
-dialog.addEventListener('pointerdown',e=>{if(e.target===dialog&&dialog.classList.contains('side'))closeForm()})
+// Closing on pointerdown would let the same tap reach the page behind the panel.
+let formOutside=false
+dialog.addEventListener('pointerdown',e=>{formOutside=e.target===dialog})
+dialog.addEventListener('click',e=>{if(formOutside&&e.target===dialog&&dialog.classList.contains('side'))closeForm()})
 byId('modal-close').onclick=closeForm
 editor.addEventListener('input',()=>{
   if(!formArmed)return
   formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')
 })
 editor.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!save.hidden&&!save.disabled){e.preventDefault();editor.requestSubmit(save)}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.repeat&&!save.hidden&&!save.disabled){e.preventDefault();editor.requestSubmit(save)}
 })
 function organization(create) {
   const title=create?t('Tạo công ty','Create organization'):t('Đổi tên công ty','Rename organization')
@@ -213,15 +219,23 @@ function contactForm(r) {
  field('email','Email','email',r.email||'',false),owner,bText('next_step',t('Việc tiếp theo','Next step'),r.next_step||'',false)],
  (v,w)=>w('customers_update',{...v,customer_ref:r.ref,expected_version:r.version,owner_ref:change?(v.owner_ref||null):undefined,email:v.email||null,phone:v.phone||null,next_step:v.next_step||null}))
 }
-function newTask() {
+// Presets come from a board column, a project page or Quick find.
+function newTask({title='',project_ref,status}={}) {
   const pool=members.filter(r=>r.role!=='viewer')
+  const time=field('due_time',t('Giờ hạn chót','Due time'),'time','',false)
+  time.append(node('small',t('Giờ Việt Nam. Để trống nếu hạn là cả ngày.','Vietnam time. Leave empty for an all-day deadline.')))
   openForm(t('Tạo công việc','Create task'),[
-    field('title',t('Tên công việc','Task name')),
-    field('project_ref',t('Dự án','Project'),choices(projects),params().get('project')),
+    field('title',t('Tên công việc','Task name'),'text',title),
+    field('project_ref',t('Dự án','Project'),choices(projects),project_ref||params().get('project')),
     pool.length&&field('assignee_ref',t('Phụ trách','Assignee'),[['',t('Chưa giao','Unassigned')],...choices(pool)],me.member_ref,false),
-    field('start_on',t('Bắt đầu','Start date'),'date','',false),
-    field('due_date',t('Hạn chót','Due date'),'date','',false)
-  ],(v,write)=>write('tasks_create',v))
+    group('form-pair',field('start_on',t('Bắt đầu','Start date'),'date','',false),field('due_date',t('Hạn chót','Due date'),'date','',false)),
+    time,
+    bText('note',t('Ghi chú','Note'),'',false)
+  ],({due_time,...v},write)=>{
+    if(due_time&&!v.due_date)throw Error(t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
+    if(due_time){v.due_at=bIso(v.due_date+'T'+due_time);delete v.due_date}
+    return write('tasks_create',{...v,...(status==='in_progress'?{status}:{})})
+  },t('Tạo công việc','Create task'),{hint:status?t('Cột ','Column ')+statuses[status]:''})
 }
 function chooseSchedule() {
   const s=schedule?.schedule

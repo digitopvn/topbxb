@@ -29,28 +29,28 @@ dialog[open] #edit{gap:0}
 #edit>.actions{bottom:0;padding-block:14px;border-top:1px solid var(--line);gap:10px;background:var(--wash)}
 #edit>.actions>button{min-width:92px;overflow-wrap:anywhere}
 #modal-extra{display:flex;flex-wrap:wrap;gap:8px;margin-right:auto}
-dialog.side[open]{margin:0 0 0 auto;width:min(622px,100vw);height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line);border-radius:0}
-@media(min-width:561px){dialog.side:not(#finder){max-height:100dvh}}
+dialog.side[open]:not(#finder){margin:0 0 0 auto;width:min(622px,100vw);height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line);border-radius:0}
 dialog.side[open] #edit{min-height:100%;grid-template-rows:auto 1fr auto auto}
 dialog.side #fields{align-content:start}
 dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 .form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;align-items:start}
-#problem:not(:empty){display:block;padding:12px 16px;background:color-mix(in srgb,var(--danger) 8%,var(--paper));margin:0 22px 18px;border-radius:10px;font-size:var(--body)}
+#problem:not(:empty){display:block;padding:12px 16px;background:var(--dangersoft);margin:0 22px 18px;border-radius:10px;font-size:var(--body)}
 #notice{position:fixed;z-index:6;right:var(--gutter);bottom:20px;padding:5px 5px 5px 15px;display:flex;
-  align-items:center;gap:10px;background:var(--hero);color:var(--heroink);box-shadow:var(--elevation);border-radius:14px;max-width:min(450px,calc(100vw - 24px))}
-#notice-text button{width:auto;padding:0 12px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:9px;color:var(--heroaccent);min-height:36px}
+  align-items:center;gap:10px;background:var(--hero);color:var(--heroink);box-shadow:var(--elevation);border:1px solid color-mix(in srgb,var(--heroink) 12%,transparent);border-radius:14px;max-width:min(520px,calc(100vw - 24px))}
+#notice-text button{flex:none;padding:0 14px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:10px;background:transparent;color:var(--heroaccent);font-size:.8438rem}
 #notice-text{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;font-size:.875rem;font-weight:550}
-#notice button{background:transparent;border:0;flex:none;padding:0;width:var(--hit);display:grid;place-items:center}
+#notice>button{background:transparent;border:0;flex:none;padding:0;width:var(--hit);display:grid;place-items:center}
 #notice button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 #notice[data-tone=success] svg:first-child:not(button svg){color:var(--heroaccent);border-radius:50%;padding:3px;stroke-width:2.5}
 #notice[data-tone=error]{background:var(--danger);color:var(--paper)}
 #notice button:focus-visible{outline-color:currentColor;outline-offset:-2px}
-.skeleton{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);animation:wait 1.35s ease-in-out infinite alternate}
-.skeleton div{background:var(--line);border-radius:var(--radius);height:70px;grid-column:1/-1}
-.skeleton div:nth-of-type(1){max-width:184px;height:44px}
-.skeleton div:nth-of-type(2){height:110px}
-.skeleton div:nth-of-type(3),.skeleton div:nth-of-type(4){grid-column:auto;height:45px}
-.skeleton div:nth-of-type(6){height:200px}
+/* The placeholder keeps the shape of Today: heading, sentence, next task, then list rows. */
+.skeleton{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);animation:wait 1.35s ease-in-out infinite alternate}
+.skeleton div{height:52px;border-radius:12px;background:linear-gradient(var(--line) 0 0) 0 50%/24px 24px no-repeat,linear-gradient(var(--line) 0 0) 42px 50%/min(52%,420px) 14px no-repeat,linear-gradient(var(--line) 0 0) 100% 50%/72px 14px no-repeat}
+.skeleton div:nth-of-type(-n+3){background:var(--line)}
+.skeleton div:nth-of-type(1){width:min(62%,420px);height:42px}
+.skeleton div:nth-of-type(2){width:min(88%,560px);height:14px;border-radius:999px}
+.skeleton div:nth-of-type(3){height:200px;border-radius:var(--radius)}
 main[aria-busy=true]::before{content:'';position:fixed;top:0;left:0;height:3px;width:100%;background:var(--accent);z-index:7;
   transform:scaleX(.2);transform-origin:left;animation:loading 3s cubic-bezier(.2,.7,.05,1) both}
 button[aria-busy=true],.busy{cursor:progress}
@@ -65,10 +65,11 @@ button[aria-busy=true]::before,.busy::before{content:'';display:inline-block;mar
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(max-width:880px){
  #notice{right:12px;bottom:calc(var(--foot) + 10px)}
+ body:has(#bar-actions .primary) #notice{bottom:calc(var(--foot) + 80px)}
  main :is(input:not([type=checkbox]),textarea,select){font-size:1rem}
 }
 @media(max-width:560px){
- dialog:not(#finder),dialog.side[open]{margin:auto auto 0;max-width:100vw;width:100%;height:auto;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
+ dialog:not(#finder),dialog.side[open]:not(#finder){margin:auto auto 0;max-width:100vw;width:100%;height:auto;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
  .form-pair{grid-template-columns:minmax(0,1fr)}
  #fields,.modal-head{padding:16px 18px}
  #edit>.actions{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
@@ -80,6 +81,6 @@ button[aria-busy=true]::before,.busy::before{content:'';display:inline-block;mar
  button:not(:disabled):active,.rail a:active{transform:none}
 }
 @media(forced-colors:active){
- :is([aria-pressed=true],[aria-current=page],[aria-selected=true],[aria-checked=true]){outline:2px solid Highlight;outline-offset:-4px}
+ :is([aria-pressed=true],[aria-current=page],[aria-current=true],[aria-selected=true],[aria-checked=true]){outline:2px solid Highlight;outline-offset:-4px}
 }
 `

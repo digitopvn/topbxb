@@ -8,14 +8,11 @@ export const salesStyles = String.raw`
 .sl-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
 .sl-late,.ui-facts .amber,.fin-used .amber{color:var(--warning);font-weight:600}
 .ui-facts .green{color:var(--accent)}.ui-facts .red,.fin-used .red{color:var(--danger)}
-.ui-card.flush:has(.ui-menu){overflow:visible}
-.ui-card.flush:has(.ui-menu)>.ui-table:last-child>.ui-tr:last-child{border-radius:0 0 var(--radius) var(--radius)}
 .sl-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .sl-stack{display:grid;gap:6px;min-width:0}
 .sl-pad{padding:0 18px 14px}.fin-foot{padding-block:14px;border-top:1px solid var(--line)}
 
 .ui-board.sl-board{grid-auto-columns:minmax(212px,1fr);gap:12px}
-.sl-board:has(.ui-menu[open]){padding-bottom:190px}
 .sl-board .ui-lane{padding:10px}
 .sl-board .ui-lane-head{align-items:flex-start;flex-wrap:nowrap;padding:4px}
 .sl-dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--muted)}

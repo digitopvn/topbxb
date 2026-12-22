@@ -122,8 +122,6 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
 .crm-lines{display:grid}.crm-lines a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:38px;color:var(--ink);font-size:.875rem}
 .crm-gaps{display:grid}.crm-gaps a{display:flex;align-items:center;gap:11px;min-height:var(--hit);color:var(--ink);font-weight:500;font-size:.875rem}.crm-gaps .ui-icon{flex:none;width:18px;height:18px;color:var(--warning)}
 .crm-pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
-.ui-card.flush:has(.ui-menu){overflow:visible}
-.ui-card.flush>.ui-table>.ui-tr:last-child{border-radius:0 0 var(--radius) var(--radius)}
 @media(prefers-reduced-motion:no-preference){
   .dir-card{transition:background-color var(--time),border-color var(--time),box-shadow var(--time)}
 }
