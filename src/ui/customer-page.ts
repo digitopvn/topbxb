@@ -4,6 +4,7 @@ const crmStages={new:t('Mới','New'),contacted:t('Đã liên hệ','Contacted')
 const crmTone={new:'',contacted:'blue',qualified:'green',customer:'green',retained:'green',lost:'red'}
 const crmOn=()=>enabled('crm')&&enabled('customers')
 let custLater=false
+const custNarrow=matchMedia('(max-width:760px)')
 function dirMask(phone) {
   if(!compactNav.matches)return phone
   const total=phone.replace(/\D/g,'').length;let seen=0
@@ -104,10 +105,17 @@ function custMerge(set) {
       catch(e){if(e.code!=='VERSION_CONFLICT')throw e;throw Error(t('Chưa gộp. Bản trùng còn dự án, giao dịch hoặc vừa thay đổi. Hãy xử lý rồi mở lại.','Not combined. The duplicate still has projects or sales, or just changed. Resolve that and reopen this review.'))}
     },t('Lưu trữ bản trùng','Archive duplicate'))
 }
+// The version is read before the care details, so a change in between is caught by the next save.
+async function crmLatest(ref) {
+  const own=await call('customers_get',{customer_ref:ref}),care=await call('crm_overview',{customer_ref:ref,limit:1})
+  return {...own,...care.items[0],version:own.version}
+}
 function crmPlan(r) {
-  openForm(t('Bước tiếp theo','Next step')+' · '+(r.name||r.title),[bText('next_step',t('Cần làm gì','What happens next'),r.next_step||''),field('next_on',t('Ngày cần liên hệ','Follow-up date'),'date',r.next_on||'',false),
+  const step=bText('next_step',t('Cần làm gì','What happens next'),r.next_step||''),date=field('next_on',t('Ngày cần liên hệ','Follow-up date'),'date',r.next_on||'',false)
+  const fresh=formFresh(r,()=>crmLatest(r.ref),[['next_step',step],['next_on',date]])
+  openForm(t('Bước tiếp theo','Next step')+' · '+(r.name||r.title),[fresh.panel,step,date,
     node('small',t('Đây là kế hoạch của người phụ trách. Không có tin nhắn nào được gửi.','This is a plan for the owner. No message is sent.'))],
-    (v,w)=>w('crm_update',{customer_ref:r.ref,expected_version:r.version,next_step:v.next_step,next_on:v.next_on||null}))
+    (v,w)=>fresh.save(row=>w('crm_update',{customer_ref:r.ref,expected_version:row.version,next_step:v.next_step,next_on:v.next_on||null})))
 }
 function crmDone(r) {
   openForm(t('Đã liên hệ xong?','Finish this follow-up?'),[node('p',(r.name||r.title)+(r.next_step?' · '+r.next_step:'')),node('p',t('Ngày hẹn và bước tiếp theo sẽ được xóa, lịch sử giữ kế hoạch cũ. Đặt bước mới sẽ mở lại theo dõi.','This clears the date and next step. History keeps the old plan, and a new step reopens it.'))],
@@ -126,12 +134,14 @@ function crmEdit(r,defs) {
     return control
   })
   const stage=field('stage',t('Giai đoạn','Stage'),Object.entries(crmStages),r.stage),reason=field('reason',t('Lý do mất khách','Reason for the loss'))
-  const toggle=()=>{reason.hidden=stage.lastChild.value!=='lost'||r.stage==='lost';reason.lastChild.disabled=reason.hidden}
+  const source=field('source',t('Nguồn','Source'),'text',r.source),step=bText('next_step',t('Bước tiếp theo','Next step'),r.next_step||'',false),date=field('next_on',t('Ngày cần liên hệ','Follow-up date'),'date',r.next_on||'',false)
+  const fresh=formFresh(r,()=>crmLatest(r.ref),[['stage',stage],['source',source],['next_step',step],['next_on',date],...defs.map((f,i)=>['extra'+i,inputs[i],x=>x.fields[f.name]])])
+  const toggle=()=>{reason.hidden=stage.lastChild.value!=='lost'||fresh.row.stage==='lost';reason.lastChild.disabled=reason.hidden}
   stage.lastChild.onchange=toggle;toggle()
-  openForm(r.name,[stage,reason,field('source',t('Nguồn','Source'),'text',r.source),bText('next_step',t('Bước tiếp theo','Next step'),r.next_step||'',false),field('next_on',t('Ngày cần liên hệ','Follow-up date'),'date',r.next_on||'',false),...inputs],(v,w)=>{
+  openForm(r.name,[fresh.panel,stage,reason,source,step,date,...inputs],(v,w)=>{
     const custom=Object.create(null)
     defs.forEach((f,i)=>{const k='extra'+i;custom[f.name]=!v[k]?null:f.kind==='number'?Number(v[k]):v[k];delete v[k]})
-    return w('crm_update',{...v,customer_ref:r.ref,expected_version:r.version,next_step:v.next_step||null,next_on:v.next_on||null,...(defs.length?{fields:custom}:{})})
+    return fresh.save(row=>w('crm_update',{...v,customer_ref:r.ref,expected_version:row.version,next_step:v.next_step||null,next_on:v.next_on||null,...(defs.length?{fields:custom}:{})}))
   })
 }
 const crmRelations={agency:t('Đại lý','Agency'),contact:t('Liên hệ','Contact'),subsidiary:t('Công ty con','Subsidiary'),partner:t('Đối tác','Partner')}
@@ -162,25 +172,32 @@ async function custPage(top,ref) {
   const notes=()=>openForm(t('Ghi chú nội bộ','Private notes')+' · '+item.name,[bText('notes',t('Ghi chú','Notes'),item.notes||'',false)],(v,w)=>w('customers_update',{customer_ref:item.ref,expected_version:item.version,notes:v.notes||null}))
   const note=edit&&button(t('Ghi chú','Notes'),notes);if(note){note.prepend(icon('edit'));note.classList.add('with-icon','cust-wide')}
   const files=!archived&&attachmentButton('customer',item)
-  const menu=(edit||files)&&uiMenu(t('Thao tác khác','More actions'),[edit&&[t('Sửa thông tin','Edit details'),()=>contactForm(item)],edit&&profile&&[t('Cập nhật chăm sóc','Update care details'),()=>crmEdit(plan,defs)],edit&&crmOn()&&customers.length>1&&[t('Liên kết hồ sơ','Connect records'),()=>crmRelate(item)],
+  const mayStart=edit&&enabled('projects')&&teams.length,start=()=>newProject({customer_ref:item.ref})
+  const menu=(edit||files)&&uiMenu(t('Thao tác khác','More actions'),[mayStart&&[t('Tạo dự án','New project'),start,'cust-narrow'],edit&&[t('Sửa thông tin','Edit details'),()=>contactForm(item)],edit&&profile&&[t('Cập nhật chăm sóc','Update care details'),()=>crmEdit(plan,defs)],edit&&crmOn()&&customers.length>1&&[t('Liên kết hồ sơ','Connect records'),()=>crmRelate(item)],
     files&&[labels.files,()=>files.click()],edit&&[t('Lưu trữ khách hàng','Archive customer'),()=>dirArchiveConfirm('customer',item),'red']])
   uiHead(top,{title:item.name,text:[item.kind==='individual'?t('Cá nhân','Individual'):t('Công ty','Company'),item.owner_name?t(item.owner_name+' phụ trách','owned by '+item.owner_name):t('chưa giao phụ trách','no owner'),t('hồ sơ từ ','added ')+bDate(item.created_at),profile&&profile.source!=='direct'&&t('nguồn ','source ')+profile.source].filter(Boolean).join(' · '),actions:[restore,note,menu]})
   top.firstChild.prepend(chips);top.prepend(uiAvatar(item.name,64))
-  if(edit&&enabled('projects')&&teams.length)barAction(button('+ '+t('Tạo dự án','New project'),()=>newProject({customer_ref:item.ref}),'primary'))
+  // A phone has no floating button here: the next step leads, and this action moves into the menu.
+  if(mayStart)barAction(button('+ '+t('Tạo dự án','New project'),start,'primary'))
   const mine=projects.filter(r=>r.customer_ref===item.ref)
-  if(profile&&!archived)main.append(custStages(plan,edit))
+  const stages=profile&&!archived&&custStages(plan,edit)
   // Next step, quick actions, work and history on the left; readiness and contacts on the right.
   const left=group('dir-side'),right=group('dir-side')
+  let lead
   if(!archived){
     const step=profile?profile.next_step:item.next_step,has=profile?.next_step||profile?.next_on
     const finish=edit&&profile&&!profile.follow_up_done&&has&&button(t('Đã liên hệ xong','Finish follow-up'),()=>crmDone(plan)),set=edit&&button(profile?has?t('Đặt bước mới','Set a new step'):t('Đặt bước tiếp theo','Plan next step'):t('Sửa','Edit'),()=>profile?crmPlan(plan):contactForm(item),'primary')
     if(finish)finish.id='cust-finish';if(set)set.id='cust-plan'
-    left.append(uiCard(t('Bước tiếp theo','Next step'),{},group('cust-step',icon('phone'),group('ui-two',node('strong',step||(profile?.follow_up_done?t('Đã liên hệ xong, không còn bước nào','Follow-up finished, nothing planned'):t('Chưa có bước tiếp theo','No next step yet'))),node('small',[profile?.next_on?dirWhen(profile.next_on)+' ('+bDate(profile.next_on)+')':profile&&!profile.follow_up_done&&t('Chưa hẹn ngày','No date'),item.owner_name].filter(Boolean).join(' · '))),(finish||set)&&group('ui-actions',finish,set)),
-      node('small',t('Không tự gửi tin nhắn nào cho khách.','No message is sent to the customer.'))))
+    // A phone names the shorter job people open this for. The form still changes both step and date.
+    if(set&&profile&&has)set.replaceChildren(node('span',set.textContent,'cust-wide'),node('span',t('Dời ngày','Reschedule'),'cust-narrow'))
+    left.append(uiCard(t('Bước tiếp theo','Next step'),{right:profile?.next_on&&node('b',dirWhen(profile.next_on),'cust-narrow')},group('cust-step',icon('phone'),group('ui-two',node('strong',step||(profile?.follow_up_done?t('Đã liên hệ xong, không còn bước nào','Follow-up finished, nothing planned'):t('Chưa có bước tiếp theo','No next step yet'))),node('small',[profile?.next_on?dirWhen(profile.next_on)+' ('+bDate(profile.next_on)+')':profile&&!profile.follow_up_done&&t('Chưa hẹn ngày','No date'),item.owner_name].filter(Boolean).join(' · '),'cust-wide'),
+      node('small',[item.owner_name&&t(item.owner_name+' phụ trách','Owned by '+item.owner_name),t('không tự gửi tin cho khách','no message is sent')].filter(Boolean).join(' · '),'cust-narrow')),(finish||set)&&group('ui-actions',finish,set)),
+      node('small',t('Không tự gửi tin nhắn nào cho khách.','No message is sent to the customer.'),'cust-wide')))
     left.firstChild.classList.add('cust-next')
     if(profile?.next_on&&profile.next_on<bDay())left.firstChild.classList.add('late')
     const quick=(text,symbol,run)=>{const el=typeof run==='string'?link('',run):button('',run);el.append(icon(symbol),node('span',text));return el}
     left.append(group('cust-quick',item.phone&&quick(t('Gọi','Call'),'phone','tel:'+item.phone.replace(/[^\d+]/g,'')),edit&&quick(t('Ghi chú','Notes'),'edit',notes),edit&&enabled('tasks')&&mine.length&&quick(t('Tạo việc','New task'),'progress',()=>newTask({project_ref:mine[0].ref})),enabled('calendar')&&quick(t('Lịch hẹn','Calendar'),'calendar','#calendar')))
+    lead=left.lastChild
   }
   const work=group('cust-work');left.append(work);custWork(work,item,mine,chips)
   if(item.notes)left.append(uiCard(t('Ghi chú nội bộ','Private notes'),{},node('p',item.notes,'dir-prose')))
@@ -191,7 +208,11 @@ async function custPage(top,ref) {
   }
   right.append(custContacts(item,edit))
   const extra=Object.entries(profile?.fields||{});if(extra.length)right.append(uiCard(t('Thông tin thêm','More details'),{},...extra.map(([key,value])=>group('spread',node('small',key),node('span',value)))))
+  right.append(node('small',top.querySelector('.ui-lead').textContent,'cust-narrow'))
   const page=group('dir-split',left,right);main.append(page)
+  // On a phone the stages follow the next step, and the reading order follows the picture.
+  const place=()=>{if(stages)custNarrow.matches?lead.after(stages):page.before(stages)}
+  place();custNarrow.onchange=()=>{if(page.isConnected)place()}
   if(crmOn()){
     Promise.all([call('crm_history',{customer_ref:item.ref}),archived?{items:[]}:call('customers_tree',{customer_ref:item.ref})]).then(([past,tree])=>{
       if(!page.isConnected)return
@@ -225,7 +246,11 @@ async function custWork(root,item,mine,chips) {
   try{
     const data=await call('sales_summary',{customer_ref:item.ref,limit:50})
     if(!root.isConnected)return
-    if(data.revenue_vnd||data.loyalty_tier)chips.append(uiChip([data.loyalty_tier&&t('Hạng ','Tier ')+data.loyalty_tier,cash(data.revenue_vnd)+t(' đã giao',' fulfilled')].filter(Boolean).join(' · '),'amber'))
+    if(data.revenue_vnd||data.loyalty_tier){
+      const tier=data.loyalty_tier&&t('Hạng ','Tier ')+data.loyalty_tier,sold=cash(data.revenue_vnd)+t(' đã giao',' fulfilled'),chip=uiChip(tier||sold,'amber')
+      if(tier)chip.lastChild.append(node('span',' · '+sold,'cust-wide'))
+      chips.append(chip)
+    }
     const list=data.items.filter(r=>kinds[r.kind])
     draw(list.map(r=>({href:'#sales?tab='+kinds[r.kind][1]+'&customer='+encodeURIComponent(item.ref),cells:[uiTwo(r.name,kinds[r.kind][0]+' · '+bDate(r.updated_at)),uiChip(...(r.kind==='ticket'&&r.status==='open'?[t('Đang mở','Open'),'amber']:state[r.status]||[r.status,''])),r.amount_vnd==null?'—':node('b',cash(r.amount_vnd))]})),
       data.next_cursor&&link(t('Xem tất cả trong Bán hàng','View all in Sales'),'#sales?customer='+encodeURIComponent(item.ref)))

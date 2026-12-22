@@ -103,9 +103,8 @@ function projTask(row,depth) {
   else mark.setAttribute('aria-hidden','true')
   if(row.status==='done'){mark.classList.add('done');mark.append(icon('check'))}
   const name=button(row.title,()=>editTask(row),'proj-open');name.id='task-line-'+row.ref
-  const today=row.open&&dueToday(row)&&!row.due_at
   const line=group('proj-task'+(row.status==='done'?' done':''),mark,group('proj-name',name,row.status==='blocked'&&row.blocker&&node('small',row.blocker,'red')),uiStatus(row.status,row.overdue),uiPerson(row.assignee_name),
-    node('span',today?t('Hôm nay','Today'):due(row)||'—',row.overdue?'proj-due red':'proj-due'))
+    node('span',dayWhen(row),row.overdue?'proj-due red':'proj-due'))
   line.dataset.task=row.ref;line.style.setProperty('--depth',depth)
   return line
 }
@@ -182,25 +181,17 @@ async function projReport(item) {
   }catch(e){notice(e.message,'error')}
 }
 function projEdit(item) {
-  openForm(t('Sửa dự án','Edit project'),[field('name',t('Tên dự án','Project name'),'text',item.name),
-    enabled('teams')&&teams.length&&field('team_ref',t('Nhóm','Team'),choices(teams),item.team_ref),
-    enabled('customers')&&dirPick('customer_ref',labels.customers,item.customer_ref&&!customers.some(c=>c.ref===item.customer_ref)?[{ref:item.customer_ref,name:item.customer_name},...customers]:customers,item.customer_ref),
+  const name=field('name',t('Tên dự án','Project name'),'text',item.name),team=enabled('teams')&&teams.length&&field('team_ref',t('Nhóm','Team'),choices(teams),item.team_ref)
+  const client=enabled('customers')&&dirPick('customer_ref',labels.customers,item.customer_ref&&!customers.some(c=>c.ref===item.customer_ref)?[{ref:item.customer_ref,name:item.customer_name},...customers]:customers,item.customer_ref)
+  const fresh=formFresh(item,()=>call('projects_get',{project_ref:item.ref}),[['name',name],['team_ref',team,undefined,r=>r.team_name],['customer_ref',client,undefined,r=>r.customer_name]])
+  openForm(t('Sửa dự án','Edit project'),[fresh.panel,name,team,client,
     enabled('teams')&&node('small',t('Đổi nhóm sẽ đổi ngay người được xem dự án.','Changing the team changes who can open the project at once.'))],
-    (v,w)=>w('projects_update',{project_ref:item.ref,expected_version:item.version,name:v.name,...(v.team_ref&&v.team_ref!==item.team_ref?{team_ref:v.team_ref}:{}),...(enabled('customers')&&(v.customer_ref||null)!==item.customer_ref?{customer_ref:v.customer_ref||null}:{})}))
+    (v,w)=>fresh.save(row=>w('projects_update',{project_ref:item.ref,expected_version:row.version,name:v.name,...(v.team_ref&&v.team_ref!==row.team_ref?{team_ref:v.team_ref}:{}),...(enabled('customers')&&(v.customer_ref||null)!==row.customer_ref?{customer_ref:v.customer_ref||null}:{})})))
 }
-// A stale brief is never overwritten: show the newer text beside the draft and ask again.
 function projBrief(item) {
-  let version=item.version
-  const text=bText('description',t('Mô tả, mục tiêu và phạm vi','Goal, scope and key details'),item.description||'',false),newer=group('dir-side')
+  const text=bText('description',t('Mô tả, mục tiêu và phạm vi','Goal, scope and key details'),item.description||'',false)
   text.lastChild.rows=10
-  openForm(t('Brief của dự án','Project brief'),[newer,text],async(v,w)=>{
-    try{return await w('projects_update',{project_ref:item.ref,expected_version:version,description:v.description||null})}catch(e){
-      if(e.code!=='VERSION_CONFLICT')throw e
-      const latest=await call('projects_get',{project_ref:item.ref});version=latest.version
-      newer.replaceChildren(uiNote('amber',t('Dự án vừa thay đổi','This project just changed'),t('Đây là bản đang lưu. Xem lại bản nháp bên dưới rồi lưu lần nữa nếu muốn thay thế.','This is the saved version. Review your draft below, then save again to replace it.')),
-        node('p',latest.description||t('Bản đang lưu không có mô tả.','The saved version has no description.'),'dir-prose dir-quote'))
-      newer.tabIndex=-1;newer.focus();return false
-    }
-  })
+  const fresh=formFresh(item,()=>call('projects_get',{project_ref:item.ref}),[['description',text]])
+  openForm(t('Brief của dự án','Project brief'),[fresh.panel,text],(v,w)=>fresh.save(row=>w('projects_update',{project_ref:item.ref,expected_version:row.version,description:v.description||null})))
 }
 `

@@ -28,7 +28,8 @@ function handForm(person,work,clients) {
   const agree=node('label',null,'dir-agree');agree.append(sure,node('span',t('Tôi xác nhận gỡ '+person.name+' khỏi '+me.organization+'.','I confirm removing '+person.name+' from '+me.organization+'.')))
   const after=node('small',t('Sau khi gỡ: mất quyền truy cập, rời mọi nhóm, nhắc việc riêng và khóa kết nối bị xóa. Lịch sử và ca chấm công cũ vẫn giữ để chốt lương. Có thể mời lại sau.','Afterwards they lose access, leave every team, and their private reminders and connection keys are deleted. History and past shifts stay for final payroll. You can invite them again.'))
   const lead=rows.length?uiNote('amber','',t(person.name+' còn '+work.length+' việc mở và '+clients.length+' khách hàng. Người nhận phải có quyền vào dự án.',person.name+' still has '+work.length+' open tasks and '+clients.length+' customers. Receivers need access to the project.')):uiNote('green','',t('Không còn việc mở hay khách hàng nào bạn thấy cần bàn giao.','No open tasks or customers left to hand over.'))
-  const drafts=()=>rows.some(r=>r.pick.value)||sure.checked
+  // These controls have no names, so the form cannot see them as unsaved by itself.
+  const drafts=()=>rows.some(r=>!r.done&&r.pick.value)||!!all?.value||!!restPick.value||sure.checked
   openForm(t('Bàn giao trước khi gỡ ','Hand over before removing ')+person.name,[lead,everyone,tasksList,clientList,rest,memo,agree,after],async(v,write)=>{
     const open=rows.filter(r=>!r.done),same=new Set(open.map(r=>r.pick.value))
     try{
@@ -51,6 +52,7 @@ function handForm(person,work,clients) {
     if(params().get('member')===person.ref)setFilter('member','')
     return {summary:t('Đã bàn giao và gỡ quyền của ','Handed over and removed access for ')+person.name}
   },rows.length?t('Giao lại và gỡ quyền','Hand over and remove access'):t('Gỡ quyền truy cập','Remove access'),{hint:t('Bàn giao khi nghỉ việc','Offboarding')+' · '+me.organization})
+  for(const el of [...rows.map(r=>r.pick),all,restPick,sure])if(el)el.addEventListener('change',()=>{formHeld=drafts()})
   save.classList.add('hand-save');dialog.addEventListener('close',()=>{save.classList.remove('hand-save');if(rows.some(r=>r.done))refresh()},{once:true})
 }
 function handDone(row) {

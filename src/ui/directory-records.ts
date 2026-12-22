@@ -117,7 +117,7 @@ function dirProjects(top) {
       if(work){
         const some=match=>scope.filter(r=>match(stats.get(r.ref))),late=some(dirProjectMatch.attention),open=some(dirProjectMatch.open),done=some(dirProjectMatch.done)
         const toggle=mode=>()=>{pick(key===mode?'all':mode);byId('metric-'+(mode||'all'))?.focus({preventScroll:true})}
-        const metric=(mode,label,rows,hint,tone)=>uiMetric(label,rows.length,hint,{id:'metric-'+(mode||'all'),tone,pressed:key===mode,onclick:toggle(mode)})
+        const metric=(mode,label,rows,hint,tone)=>uiMetric(label,rows.length,hint,{id:'metric-'+(mode||'all'),tone,pressed:mode?key===mode:undefined,onclick:toggle(mode)})
         metrics.replaceChildren(metric('',t('Đang chạy','Active'),scope,t('Chưa lưu trữ','Not archived')),
           metric('attention',t('Cần chú ý','Needs attention'),late,late.length?late.slice(0,2).map(r=>r.name).join(', ')+(late.length>2?'…':''):t('Không việc kẹt hay trễ','Nothing blocked or late'),late.length?'red':''),
           metric('open',t('Có việc mở','Open work'),open,dirOpenTasks(open.reduce((sum,r)=>sum+stats.get(r.ref).open,0))),metric('done',t('Đã xong','Done'),done,t('Mọi việc đã đóng','Every task closed')))

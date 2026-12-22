@@ -73,6 +73,8 @@ The list previews up to four inputs and four dependents per row. A single-task r
 
 After a version conflict, fetch `tasks_get` again. Keep the intended changes and show any conflicting fields. Never replay a new edit with the old key. The web editor retains a draft in the open dialog and asks the editor to review or use the current version before saving. Closing the dialog discards the draft.
 
+Customer details, care details, next step, project details and the project brief recover the same way. After a conflict the form reads the latest record, takes the new value in fields the editor left alone, keeps the draft in the others, lists what changed, and saves on the next press with the version it just read.
+
 `members_reassign` transfers open tasks and active customer ownership together. A denial on any affected record for the acting administrator or new owner stops the handoff. Archived customers stay put. Removing a membership checks open ownership again at commit.
 
 The offboarding form in **Team** lists open tasks and customers and requires a receiver for each one. One receiver without a note uses `members_reassign` in a single step. Several receivers use `tasks_assign` and `customers_update` item by item. Access is removed last, after an explicit confirmation. If anything still needs an owner, nobody is removed and the form asks who takes the rest. Administrators can review pending invitations with `members_invites` and withdraw one with `members_cancel_invite`.

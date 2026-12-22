@@ -167,7 +167,8 @@ function dirPick(name,label,rows,value='',required=false) {
   const wrap=field(name,label,[['',required?t('Chọn một mục','Choose one'):t('Chưa chọn','None')],...choices(rows)],value,required),control=wrap.lastChild
   if(rows.length<8)return wrap
   const search=node('input'),all=[...control.options];search.type='search';search.placeholder=t('Lọc theo tên','Filter by name');search.setAttribute('aria-label',search.placeholder+' · '+label)
-  search.oninput=()=>{const chosen=control.value,term=dirFold(search.value);control.replaceChildren(...all.filter(o=>!o.value||o.value===chosen||dirFold(o.text).includes(term)));control.value=chosen}
+  search.oninput=()=>{for(const o of control.options)if(!all.includes(o))all.push(o)
+    const chosen=control.value,term=dirFold(search.value);control.replaceChildren(...all.filter(o=>!o.value||o.value===chosen||dirFold(o.text).includes(term)));control.value=chosen}
   search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
   wrap.insertBefore(search,control);return wrap
 }
@@ -210,14 +211,48 @@ function newProject({customer_ref='',template=enabled('tasks')?'event':''}={}) {
   },t('Tạo dự án','Create project'),{hint:work?t('Bắt đầu từ mẫu để có ngay danh sách việc.','Start from a template to get a task list right away.'):''})
   requestAnimationFrame(()=>name.lastChild.focus())
 }
+// A record form that meets a newer version is not a dead end. Fields the person left alone take the new value,
+// their draft stays in the others, every change is shown, and the next save uses the version just read.
+// parts: [key, label element, read(row), name(row) for a value the select does not list]
+function formFresh(row,load,parts) {
+  const panel=group('form-fresh');panel.tabIndex=-1
+  const items=parts.filter(p=>p[1]).map(([key,wrap,read=r=>r[key],name])=>{
+    const control=wrap.querySelector('select,textarea,input:not([type=search])')
+    return {key,control,name,label:wrap.firstChild.textContent.replace(optional,''),read:r=>String(read(r)??'').replace(/\r\n?/g,'\n'),start:control.value}
+  })
+  const shown=({control},value)=>control.options?[...control.options].find(o=>o.value===value)?.text||value:!value?t('Để trống','Empty'):control.type==='date'?value.split('-').reverse().join('/'):value
+  const fresh={row,panel,edited:key=>items.some(p=>p.key===key&&p.control.value!==p.start),async save(run){
+    try{return await run(fresh.row)}catch(e){
+      if(e.code!=='VERSION_CONFLICT')throw e
+      const latest=await load(),diffs=[]
+      for(const p of items){
+        const now=p.read(latest),mine=p.control.value,kept=mine!==p.start
+        if(p.control.options){
+          const own=[...p.control.options].find(o=>o.value===now)
+          if(own)own.disabled=false;else p.control.add(new Option(p.name?.(latest)||now,now))
+        }
+        if(now!==p.read(fresh.row))diffs.push(group('task-diff',node('strong',p.label),group('',node('small',t('Bản mới nhất','Latest')),node('span',shown(p,now))),
+          kept&&mine!==now&&group('mine',node('small',t('Nháp của bạn','Your draft')),node('span',shown(p,mine)))))
+        if(!kept)p.control.value=now
+        p.start=now
+      }
+      fresh.row=latest
+      for(const p of items)p.control.dispatchEvent(new Event('change'))
+      panel.replaceChildren(uiNote('amber',t('Người khác vừa sửa mục này, chưa lưu bản của bạn','Someone else just changed this, so yours is not saved yet'),diffs.length?
+        t('Ô bạn chưa sửa đã lấy giá trị mới. Ô bạn đã sửa vẫn giữ bản nháp. Xem lại rồi lưu lần nữa.','Fields you left alone now show the new value. Fields you edited keep your draft. Review, then save again.'):
+        t('Các ô ở đây không đổi. Bản nháp vẫn còn, hãy lưu lần nữa.','Nothing in this form changed. Your draft is still here, so save again.')),diffs.length&&group('task-diffs',...diffs))
+      panel.focus();return false
+    }
+  }}
+  return fresh
+}
 function contactForm(r) {
  const canAssign=admin&&members.length&&(!r.owner_ref||members.some(x=>x.ref===r.owner_ref))
  const owner=canAssign&&field('owner_ref',t('Phụ trách','Owner'),[['',t('Chưa giao','Unassigned')],...choices(members.filter(x=>x.role!=='viewer'))],r.owner_ref,false)
- let change=false
- if(owner)owner.lastChild.onchange=()=>{change=true}
- openForm(r.name,[field('name',t('Tên','Name'),'text',r.name),field('phone',t('Điện thoại','Phone'),'tel',r.phone||'',false),
- field('email','Email','email',r.email||'',false),owner,bText('next_step',t('Việc tiếp theo','Next step'),r.next_step||'',false)],
- (v,w)=>w('customers_update',{...v,customer_ref:r.ref,expected_version:r.version,owner_ref:change?(v.owner_ref||null):undefined,email:v.email||null,phone:v.phone||null,next_step:v.next_step||null}))
+ const name=field('name',t('Tên','Name'),'text',r.name),phone=field('phone',t('Điện thoại','Phone'),'tel',r.phone||'',false),email=field('email','Email','email',r.email||'',false),step=bText('next_step',t('Việc tiếp theo','Next step'),r.next_step||'',false)
+ const fresh=formFresh(r,()=>call('customers_get',{customer_ref:r.ref}),[['name',name],['phone',phone],['email',email],['owner_ref',owner,undefined,x=>members.find(m=>m.ref===x.owner_ref)?.name],['next_step',step]])
+ openForm(r.name,[fresh.panel,name,phone,email,owner,step],(v,w)=>fresh.save(row=>
+  w('customers_update',{...v,customer_ref:r.ref,expected_version:row.version,owner_ref:fresh.edited('owner_ref')?(v.owner_ref||null):undefined,email:v.email||null,phone:v.phone||null,next_step:v.next_step||null})))
 }
 // Presets come from a board column, a project page or Quick find.
 function newTask({title='',project_ref,status}={}) {
