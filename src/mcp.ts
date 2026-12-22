@@ -14,7 +14,7 @@ export function mcp(req: Request, env: Env, actor: Actor) {
   return createMcpHandler(
     async () => {
       const server = new McpServer(
-        { name: 'topbxb', version: '0.7.0' },
+        { name: 'topbxb', version: '0.8.0' },
         {
           extensions: [...eventExtensions(env, actor), ...exportExtensions(env, actor)],
           instructions:

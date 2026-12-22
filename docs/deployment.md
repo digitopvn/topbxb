@@ -29,6 +29,10 @@ On first use let Wrangler create the named Worker when prompted to install its s
 
 Use [provider-specific credentials](specs/auth.md) for social sign-in and the [private destination configuration](specs/automation.md) for Dewee. Keep them in the secret store. Feature overrides belong in the database. The first owner signs in at `/login`, creates or selects an organization and invites the team. Members choose email or an approved private route from a direct conversation; they do not need deployment access to opt in or pause reminders.
 
+## Versions
+
+[The release workflow](../.github/workflows/release.yml) publishes GitHub Releases and deploys nothing. A push to `dev` publishes a beta when it contains a feature, fix or performance change. A push to `main` publishes the version in `package.json` once. Before merging to `main`, run the full suite locally and set that version in `package.json`, the health response and the MCP server names. Notes come from conventional commit titles, so squash-merge with a clear title. Never put `[skip ci]` in a merge title or body on either branch, because GitHub then skips the release. If that happens, start the workflow by hand. After a stable release, merge `main` back into `dev`. Preview the next release with `node scripts/release.mjs beta`.
+
 ## Docker on a VPS
 
 Set a private `.env` file with `PUBLIC_URL`, `OWNER_EMAIL`, `AUTH_SECRET`, `SMTP_URL` and `EMAIL_FROM`. Use authenticated SMTP with TLS. Restrict the file to its owner. See the [Compose service](../compose.yaml) for the persistent volume and loopback binding.
