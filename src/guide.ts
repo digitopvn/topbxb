@@ -172,8 +172,11 @@ const starting =
 // People who say this about themselves need the first steps, whatever else they mention.
 const newHere = /first day|ngay dau( tien| di lam)|lam quen|new here|(toi|minh|em|i am|i m) (la |a )?(nguoi )?(moi|new)\b/
 const filler = new Set(
-  'toi minh em la cho voi ve cua trong tu dau nhu the nao gi giup hay lam topbxb with for me my the to in on of about from do is am at this and please help'.split(' '),
+  'toi minh em la cho voi ve cua trong tu dau nhu the nao gi giup hay topbxb with for me my the to in on of about from do is am at this and please help'.split(' '),
 )
+const workplace = /\b(o|tai|voi|vao|trong|cua|at|this|the|my) (cong ty|company)\b/g
+// One Vietnamese syllable means little without its neighbour: “dùng” is not “nội dung”.
+const syllable = /^(ngh?|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
@@ -183,7 +186,7 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
   const split = (text: string) => text.split(/[^a-z0-9_]+/).filter((x) => x.length > 1)
   const begins = asked.search(starting) >= 0
   // “Bắt đầu dự án mới” is about a project. What is left after the phrase decides.
-  const rest = begins ? split(topic.replace(starting, ' ')).filter((x) => !filler.has(x)) : []
+  const rest = begins ? split(topic.replace(starting, ' ').replace(workplace, ' ')).filter((x) => !filler.has(x)) : []
   const terms = rest.length ? rest : split(topic || asked)
   const ranked = paths
     .map(([key, vi, en, tags, names]) => {
@@ -193,15 +196,16 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
         .map((name) => ({ name, write: !!allowed.get(name)!.write }))
       const text = normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).replace(/[^a-z0-9]+/g, ' ')
       const words = new Set(text.split(' '))
-      // Most Vietnamese words are two syllables, so “hợp đồng” must not match “họp” as well as a real pair.
+      const pair = (x: string, i: number) => ` ${text} `.includes(` ${x} ${terms[i + 1]} `)
       const matched = terms.reduce(
         (s, x, i) =>
           s +
           Number(words.has(x)) +
-          (words.has(x) && ` ${text} `.includes(` ${x} ${terms[i + 1]} `) ? 0.5 : 0) +
+          (pair(x, i) ? 0.5 : 0) +
           (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
+      const named = terms.some((x, i) => pair(x, i) || (words.has(x) && !syllable.test(x)))
       const rank = key === 'start' ? Number(begins) : matched
       const queue = queueReads.get(key)
       const hint =
@@ -214,13 +218,13 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
               : key === 'start' && allowed.has('my_day')
                 ? { name: 'my_day', arguments: {} }
                 : undefined
-      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
+      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank, named }
     })
     .filter((r) => r.steps.length)
-  // First steps lead unless one workflow covers at least half of what else was said.
-  const best = Math.max(...ranked.filter((r) => r.key !== 'start').map((r) => r.rank))
+  // First steps lead unless the rest of the request names another workflow.
   const first = ranked.find((r) => r.key === 'start')
-  if (first && begins && (!rest.length || newHere.test(asked) || best < rest.length / 2)) first.rank = Infinity
+  if (first && begins && (newHere.test(asked) || !rest.length || !ranked.some((r) => r !== first && r.named)))
+    first.rank = Infinity
   const items = ranked
     .filter(
       (r) =>
@@ -230,7 +234,7 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)
   return {
-    items: items.map(({ rank, ...item }) => item),
+    items: items.map(({ rank, named, ...item }) => item),
     // An unknown phrase still shows what this person can ask for.
     ...(items.length ? {} : { available: ranked.map(({ key, title }) => ({ key, title })) }),
     summary: items.length

@@ -98,7 +98,7 @@ function editTask(task,draft={}) {
         if(err instanceof TypeError)throw Error(t('Chưa chắc cập nhật đã được lưu. Nháp vẫn còn: bấm Lưu để kiểm tra và gửi lại, không tạo bản ghi trùng.',
           'We could not confirm the update was saved. Your draft is still here: press Save to check and resend without creating a duplicate.'))
         // The chosen colleague was refused, not this person. Keep the form and explain it beside that choice.
-        if(err.code==='FORBIDDEN'&&err.field){
+        if(['FORBIDDEN','NOT_FOUND'].includes(err.code)&&err.field){
           if(err.field==='collaborator_refs')err.control=together?.querySelector('select')||together?.querySelector('button')
           throw err
         }

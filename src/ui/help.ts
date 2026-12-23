@@ -197,8 +197,8 @@ function guideTile(topic){
 }
 // People ask in whole sentences, so the words of the question itself never have to match.
 // Without accents “án” reads like the English “an”, so each language drops only its own words.
-const guideEnglish=/(^| )(how|what|where|when|which|who|can i|do i)( |$)/
-const guideAsk=text=>new Set((guideEnglish.test(text)?'how do does i to a an the can where what when which who is my in on it':'lam sao the nao cach de toi minh muon can o dau cho la gi khi ban').split(' '))
+const guideEnglish=/(^| )(how|what|where|when|which|who|can i|do i|a|is|of|and|with|for)( |$)/
+const guideAsk=text=>new Set((guideEnglish.test(text)?'how do does i to a an the can where what when which who is my in on it see show me of and with for':'lam sao the nao cach de toi minh muon can o dau cho la gi khi ban').split(' '))
 function guideFind(text,topics=guideTopics()){
   const asks=guideAsk(dayFold(text)),typed=dayFold(text).split(/[^a-z0-9]+/).filter(Boolean),words=typed.filter(word=>!asks.has(word)),wanted=words.length?words:typed
   if(!wanted.length)return topics

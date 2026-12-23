@@ -117,6 +117,9 @@ test('A new person is recognized until a first change, and finds steps for their
     ['giao việc cho người mới', 'day'],
     ['my first day at this company', 'start'],
     ['bắt đầu từ đâu', 'start'],
+    // “Dùng” alone is not “nội dung”.
+    ['bắt đầu dùng app', 'start'],
+    ['hướng dẫn sử dụng hệ thống', 'start'],
   ])
     assert.equal(((await invoke(env, owner, 'guide_find', { query })) as any).items[0].key, key, query)
 })
@@ -147,7 +150,7 @@ test('Giving a task to someone outside the team says whose access is missing', a
   const task = { title: 'Backdrop', project_ref, assignee_ref: member.userId }
   await assert.rejects(invoke(env, owner, 'tasks_create', task), {
     code: 'FORBIDDEN',
-    message: new RegExp(`^${name} .*Thêm họ vào nhóm của dự án`),
+    message: new RegExp(`^${name} .*thêm họ vào nhóm của dự án`),
     details: [{ field: 'assignee_ref' }],
   })
   // A valid assignee is never blamed for a collaborator.
@@ -158,6 +161,14 @@ test('Giving a task to someone outside the team says whose access is missing', a
   }).catch((error) => failure(error))
   assert.deepEqual((refused as any).details, [{ field: 'collaborator_refs' }])
   assert.match((refused as any).next_step, /teams_set_member/)
+  await assert.rejects(invoke(env, owner, 'tasks_create', { ...task, assignee_ref: 'nobody' }), {
+    code: 'NOT_FOUND',
+    details: [{ field: 'assignee_ref' }],
+  })
+  // Joining the team does not help a viewer, so the advice is another role.
+  await invoke(env, owner, 'members_set_role', { member_ref: member.userId, role: 'viewer' })
+  await assert.rejects(invoke(env, owner, 'tasks_create', task), { code: 'FORBIDDEN', message: /đổi vai trò/ })
+  await invoke(env, owner, 'members_set_role', { member_ref: member.userId, role: 'member' })
   await invoke(env, owner, 'teams_set_member', { team_ref, member_ref: member.userId })
   assert.ok(((await invoke(env, owner, 'tasks_create', task)) as any).ref)
 })

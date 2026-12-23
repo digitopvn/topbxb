@@ -102,16 +102,19 @@ export async function guardRecipients(
     const runs = ['owner', 'admin'].includes(a.role)
     const ids = new Set(results.map((r) => r.id))
     const field = assignee && ids.has(assignee.id) ? 'assignee_ref' : 'collaborator_refs'
-    const names =
-      field === 'assignee_ref'
-        ? assignee!.name
-        : [...new Map(collaborators.filter((r) => ids.has(r.id)).map((r) => [r.id, r.name])).values()].join(', ')
+    const refusedPeople = field === 'assignee_ref' ? [assignee!] : collaborators.filter((r) => ids.has(r.id))
+    // A viewer stays refused in any team, so their role is the thing to change.
+    const viewers = refusedPeople.filter((r) => r.role === 'viewer')
+    const names = [...new Map((viewers.length ? viewers : refusedPeople).map((r) => [r.id, r.name])).values()].join(', ')
+    const change = viewers.length
+      ? local(a, 'change their role', 'đổi vai trò của họ')
+      : local(a, 'add them to its team', 'thêm họ vào nhóm của dự án')
     throw new AppError(
       'FORBIDDEN',
       local(
         a,
-        `${names} cannot work in this project yet. ${runs ? 'Add' : 'Ask an administrator to add'} them to its team, or choose someone else.`,
-        `${names} chưa làm việc được trong dự án này. ${runs ? 'Thêm' : 'Nhờ quản trị viên thêm'} họ vào nhóm của dự án, hoặc chọn người khác.`,
+        `${names} cannot work in this project yet. Choose someone else, or ${runs ? '' : 'ask an administrator to '}${change}.`,
+        `${names} chưa làm việc được trong dự án này. Chọn người khác hoặc ${runs ? '' : 'nhờ quản trị viên '}${change}.`,
       ),
       403,
       [{ field }],

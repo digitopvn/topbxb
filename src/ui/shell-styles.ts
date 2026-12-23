@@ -17,7 +17,7 @@ export const shellStyles = String.raw`
 .finder-trigger{padding-inline:14px;color:var(--muted);font-weight:450}
 .finder-trigger .ui-icon{width:17px;height:17px}
 .finder-trigger>span{overflow:hidden;text-overflow:ellipsis}
-.finder-trigger kbd{margin-left:auto;font-weight:600;background:var(--wash)}
+.finder-trigger kbd{margin-left:auto;flex:none;font-weight:600;background:var(--wash)}
 #dewee-trigger .ui-icon{color:var(--accent);width:18px;height:18px}
 #bar-actions{display:flex;gap:10px}#bar-actions:empty{display:none}
 #bar-actions button{font-size:.875rem;white-space:nowrap}

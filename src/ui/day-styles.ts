@@ -130,7 +130,8 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
  .day-side{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
 }
 @container day (width < 800px){.day-alerts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:880px){
+/* Wherever the top bar has no room for the date. */
+@media(max-width:960px){
  .day-date-line{display:block}
 }
 @media(max-width:680px){
