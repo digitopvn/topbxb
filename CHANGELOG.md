@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-23
+
 ### Features
 
 - **workspace:** a new visual foundation with Be Vietnam Pro served from the workspace origin, refreshed light and dark colours, a top bar for quick find and the page’s main action, a private reminder card and a floating create button on phones (#40)

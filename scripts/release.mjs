@@ -23,8 +23,14 @@ const above = (a, b) =>
 const raised = !stable || above(version, stable.slice(1));
 
 // Before the first stable tag, main marks what is already released.
-const read = (from) =>
-  git("log", "--no-merges", "--format=%h%x1f%s%x1f%b%x1e", `${from}..HEAD`)
+const read = (from, ...without) =>
+  git(
+    "log",
+    "--no-merges",
+    "--format=%h%x1f%s%x1f%b%x1e",
+    `${from}..HEAD`,
+    ...without,
+  )
     .split("\x1e")
     .map((entry) => entry.trim().split("\x1f"))
     .filter(([sha]) => sha)
@@ -61,7 +67,14 @@ if (channel === "stable") {
     stable ?? git("rev-list", "--max-parents=0", "HEAD").split("\n")[0],
   );
 } else {
-  const pending = read(stable ?? "origin/main");
+  // After a squash into main, the betas of that version still mark what it released.
+  const released = tags.filter(
+    (t) => stable && t.startsWith(`${stable}-beta.`),
+  );
+  const pending = read(
+    stable ?? "origin/main",
+    ...released.map((t) => `^${t}`),
+  );
   const previous = git(
     "tag",
     "--list",
