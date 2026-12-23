@@ -73,15 +73,16 @@ function calSlot(r,day){
   return start===0&&end===1440?{all:true}:{start,end}
 }
 const calWhen=(r,slot)=>slot.all?t('Cả ngày','All day'):calClock(slot.start)+(slot.end>slot.start?' – '+calClock(slot.end):'')
-const calLabel=(r,slot)=>[calKinds[r.kind][0],r.title,calWhen(r,slot),r.done&&statuses.done,r.place,r.project,r.owner].filter(Boolean).join(' · ')
+const calDetails=(r,slot)=>[calKinds[r.kind][0],r.title,calWhen(r,slot),r.done&&statuses.done,r.place,r.project,r.owner].filter(Boolean)
+const calLabel=(r,slot)=>calDetails(r,slot).join(' · ')
 function calTile(r,slot,short){
   const [label,brief,tone]=calKinds[r.kind],el=button('',r.open,'cal-item '+tone+(r.done?' done':''))
-  el.setAttribute('aria-label',calLabel(r,slot));el.title=calLabel(r,slot)
+  el.title=calLabel(r,slot)
   if(slot.all)el.append(node('strong',brief+': '+r.title))
   else if(short)el.append(node('strong',brief+' '+calClock(slot.start)+' · '+r.title))
   else el.append(node('strong',r.title),node('small',[calClock(slot.start),label,r.place||r.project].filter(Boolean).join(' · ')))
   if(r.done)el.prepend(icon('check'))
-  return el
+  return uiNamed(el,...calDetails(r,slot).filter(x=>!el.textContent.includes(x)))
 }
 function calGrid(days,today,items,create){
   const slots=days.map(day=>items.filter(r=>r.first<=day&&r.last>=day).map(r=>({r,...calSlot(r,day)})))

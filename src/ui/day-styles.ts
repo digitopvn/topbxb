@@ -67,8 +67,8 @@ export const dayStyles = String.raw`
 .day-chip[aria-pressed=true],.day-pick.on{background:var(--soft);color:var(--accent)}
 .day-chip.clear{margin-left:auto;background:var(--soft);color:var(--accent)}
 .day-chip.clear.red{background:var(--dangersoft);color:var(--danger)}.day-chip.clear.amber{background:var(--warnsoft);color:var(--warning)}
-.day-pick{padding-right:4px}.day-pick:focus-within{outline:3px solid var(--focus)}
-.day-pick select{field-sizing:content;min-height:40px;max-width:170px;padding:0 28px 0 0;border:0;outline:0;box-shadow:none;background-color:transparent;color:inherit;font-size:inherit;font-weight:inherit;text-overflow:ellipsis}
+.day-pick{position:relative}.day-pick>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.day-pick:focus-within{outline:3px solid var(--focus)}
+.day-pick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;font-size:1rem;cursor:pointer}
 .day-pick option{background:var(--paper);color:var(--ink)}
 .ui-card>.day-strip:not(:empty){padding:0 18px 14px}.day-strip:empty{display:none}
 .day-week{display:grid;grid-template-columns:var(--hit) repeat(7,minmax(38px,1fr)) var(--hit);align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
@@ -117,7 +117,7 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
 .day-card-stuck{display:flex;gap:9px;padding:8px 10px;border-radius:10px;background:var(--dangersoft);color:var(--danger);font-size:.8125rem;font-weight:600;line-height:1.4}.day-card-stuck .ui-icon{width:16px;height:16px;margin-top:1px}
 .day-card-bar{display:flex;align-items:center;gap:10px;font-size:.8125rem}
 .day-card>.spread{gap:8px;flex-wrap:wrap}.day-card .ui-person{flex:1 1 90px}
-.day-card.closed{opacity:.86}
+.day-card.closed{background:color-mix(in srgb,var(--paper) 60%,var(--wash));box-shadow:none}
 .ui-lane .day-add{display:flex;align-items:center;justify-content:center;width:100%;border:1px dashed var(--border);background:transparent;color:var(--muted);font-size:.8438rem}
 .ui-lane .day-add .ui-icon{width:16px;height:16px}.ui-lane .day-more{border:0}
 .ui-lane-head .ui-chip{background:var(--paper)}.ui-lane-head small{font-size:.8438rem;font-weight:600}
@@ -157,7 +157,7 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
  .day-chips{display:flex;flex:1 0 100%;width:0;gap:8px;margin:-6px calc(var(--gutter) * -1);padding:6px var(--gutter);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
  .day-chips>*{flex:none}.day-chip.clear{order:-1;margin:0}
  .ui-card>.day-filters .day-chips{margin-inline:-14px;padding-inline:14px}
- .day-pick{max-width:190px}.day-pick select{font-size:.8125rem!important;max-width:148px}
+ .day-pick{max-width:190px}
  .day-item{grid-template-columns:52px minmax(0,1fr);align-items:start}.day-check{margin-left:4px;margin-top:8px}.day-check.on{margin:17px 0 0 13px}
  .day-line{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px 14px 12px 0}
  .day-line .ui-two{grid-column:1/-1}.day-line .ui-person{display:none}

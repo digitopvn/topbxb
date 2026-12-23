@@ -46,7 +46,7 @@ function teamPage(top) {
       const term=dirFold(search.value),rows=members.filter(r=>(!chosen||r.teams.includes(chosen.name))&&dirMatch(term,r.name,roles[r.role],...r.teams))
       count.textContent=t(rows.length+' thành viên',rows.length+(rows.length===1?' member':' members'))
       found.replaceChildren(rows.length?uiTable([t('Thành viên','Member'),t('Vai trò','Role'),grouped&&t('Nhóm','Teams'),load&&t('Việc mở','Open tasks'),manage&&''].filter(x=>x!==false),rows.map(r=>({href:dirHash('team',{member:r.ref}),label:r.name,cells:[group('cust-id',uiAvatar(r.name,32),uiTwo(r.name,r.ref===me.member_ref?t('Bạn','You'):'')),teamRole(r),...(grouped?[r.teams.join(', ')||'—']:[]),...(load?[open.get(r.ref)||'0']:[]),...(manage?[teamMenu(r,chosen)]:[])]})),
-        ['minmax(150px,1.8fr)','minmax(130px,1.2fr)',grouped&&'1.3fr',load&&'.7fr',manage&&'44px'].filter(Boolean).join(' '),labels.members):
+        ['minmax(150px,1.8fr)','minmax(156px,1.2fr)',grouped&&'1.3fr',load&&'.7fr',manage&&'44px'].filter(Boolean).join(' '),labels.members):
         group('proj-none',node('p',term?t('Không có thành viên phù hợp.','No matching members.'):t('Nhóm này chưa có thành viên.','This team has no members yet.')),term?button(t('Xóa tìm kiếm','Clear search'),()=>{search.value='';setFilter('q','');draw();search.focus()}):chosen&&manage&&button('+ '+t('Thêm thành viên','Add a member'),()=>addMember(chosen))))
     }
     search.oninput=search.oncompositionend=e=>{if(!e.isComposing){setFilter('q',search.value);draw()}}

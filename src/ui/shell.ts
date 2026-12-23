@@ -12,10 +12,9 @@ function syncProfile(){
   byId('org-mark').replaceChildren(uiAvatar(me.organization,30))
   const org=byId('company').closest('a')
   org.title=t('Đổi công ty','Switch organization')+' · '+me.organization
-  org.setAttribute('aria-label',org.title)
+  uiNamed(org,t('Đổi công ty','Switch organization'))
   byId('account-avatar').replaceChildren(uiAvatar(me.name,32))
   accountButton.disabled=false
-  accountButton.setAttribute('aria-label',t('Tài khoản','Account')+' · '+me.name)
   byId('profile-name').textContent=me.name
   byId('profile-context').textContent=(roles[me.role]||me.role)+' · '+me.organization
   syncAppearance(root.dataset.theme)
@@ -40,6 +39,7 @@ function syncAppearance(value){
     const active=b.dataset.mode===mode
     b.setAttribute('aria-checked',String(active));b.tabIndex=active?0:-1
   }
+  uiNamed(accountButton,t('Tài khoản','Account'))
 }
 function appearanceControls(){
   const selected=root.dataset.theme||'system'

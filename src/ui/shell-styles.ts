@@ -109,14 +109,12 @@ export const shellStyles = String.raw`
  .rail,.stage{display:contents}
  .brand,.bar .date,.finder-trigger span,.finder-trigger kbd,.account-copy,#account-link>svg,#rail-reminder,.org-copy small{display:none}
  .rail .org{grid-row:1;grid-column:1;justify-self:start;width:auto;max-width:100%;min-height:var(--hit);margin:14px 0 0 var(--gutter);padding:5px 10px 5px 6px;gap:8px}
- #company{-webkit-line-clamp:1}
+ #company{display:block;white-space:nowrap;text-overflow:ellipsis}
  .bar{grid-row:1;grid-column:2;width:auto;margin:14px 0 0;padding:0;gap:8px}
  .bar .finder-trigger,.bar #dewee-trigger{width:var(--hit);padding:0;justify-content:center;margin:0;color:var(--ink)}
  .rail footer{position:relative;grid-row:1;grid-column:3;display:block;margin:14px var(--gutter) 0 0;z-index:4}
  #account-link{width:var(--hit);padding:0;justify-content:center}
  main{grid-row:2;grid-column:1/-1}
- #bar-actions .primary{position:fixed;right:16px;bottom:calc(var(--foot) + 14px);z-index:2;width:56px;height:56px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:18px;box-shadow:var(--elevation)}
- #bar-actions .primary .ui-icon{width:26px;height:26px;stroke-width:2.5}
  #bar-actions:not(:has(.primary)){display:none}
  #account-panel{position:absolute;top:calc(100% + 6px);bottom:auto;left:auto;right:0;max-height:calc(100dvh - var(--foot) - 92px)}
  #compact-appearance{display:block;margin:10px 0}
@@ -150,7 +148,10 @@ export const shellStyles = String.raw`
  .rail .nav-more-list>a[aria-current]{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
  main{padding-block:14px calc(96px + var(--foot))}
 }
+/* On a phone the one primary action floats above the navigation. A tablet keeps it in the bar. */
 @media(max-width:680px){
+ #bar-actions .primary{position:fixed;right:16px;bottom:calc(var(--foot) + 14px);z-index:2;width:56px;height:56px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:18px;box-shadow:var(--elevation)}
+ #bar-actions .primary .ui-icon{width:26px;height:26px;stroke-width:2.5}
  :root{--gutter:16px;--title:1.6875rem}
  .top{gap:10px;align-items:center}
  main>*+*{margin-top:16px}

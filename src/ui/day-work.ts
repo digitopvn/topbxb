@@ -67,10 +67,10 @@ function dayRow(task){
   const project=[task.project_name,!task.leaf&&dayChildren(task).filter(r=>r.status==='done').length+' / '+dayChildren(task).length+t(' việc con',' subtasks')].filter(Boolean).join(' · ')
   const line=button('',()=>editTask(task),'day-line')
   line.id='task-line-'+task.ref
-  line.setAttribute('aria-label',[task.title,task.project_name,statuses[task.status],task.blocker,task.assignee_name,task.overdue?t('Quá hạn','Overdue'):'',dayWhen(task)].filter(Boolean).join(' · '))
   line.append(uiTwo(task.title,project),uiStatus(task.status,task.overdue),uiPerson(task.assignee_name),
     node('span',dayWhen(task),'day-when'+(task.overdue?' late':'')))
   if(task.status==='blocked'&&task.blocker)line.firstChild.append(node('small',task.blocker,'red'))
+  uiNamed(line)
   return group('day-item is-'+task.status,dayCheck(task),line)
 }
 const dayOpenGroups=new Set(),dayTouch=matchMedia('(pointer:coarse)')
@@ -208,7 +208,8 @@ function workView(top){
     clear.id='task-clear';clear.append(icon(day?'calendar':filters[selected].icon),node('span',label),icon('close'))
     clear.setAttribute('aria-label',t('Bỏ bộ lọc ','Remove filter ')+label)
   }
-  const pick=group('day-pick',icon('filter'),filter)
+  // The control covers its own short label, so the text keeps the size of the other chips and iOS never zooms in.
+  const pick=group('day-pick',icon('filter'),node('span',filter.selectedOptions[0].textContent),icon('down'),filter)
   const tools=group('day-filters',group('day-search',icon('search'),search),group('day-chips',mine,projects.length&&pick,week,clear))
   const strip=group('day-strip'),result=group('day-results')
   const count=node('small',null,'day-count');count.setAttribute('role','status')
@@ -240,7 +241,7 @@ function workView(top){
       &&(!filter.value||row.project_ref===filter.value)
       &&[row.title,row.assignee_name,row.project_name].some(s=>dayFold(s).includes(q)))
     const visible=day?rows.filter(r=>r.open&&dayOf(r)===day):selected?rows.filter(filters[selected].match):rows
-    pick.classList.toggle('on',!!filter.value)
+    pick.classList.toggle('on',!!filter.value);pick.children[1].textContent=filter.selectedOptions[0].textContent
     if(metrics)metrics.replaceChildren(dayMetrics(rows,filters,day?'':selected,choose))
     const open=visible.filter(r=>r.open).length
     count.textContent=visible.length===open?t(open+' việc đang mở',open+' open'):t(open+' việc đang mở · '+visible.length+' tất cả',open+' open · '+visible.length+' in all')

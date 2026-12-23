@@ -1,5 +1,6 @@
 export const searchStyles = String.raw`
 /* Quick finder: local destinations, authorized actions and server-filtered records. */
+kbd[data-key]:before{content:attr(data-key)}
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:2px 7px;border:1px solid var(--line);border-bottom-color:var(--border);border-radius:6px;background:var(--paper);color:var(--muted);font-size:.7188rem;font-weight:600;font-family:inherit;line-height:1}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #finder[open]{width:min(682px,calc(100vw - 32px));margin:min(12dvh,110px) auto 0;padding:0;overflow:hidden;box-shadow:var(--elevation)}

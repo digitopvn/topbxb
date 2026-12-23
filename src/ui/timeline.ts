@@ -57,7 +57,7 @@ function taskTimeline(visible){
  }
  for(const [ref,rows] of byProject){
   const facts=dayProgress(ref),project=projects.find(p=>p.ref===ref)
-  const name=node('h3',null,'plan-project')
+  const name=node('h2',null,'plan-project')
   name.append(icon('projects'),node('span',rows[0].r.project_name))
   table.append(group('plan-line plan-group',name,
    group('plan-group-info',node('small',[project?.customer_name,facts.blocked&&t(facts.blocked+' việc bị kẹt',facts.blocked+' blocked')].filter(Boolean).join(' · ')),
@@ -77,8 +77,8 @@ function taskTimeline(visible){
    const label=start===end?dayName(start):dayName(start)+' – '+dayName(end)
    const line=button('',()=>editTask(r),'plan-line')
    line.id='task-line-'+r.ref
-   line.setAttribute('aria-label',[r.title,r.assignee_name,label,statuses[r.status],r.progress!=null?r.progress+'%':''].filter(Boolean).join(' · '))
    line.append(group('plan-name',uiAvatar(r.assignee_name,24),node('span',r.title)),track)
+   uiNamed(line,r.assignee_name,label,state!==statuses[r.status]&&statuses[r.status])
    line.title=r.title+' · '+label;table.append(line)
   }
  }
@@ -173,8 +173,8 @@ export const timelineStyles = String.raw`
 .plan-bar.before{margin-left:0;border-left:0;border-radius:0 9px 9px 0}.plan-bar.after{margin-right:0;border-right:0;border-radius:9px 0 0 9px}
 .plan-point{grid-row:1;position:relative;z-index:1;display:grid;place-items:center}
 .plan-point .plan-mark{background:var(--muted)}.plan-point:is(.in_progress,.done) .plan-mark{background:var(--accent)}.plan-point.blocked .plan-mark{background:var(--danger)}
-.plan-point b{position:absolute;left:calc(100% + 2px);white-space:nowrap;font-size:.7813rem;font-weight:700}
-.plan-point.flip b{left:auto;right:calc(100% + 2px)}
+.plan-point b{position:absolute;z-index:1;left:calc(50% + 11px);padding:1px 5px;border-radius:6px;background:var(--paper);white-space:nowrap;font-size:.7813rem;font-weight:700}
+.plan-point.flip b{left:auto;right:calc(50% + 11px)}
 .plan-none{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:32px 18px;border-top:1px solid var(--line);position:sticky;left:0;max-width:100%}
 .plan-tray{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 18px;border:1px dashed var(--border);border-radius:var(--radius);background:var(--paper)}
 .plan-tray-title{display:flex;align-items:center;gap:9px;font-size:.875rem}.plan-tray-title .ui-icon{width:17px;height:17px}

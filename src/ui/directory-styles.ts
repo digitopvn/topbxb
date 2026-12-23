@@ -9,7 +9,7 @@ export const directoryStyles = String.raw`
 .dir-clear:hover{color:var(--accent)}
 .dir-search:has(.dir-clear) input{padding-inline-end:var(--hit)}
 .dir-search:has(.dir-clear) input::-webkit-search-cancel-button{appearance:none}
-.dir-filters select{max-width:100%;min-width:0}
+.dir-filters select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .dir-count,.dir-view{margin-inline-start:auto}.dir-view:empty{display:none}
 .dir-late{display:contents}
 .dir-seg{min-width:0;max-width:100%}

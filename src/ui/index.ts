@@ -154,7 +154,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
     </aside>
     <div class="stage">
     <header class="bar"><span class="date">${glyph('calendar')}<span id="bar-date"></span></span>
-      <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}" aria-keyshortcuts="Control+K Meta+K" disabled>${glyph('search')}<span>${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}</span><kbd>Ctrl K</kbd></button>
+      <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}: ${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}" aria-keyshortcuts="Control+K Meta+K" disabled>${glyph('search')}<span>${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}</span><kbd data-key="Ctrl K"></kbd></button>
       <button type="button" id="dewee-trigger" aria-label="${vi ? 'Hỏi Dewee' : 'Ask Dewee'}" aria-haspopup="dialog" hidden>${glyph('spark')}<span>${vi ? 'Hỏi Dewee' : 'Ask Dewee'}</span></button>
       <div id="bar-actions"></div>
     </header>

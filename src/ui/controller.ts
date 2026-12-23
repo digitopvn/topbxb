@@ -150,7 +150,7 @@ async function refreshWorkspace() {
       admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
     }
     if(first){identify();syncProfile()}
-    const extras=me?pageExtras():[]
+    const extras=Promise.allSettled(me?pageExtras():[])
     const data=await Promise.all([
       active('teams')?call('teams_list').then(d=>d.items):[],
       active('members')?call('members_find').then(d=>d.items):[],
@@ -160,7 +160,7 @@ async function refreshWorkspace() {
       active('schedules')?call('schedules_list'):null
     ])
     // The page opens complete instead of growing under the reader. A slow extra never holds it back for long.
-    await Promise.race([Promise.allSettled(extras),new Promise(done=>setTimeout(done,500))])
+    await Promise.race([extras,new Promise(done=>setTimeout(done,500))])
     if(stamp!==revision)return false
     ;[teams,members,projects,customers,tasks,schedule]=data
     report=active('reports')&&active('tasks')&&active('projects')
