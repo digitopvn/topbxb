@@ -44,7 +44,7 @@ function finderGlyph(kind){
   return icon(({action:'progress',tasks:'check',members:'people',teams:'team',handoffs:'arrow',clients:'crm',content:'files',invoices:'finance',dewee:'spark'})[kind]||kind)
 }
 const finderGroups={tasks:labels.tasks,projects:labels.projects,customers:labels.customers,teams:labels.teams,members:labels.members,
-  page:t('Trang','Pages'),action:t('Hành động','Actions')}
+  page:t('Trang','Pages'),action:t('Hành động','Actions'),guide:t('Hướng dẫn','Guide')}
 function getQuickFinderTargets(){
   const destinations=[...document.querySelectorAll('nav a[id^="nav-"]')]
     .filter(a=>!a.hidden&&a.textContent.trim())
@@ -61,12 +61,14 @@ function getQuickFinderTargets(){
   if(dirAdmin()&&finderAllowed('teams'))addAction(t('Tạo nhóm','Create team'),labels.teams,()=>newTeam())
   if(dirAdmin()&&finderAllowed('members'))addAction(t('Mời thành viên','Invite teammate'),labels.members,()=>invite())
   if(canEdit&&mayWrite&&finderAllowed('schedules'))addAction(t('Nhắc việc cá nhân','Personal reminders'),labels.schedules,()=>chooseSchedule())
+  addAction(t('Xem giới thiệu 1 phút','Take the 1-minute tour'),t('Hướng dẫn','Guide'),()=>tourHome())
   const entities=[
     ...finderEntity(tasks,'tasks',r=>({label:r.title,priority:r.open&&r.assignee_ref===me.member_ref?r.overdue||dueToday(r)?620:80:0,
       hint:[r.project_name,r.assignee_name,r.open?dayOf(r)&&dayWhen(r):statuses[r.status]].filter(Boolean).join(' · '),run:()=>editTask(r)})),
     ...finderEntity(projects,'projects',r=>({label:r.name,hint:[r.customer_name,r.team_name].filter(Boolean).join(' · '),run:()=>{location.hash='#projects?project='+encodeURIComponent(r.ref)}})),
     ...finderEntity(customers,'customers',r=>({label:r.name,hint:r.next_step||labels.customers,also:[r.phone,r.phone?.replace(/\D/g,''),r.email].filter(Boolean).join(' '),run:()=>{location.hash='#customers?customer='+encodeURIComponent(r.ref)}})),
     ...finderEntity(teams,'teams',r=>({label:r.name,hint:labels.teams,run:()=>{location.hash='#team?team='+encodeURIComponent(r.ref)}})),
+    ...finderEntity(guideTopics(),'guide',r=>({label:r.title,hint:t('Hướng dẫn · '+r.steps.length+' bước','Guide · '+r.steps.length+(r.steps.length===1?' step':' steps')),also:r.words,run:()=>{location.hash='#guide?topic='+r.key}})),
     ...finderEntity(members,'members',r=>({label:r.name,hint:roles[r.role]||'',run:()=>{location.hash='#team?member='+encodeURIComponent(r.ref)}}))
   ]
   return [...actions,...destinations,...entities]

@@ -28,7 +28,7 @@ function teamPage(top) {
   const p=params(),on=enabled('members'),grouped=enabled('teams'),manage=dirAdmin(),create=createAction('team')
   const inviting=on&&manage&&button('+ '+t('Mời thành viên','Invite teammate'),()=>invite(),'primary')
   uiHead(top,{text:[on&&t(members.length+' thành viên',members.length+(members.length===1?' member':' members')),grouped&&t(teams.length+' nhóm',teams.length+(teams.length===1?' team':' teams'))].filter(Boolean).join(' · ')})
-  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create))
+  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create,helpLink()))
   barAction(inviting||create)
   const chosen=grouped&&teams.find(r=>r.ref===p.get('team')),size=r=>members.filter(m=>m.teams.includes(r.name)).length
   const jobs=new Map();for(const r of projects)jobs.set(r.team_ref,(jobs.get(r.team_ref)||0)+1)

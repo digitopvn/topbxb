@@ -27,7 +27,7 @@ async function salesRecords(root,top){
       :t('Ghi lại quyết định đã có. Không tự gửi báo giá, xuất hóa đơn hay chuyển tiền.','Record decisions you already have. No quotes are sent, invoices issued or money moved.')})
   if(tab!=='catalog'&&!enabled('customers'))return root.append(uiEmpty('customers',t('Bật Khách hàng để tiếp tục','Enable Customers to continue'),'',admin&&link(t('Cài đặt','Settings'),'#settings')))
   if(tab!=='catalog'&&!clients.length)return root.append(uiEmpty('customers',t('Thêm khách hàng để bắt đầu','Add a customer to begin'),
-    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary')))
+    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary'),helpLink()))
   const [totals,forecast]=await Promise.all([call('sales_summary',{limit:100,customer_ref:selected?.ref}),
     tab==='deals'&&enabled('insights')?call('sales_forecast',{customer_ref:selected?.ref}).catch(()=>null):null])
   // Every page is loaded before anything is counted. The price list and vouchers are not tied to a customer.
@@ -236,7 +236,7 @@ async function salesRecords(root,top){
       forecast?uiMetric(t('Đã giao tháng ','Delivered in month ')+Number(month.slice(5)),slShort(forecast.revenue.actual_to_date_vnd),t('Đơn đã giao, trừ hoàn tiền','Fulfilled orders less refunds'),{tone:'green'})
         :uiMetric(t('Doanh thu đã giao','Fulfilled revenue'),slShort(totals.revenue_vnd),t('Mọi đơn đang ở trạng thái đã giao','All orders currently fulfilled'),{tone:'green'}),
       uiMetric(t('Hỗ trợ đang mở','Open tickets'),totals.counts.open_tickets,stale?t(stale+' chưa ai nhận quá 2 ngày',stale+' not started for over 2 days'):totals.average_rating!=null?t('Hài lòng ','Satisfaction ')+totals.average_rating.toFixed(1)+'/5':'',{tone:stale?'amber':''})))
-    if(!deals.length)root.append(uiEmpty('sales',t('Chưa có cơ hội nào','No deals yet'),t('Tạo cơ hội đầu tiên để theo dõi từ lúc khách quan tâm đến khi giao đơn.','Create the first deal to follow it from interest to delivery.'),write&&button(t('Tạo cơ hội','New deal'),deal,'primary')))
+    if(!deals.length)root.append(uiEmpty('sales',t('Chưa có cơ hội nào','No deals yet'),t('Tạo cơ hội đầu tiên để theo dõi từ lúc khách quan tâm đến khi giao đơn.','Create the first deal to follow it from interest to delivery.'),write&&button(t('Tạo cơ hội','New deal'),deal,'primary'),helpLink()))
     else if(view==='list')root.append(card(t('Tất cả cơ hội','All deals'),deals,'name amount close owner status act'))
     else root.append(dealBoard())
     const ref=p.get('deal'),linked=ref&&!dialog.open&&(deals.find(r=>r.ref===ref)||all.find(r=>r.ref===ref&&r.kind==='deal'))

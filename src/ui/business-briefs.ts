@@ -48,7 +48,7 @@ async function contentPage(root,top,tabs,plans){
   if(!active){
     root.append(uiEmpty('calendar',rows.length?t('Không còn bài nào cần xử lý','Nothing left in the queue'):t('Lên kế hoạch bài đầu tiên','Plan the first post'),
       rows.length?t('Bài đã ghi biên nhận nằm trong Theo ngày đăng.','Recorded posts are under By date.'):projects.length?t('Tạo bản nháp để nhóm cùng duyệt trước khi đăng.','Create a draft for the team to review before it goes out.'):t('Tạo dự án để bắt đầu lên lịch nội dung.','Start with a project to plan content.'),
-      !projects.length&&enabled('projects')&&link(t('Mở dự án','Open projects'),'#projects')))
+      !projects.length&&enabled('projects')&&link(t('Mở dự án','Open projects'),'#projects'),helpLink()))
     return
   }
   const tile=r=>{

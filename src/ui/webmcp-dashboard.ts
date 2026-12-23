@@ -1,7 +1,7 @@
 // Browser-only WebMCP helpers. These actions change the visible dashboard only.
 export const webDashboard = String.raw`
 function webDashboardTools(scope,add){
-  const pages=['work','projects','customers','team','calendar','crm','sales','finance','people','settings']
+  const pages=['work','projects','customers','team','calendar','crm','sales','finance','people','settings','guide']
   const sections={
     work:['tasks','handoffs','clients','content','invoices'],
     calendar:['week','briefs'],

@@ -8,6 +8,7 @@ import { quickFinder } from './search.js'
 
 import { symbols, extraSymbols, glyph, iconPaths } from './icons.js'
 import { shell } from './shell.js'
+import { help } from './help.js'
 import { kit } from './kit.js'
 import { dewee } from './dewee.js'
 import { webDashboard } from './webmcp-dashboard.js'
@@ -23,7 +24,7 @@ import type { Actor } from '../shared.js'
 
 // The page keeps the client code out of the private HTML, so a return visit downloads only the shell.
 const sources = {
-  'app.js': `(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()`,
+  'app.js': `(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${help}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()`,
   'app.css': styles + webReviewStyles,
 }
 // A content version for caching. It protects nothing, so a small synchronous hash is enough.
@@ -70,6 +71,7 @@ function firstPages({ person, flags }: NonNullable<Start>) {
     finance: admin && on('finance'),
     people: on('attendance') || on('payroll') || on('goals'),
     settings: true,
+    guide: true,
     reminders: person.role !== 'viewer' && on('schedules'),
   }
   return (key: string) => pages[key]
@@ -89,6 +91,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
         finance: 'Tài chính',
         people: 'Nhân sự',
         settings: 'Cài đặt',
+        guide: 'Hướng dẫn',
         more: 'Mở rộng',
       }
     : {
@@ -102,6 +105,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
         finance: 'Finance',
         people: 'People',
         settings: 'Settings',
+        guide: 'Guide',
         more: 'More',
       }
 
@@ -117,6 +121,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
   const loading = vi ? 'Đang tải công việc…' : 'Loading your workspace…'
   const lang = vi ? 'English' : 'Tiếng Việt'
   const account = vi ? 'Tài khoản' : 'Account'
+  const helpHere = vi ? 'Hướng dẫn trang này' : 'Help with this page'
   const more = vi ? 'Nghiệp vụ' : 'Operations'
   const close = vi ? 'Đóng' : 'Close'
   return `<!doctype html><html lang="${vi ? 'vi' : 'en'}"><head>
@@ -147,6 +152,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
           <div id="compact-appearance"></div>
           <a href="/organizations?manage=1">${glyph('building')}${switchLabel}</a>
           <a id="lang" href="?lang=${vi ? 'en' : 'vi'}" lang="${vi ? 'en' : 'vi'}">${glyph('language')}${lang}</a>
+          <button type="button" id="account-help">${glyph('help')}${helpHere}</button>
           <a href="#settings">${glyph('settings')}${pages.settings}</a>
           <form method="post" action="/logout"><button>${glyph('logout')}${vi ? 'Đăng xuất' : 'Sign out'}</button></form>
         </section>
@@ -156,6 +162,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
     <header class="bar"><span class="date">${glyph('calendar')}<span id="bar-date"></span></span>
       <button type="button" id="finder-trigger" class="finder-trigger" aria-haspopup="dialog" aria-controls="finder" aria-expanded="false" aria-label="${finderLabel}: ${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}" aria-keyshortcuts="Control+K Meta+K" disabled>${glyph('search')}<span>${vi ? 'Tìm trang, việc, khách hàng…' : 'Find a page, task or customer…'}</span><kbd data-key="Ctrl K"></kbd></button>
       <button type="button" id="dewee-trigger" aria-label="${vi ? 'Hỏi Dewee' : 'Ask Dewee'}" aria-haspopup="dialog" hidden>${glyph('spark')}<span>${vi ? 'Hỏi Dewee' : 'Ask Dewee'}</span></button>
+      <button type="button" id="help-trigger" aria-haspopup="dialog" aria-label="${helpHere}" title="${helpHere}">${glyph('help')}</button>
       <div id="bar-actions"></div>
     </header>
     <main id="main" tabindex="-1" aria-busy="true"><div class="skeleton" role="status"><span class="sr-only">${loading}</span><div></div><div></div><div></div><div></div><div></div><div></div></div></main>
