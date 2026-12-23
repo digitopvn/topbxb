@@ -34,6 +34,8 @@ dialog.side[open] #edit{min-height:100%;grid-template-rows:auto 1fr auto auto}
 dialog.side #fields{align-content:start}
 dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 .form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;align-items:start}
+.field-problem{color:var(--danger);font-size:.8125rem;font-weight:550}
+#fields [aria-invalid=true]{border-color:var(--danger)}
 #problem:not(:empty){display:block;padding:12px 16px;background:var(--dangersoft);margin:0 22px 18px;border-radius:10px;font-size:var(--body)}
 #notice{position:fixed;z-index:6;right:var(--gutter);bottom:20px;padding:5px 5px 5px 15px;display:flex;
   align-items:center;gap:10px;background:var(--hero);color:var(--heroink);box-shadow:var(--elevation);border:1px solid color-mix(in srgb,var(--heroink) 12%,transparent);border-radius:14px;max-width:min(520px,calc(100vw - 24px))}
@@ -43,6 +45,7 @@ dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 #notice button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 #notice[data-tone=success] svg:first-child:not(button svg){color:var(--heroaccent);border-radius:50%;padding:3px;stroke-width:2.5}
 #notice[data-tone=error]{background:var(--danger);color:var(--paper)}
+#notice[data-tone=error] #notice-text button{color:inherit}
 #notice button:focus-visible{outline-color:currentColor;outline-offset:-2px}
 /* The placeholder keeps the shape of Today: heading, sentence, next task, then list rows. */
 .skeleton{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);animation:wait 1.35s ease-in-out infinite alternate}
@@ -70,7 +73,7 @@ button[aria-busy=true]::before,.busy::before{content:'';display:inline-block;mar
  main :is(input:not([type=checkbox]),textarea,select){font-size:1rem}
 }
 @media(max-width:560px){
- dialog:not(#finder),dialog.side[open]:not(#finder){margin:auto auto 0;max-width:100vw;width:100%;height:auto;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
+ dialog:not(#finder),dialog.side[open]:not(#finder){margin:auto auto 0;max-width:100vw;width:100%;height:fit-content;max-height:95dvh;border:0;border-radius:20px 20px 0 0}
  .form-pair{grid-template-columns:minmax(0,1fr)}
  #fields,.modal-head{padding:16px 18px}
  #edit>.actions{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}

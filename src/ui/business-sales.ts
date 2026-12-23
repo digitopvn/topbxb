@@ -27,7 +27,7 @@ async function salesRecords(root,top){
       :t('Ghi lại quyết định và chữ ký đã có. Không tự gửi báo giá, không xuất hóa đơn, không chuyển tiền.','Record decisions and signatures you already have. No quotes are sent, no invoices issued, no money moved.')})
   if(tab!=='catalog'&&!enabled('customers'))return root.append(uiEmpty('customers',t('Bật Khách hàng để tiếp tục','Enable Customers to continue'),'',admin&&link(t('Cài đặt','Settings'),'#settings')))
   if(tab!=='catalog'&&!clients.length)return root.append(uiEmpty('customers',t('Thêm khách hàng để bắt đầu','Add a customer to begin'),
-    admin?'':t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary')))
+    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary')))
   const [totals,forecast]=await Promise.all([call('sales_summary',{limit:100,customer_ref:selected?.ref}),
     tab==='deals'&&enabled('insights')?call('sales_forecast',{customer_ref:selected?.ref}).catch(()=>null):null])
   // Every page is loaded before anything is counted. The price list and vouchers are not tied to a customer.

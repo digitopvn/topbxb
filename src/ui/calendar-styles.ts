@@ -48,6 +48,7 @@ export const calendarStyles = `
 .cal-now:before{content:'';position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
 .cal-choose{display:grid;gap:8px}.cal-choose .cal-item{min-height:var(--hit)}.cal-choose .cal-item strong{white-space:normal;font-size:.875rem}
 .cal-list{display:none;gap:14px}
+.cal-list>.ui-card.free{grid-template-columns:auto minmax(0,1fr);align-items:center}.cal-list>.ui-card.free>.cal-free{padding:0 18px;text-align:right}.cal-list>.ui-card.free>.ui-card-head{padding-block:10px}.cal-list>.ui-card.free h2{font-size:.9375rem;font-weight:600;color:var(--muted)}
 .cal-strip{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:6px 0;background:var(--base)}
 .cal-strip button{position:relative;display:grid;justify-items:center;gap:0;min-height:56px;padding:6px 0 12px;line-height:1.3}
 .cal-strip .today{border-color:var(--accent);color:var(--accent)}.cal-strip i{position:absolute;bottom:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}

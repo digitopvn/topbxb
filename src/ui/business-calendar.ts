@@ -188,11 +188,13 @@ function calList(days,today,items){
     const jump=button('',()=>{title.scrollIntoView({block:'start'});title.focus({preventScroll:true})},day===today?'today':'')
     jump.append(node('small',opsWeekday(day)),node('strong',Number(day.slice(8))),inside.length&&node('i')||'')
     jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',' items'));strip.append(jump)
-    list.append(uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
+    const card=uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
       const row=button('',s.r.open,'cal-row '+calKinds[s.r.kind][2])
       row.append(node('span',calWhen(s.r,s),'cal-when'),uiTwo(s.r.title,[calKinds[s.r.kind][0],s.r.done&&statuses.done,s.r.place,s.r.project,s.r.owner].filter(Boolean).join(' · ')))
       return row
-    }):[node('p',t('Chưa có gì trong ngày này.','Nothing on this day.'),'cal-free')])))
+    }):[node('p',day===today?t('Hôm nay chưa có hẹn hoặc hạn chót.','No appointments or deadlines today.'):t('Trống','Free'),'cal-free')]))
+    if(!inside.length&&day!==today)card.classList.add('free')
+    list.append(card)
   }
   return list
 }

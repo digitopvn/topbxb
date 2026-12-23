@@ -9,7 +9,7 @@ const statuses={
 const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
   member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
 let me,admin,manager,canEdit,features=[],enabled,teams=[],customers=[],projects=[],members=[],tasks=[],report,schedule
-let revision=0,noticeTimer,startData=JSON.parse(byId('start').textContent)
+let revision=0,loadedAt=0,stale=false,noticeTimer,startData=JSON.parse(byId('start').textContent)
 const labels={
   tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
   members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
@@ -70,7 +70,7 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
   }).catch(()=>{signal?.throwIfAborted();throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
   if(response.status===401){
-    if(!background)location.assign('/login')
+    if(!background){keepPlace();location.assign('/login')}
     throw Object.assign(Error(t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
   }
   let result
@@ -91,18 +91,36 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
       FORBIDDEN:t('Bạn chưa có quyền thực hiện thao tác này.','You don’t have access to this action.'),
       INVALID_INPUT:t('Kiểm tra các trường rồi thử lại.','Check the fields and try again.'),
       NOT_FOUND:t('Không tìm thấy mục phù hợp. Kiểm tra nhóm và quyền truy cập.','Check the selected team and access.'),
+      INTERNAL_ERROR:t('TOPBXB gặp lỗi khi xử lý. Thử lại sau ít phút. Mã tra cứu ','TOPBXB could not finish this. Try again in a few minutes. Reference ')+String(result.trace_id||'').slice(0,8)+'.',
+      STALE_PREVIEW:t('Dữ liệu vừa thay đổi. Hãy xem trước lại.','The data changed. Review a fresh preview.'),
+      DELIVERY_UNKNOWN:t('Đã ghi nhận lời mời nhưng chưa chắc email đã tới. Hỏi người nhận trước khi gửi lại.','The invitation is recorded, but delivery is unclear. Ask the recipient before sending again.'),
+      HANDOFF_REQUIRED:t('Hãy bàn giao việc và khách hàng của người này trước.','Hand over this person’s tasks and customers first.'),
+      EMAIL_UNDELIVERABLE:t('Không gửi được tới email này. Kiểm tra lại địa chỉ.','This address cannot receive email. Check it and try again.'),
       EMAIL_UNAVAILABLE:t('Chưa cấu hình gửi email. Hãy kiểm tra cài đặt thư.','Email delivery is unavailable. Check the sender settings.')
     }
     const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
     if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
-    if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code})
+    if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code,field})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
     // Conflicts also cover closed periods and repeated numbers, which only the service can explain.
     throw Object.assign(Error(e.code==='VERSION_CONFLICT'&&e.message||messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code,http:response.status})
   }
   if(snapshot)return {...result.data,workRevision:response.headers.get('X-Work-Snapshot')}
   return result.data
+}
+// Signing in again returns to the same page of this tab. Typed search text is never kept.
+const placeKey='topbxb.place'
+function keepPlace(){
+  const p=params();p.delete('q')
+  try{sessionStorage.setItem(placeKey,'#'+page()+(p.size?'?'+p:''))}catch{}
+}
+function returnToPlace(){
+  try{
+    const place=sessionStorage.getItem(placeKey)
+    sessionStorage.removeItem(placeKey)
+    if(place&&!location.hash)history.replaceState(null,'',place)
+  }catch{}
 }
 function params() { return new URLSearchParams(location.hash.split('?')[1]||'') }
 function page() { return location.hash.slice(1).split('?')[0]||'work' }
@@ -182,15 +200,29 @@ async function refreshWorkspace() {
     finderTrigger.disabled=false
     if(finder.open)renderQuickFinder(finderInput.value)
     syncWebMCP()
+    if(stale)dismissNotice()
+    loadedAt=Date.now();stale=false
     return true
   } catch(e) {
     if(stamp!==revision)return false
     stopWebMCP()
+    // A dropped connection keeps the loaded page in view. Refused access clears it.
+    const lost=!e.code||e.http>=500
+    if(lost&&loadedAt){
+      stale=true
+      finderTrigger.disabled=false
+      notice(e.message+t(' Đang hiện dữ liệu lúc ',' Showing data from ')+dayClock(loadedAt)+'.','error',button(t('Thử lại','Retry'),refresh))
+      return false
+    }
+    loadedAt=0
     closePanels();closeQuickFinder()
     me=null;teams=[];customers=[];projects=[];members=[];tasks=[]
-    for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'
-    main.replaceChildren(group('empty',node('h1',t('Chưa thể tải dữ liệu','Could not load your workspace')),
-      node('p',e.message),button(t('Thử lại','Retry'),refresh,'primary')))
+    if(!lost)for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'
+    byId('bar-actions').replaceChildren()
+    const title=node('h1',t('Chưa thể tải dữ liệu','Could not load your workspace'));title.tabIndex=-1
+    main.replaceChildren(group('top',group('',title)),uiEmpty('block',lost?t('Mất liên lạc với TOPBXB','TOPBXB is out of reach'):t('Không mở được công ty này','This organization could not open'),
+      lost?e.message+t(' Trang tự thử lại khi có mạng.',' The page tries again when you are back online.'):e.message,
+      button(t('Thử lại','Retry'),refresh,'primary'),!lost&&link(t('Đổi công ty','Switch organization'),'/organizations?manage=1')))
     return false
   } finally {if(stamp===revision)main.removeAttribute('aria-busy')}
 }
@@ -214,8 +246,22 @@ function renderUnavailable(key){
     :uiEmpty('block',t('Tính năng này đang tạm dừng','This feature is paused'),t('Dữ liệu vẫn được giữ và sẽ hiện lại khi quản trị viên bật tính năng.','Your data is kept and returns when an administrator turns the feature on.'),
       dirAdmin()&&link(t('Mở tính năng đang tạm dừng','Open paused features'),'#settings?state=paused')))
 }
+// A mistyped or outdated address says so instead of opening another page.
+function renderMissing(){
+  for(const a of document.querySelectorAll('nav a'))a.removeAttribute('aria-current')
+  syncLanguageLink()
+  const title=node('h1',t('Không tìm thấy trang','Page not found'));title.tabIndex=-1
+  document.title=title.textContent+' · TOPBXB'
+  main.dataset.view='missing'
+  syncBarDate()
+  byId('bar-actions').replaceChildren()
+  main.replaceChildren(group('top',group('',title)),uiEmpty('search',t('Đường dẫn này không mở trang nào','This address does not open a page'),
+    t('Có thể đường dẫn đã cũ hoặc bị gõ thiếu. Dữ liệu của bạn không thay đổi.','It may be outdated or incomplete. Your data is unchanged.'),
+    button(t('Về trang chính','Go to the main page'),()=>{location.hash='#'+(byId('nav-work').hidden?'settings':'work')},'primary'),button(t('Tìm nhanh','Quick find'),()=>openQuickFinder())))
+}
 function render() {
   if(!me)return
+  if(!byId('nav-'+page()))return renderMissing()
   if(location.hash&&byId('nav-'+page())?.hidden&&page()!=='work')return renderUnavailable(page())
   const view=current()
   for(const a of document.querySelectorAll('nav a')) {

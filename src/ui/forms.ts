@@ -58,6 +58,32 @@ function closeForm() {
   cancel.textContent=t('Bỏ thay đổi','Discard')
   cancel.focus()
 }
+// Every problem sits beside its field in the reader's language. The first one takes focus.
+function fieldProblem(control){
+  const state=control.validity
+  if(state.valueMissing)return control.type==='checkbox'?t('Đánh dấu ô này để tiếp tục.','Tick this box to continue.'):control.tagName==='SELECT'?t('Hãy chọn một mục.','Choose an option.'):t('Hãy điền mục này.','Fill in this field.')
+  if(state.typeMismatch)return control.type==='email'?t('Email chưa đúng, ví dụ ten@congty.vn.','Use an email address such as name@company.com.'):t('Đường dẫn cần bắt đầu bằng https://.','Start the link with https://.')
+  if(state.rangeUnderflow)return t('Giá trị nhỏ nhất là ','The lowest value is ')+control.min+'.'
+  if(state.rangeOverflow)return t('Giá trị lớn nhất là ','The highest value is ')+control.max+'.'
+  if(state.badInput)return t('Giá trị này chưa đầy đủ.','This value is incomplete.')
+  if(state.stepMismatch)return t('Hãy nhập số nguyên.','Use a whole number.')
+  return control.validationMessage
+}
+function markField(control,message){
+  const home=control.closest('label,.form-field')||control,id='problem-'+control.name
+  byId(id)?.remove()
+  if(message){const note=node('small',message,'field-problem');note.id=id;home.append(note);control.setAttribute('aria-invalid','true');control.setAttribute('aria-describedby',id)}
+  else{control.removeAttribute('aria-invalid');control.removeAttribute('aria-describedby')}
+}
+function formValid(){
+  const wrong=[...editor.elements].filter(control=>control.name&&control.willValidate&&!control.validity.valid)
+  for(const control of editor.elements)if(control.name&&control.hasAttribute('aria-invalid')&&!wrong.includes(control))markField(control)
+  for(const control of wrong)markField(control,fieldProblem(control))
+  if(!wrong.length)return true
+  for(let box=wrong[0].closest('details');box;box=box.parentElement.closest('details'))box.open=true
+  wrong[0].focus();wrong[0].scrollIntoView({block:'center'})
+  return false
+}
 function openForm(title,controls,submit,action=saveText,{side=false,hint='',extra=[],dirty=false}={}) {
   closePanels()
   byId('modal-title').textContent=title
@@ -76,7 +102,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
   }
   editor.onsubmit=async e=>{
     e.preventDefault()
-    if(save.disabled||!submit)return
+    if(save.disabled||!submit||!formValid())return
     const values=Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))
     if(formArmed){formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')}
     save.disabled=cancel.disabled=true
@@ -96,7 +122,9 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       }
     } catch(err) {
       byId('problem').textContent=err.message
-      byId('problem').focus()
+      const control=err.field&&editor.elements.namedItem(err.field)
+      if(control?.closest){markField(control,err.message);control.focus();control.scrollIntoView({block:'center'})}
+      else byId('problem').focus()
     } finally {
       save.removeAttribute('aria-busy')
       save.disabled=cancel.disabled=false
@@ -120,7 +148,9 @@ let formOutside=false
 dialog.addEventListener('pointerdown',e=>{formOutside=e.target===dialog})
 dialog.addEventListener('click',e=>{if(formOutside&&e.target===dialog&&dialog.classList.contains('side'))closeForm()})
 byId('modal-close').onclick=closeForm
-editor.addEventListener('input',()=>{
+editor.noValidate=true
+editor.addEventListener('input',e=>{
+  if(e.target.hasAttribute('aria-invalid')&&e.target.validity.valid)markField(e.target)
   if(!formArmed)return
   formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')
 })
@@ -147,15 +177,15 @@ function addMember(team) {
 }
 function invite() {
   const available=Object.entries(roles).filter(([key])=>key!=='owner'&&(key!=='admin'||me.role==='owner'))
-  const role=field('role',t('Vai trò','Role'),available,'member'),help=node('small',teamRoleHelp.member)
-  role.lastChild.onchange=()=>{help.textContent=teamRoleHelp[role.lastChild.value]};role.append(help)
+  const role=field('role',t('Vai trò','Role'),available,'member'),help=node('small',teamRoleAbout('member'))
+  role.lastChild.onchange=()=>{help.textContent=teamRoleAbout(role.lastChild.value)};role.append(help)
   openForm(t('Mời thành viên','Invite teammate'),[field('email','Email','email'),role],async values=>{await inviteReview(values);return false},t('Xem trước','Review'))
 }
 // Always show the exact recipient and role before an email is sent.
 async function inviteReview(values) {
   try{
     const preview=await call('members_invite',values)
-    openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role]),node('p',teamRoleHelp[preview.role])],
+    openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role]),node('p',teamRoleAbout(preview.role))],
       async(_,write)=>{const done=await write('members_invite',{...values,confirm:true});return done.sent?{summary:t('Đã gửi lời mời tới ','Invitation sent to ')+preview.recipient+'.'}:done},t('Gửi lời mời','Send invitation'))
   }catch(e){if(dialog.open)throw e;notice(e.message,'error')}
 }

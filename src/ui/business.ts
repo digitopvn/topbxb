@@ -64,7 +64,7 @@ async function businessView(view,top){
   const pages={calendar:calendarPage,crm:crmPage,people:peoplePage,sales:salesPage,finance:financePage}
   await pages[view](root,top)
  }catch(err){
-  root.replaceChildren(bEmpty(err.message,group('b-tools',button(t('Thử lại','Retry'),refresh),params().size&&link(t('Xóa bộ lọc','Reset filters'),'#'+page()))))
+  root.replaceChildren(uiEmpty('block',t('Chưa tải được phần này','This part could not load'),err.message,button(t('Thử lại','Retry'),refresh,'primary'),params().size&&link(t('Xóa bộ lọc','Reset filters'),'#'+page())))
  }finally{loading.remove();root.removeAttribute('aria-busy')}
 }
 ` +

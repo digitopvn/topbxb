@@ -238,6 +238,7 @@ button.day-check[aria-busy=true] i{display:none}button.day-check[aria-busy=true]
 .task-history li{display:grid;gap:1px;overflow-wrap:anywhere}.task-history li p{white-space:pre-wrap}
 .task-plan{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:8px}
 .task-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.task-fact{display:grid;gap:4px;justify-items:start}
+@media(max-width:480px){.task-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.task-when{grid-template-columns:repeat(2,minmax(0,1fr))}.task-when>label:first-child{grid-column:1/-1}}
 .task-diffs{display:grid;gap:10px}
 .task-diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}

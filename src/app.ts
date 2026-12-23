@@ -9,6 +9,7 @@ import { available, definition, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
 import { assetFile, workspace, type Start } from './ui/index.js'
+import { missing } from './auth/views.js'
 import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
 
@@ -34,6 +35,20 @@ app.use('*', async (c, next) => {
       ? path
       : path.split('/').slice(0, 2).join('/').slice(0, 36)
   console.info(JSON.stringify({ trace, route, status: c.res.status, ms: Date.now() - start }))
+})
+// People get a page with a way back. Agents and scripts get the same error shape as every tool.
+app.notFound((c) => {
+  if (c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) return missing(c as never)
+  return c.json(
+    {
+      error: {
+        code: 'NOT_FOUND',
+        message: 'No such address. Read /llms.txt for the entry points, or call GET /v1/tools for the catalog.',
+      },
+      trace_id: c.get('trace'),
+    },
+    404,
+  )
 })
 app.onError((e, c) => {
   const err = problem(e)

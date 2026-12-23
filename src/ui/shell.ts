@@ -147,6 +147,7 @@ function start() {
       if(formLeave||formChanged()&&!formArmed){history.pushState(null,'',e.oldURL);closeForm();return}
       dialog.close()
     }
+    if(!me){refresh();return}
     render()
     const control=location.hash===returnControl?.hash&&byId(returnControl.id)
     returnControl=null
@@ -160,6 +161,8 @@ function start() {
   })
   window.addEventListener('pagehide',()=>{revision++;stopWebMCP()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+  window.addEventListener('online',()=>{if(!me||stale)refresh()})
+  returnToPlace()
   refresh()
 }
 `

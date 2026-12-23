@@ -281,6 +281,28 @@ export function frame(
   )
 }
 
+// Reveals nothing about which addresses exist behind a sign-in.
+export function missing(c: AuthContext) {
+  const t = translate(c)
+  const title = t('Không tìm thấy trang', 'Page not found')
+  c.status(404)
+  return page(
+    c,
+    title,
+    html`<main class="column narrow" aria-labelledby="title">
+      <header>${brand}</header>
+      <h1 id="title">${title}</h1>
+      <section class="card">
+        <p>
+          ${t('Có thể đường dẫn đã cũ hoặc bị gõ thiếu. Dữ liệu của bạn không thay đổi.', 'The address may be outdated or incomplete. Your data is unchanged.')}
+        </p>
+        <a href="/app">${t('Mở không gian làm việc', 'Open your workspace')} ${symbol('arrow')}</a>
+      </section>
+      <div class="foot">${languageLink(c)}</div>
+    </main>`,
+  )
+}
+
 const signOut = (c: AuthContext) =>
   html`<div class="foot">
     <form method="post" action="/logout">
