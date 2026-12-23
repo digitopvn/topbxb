@@ -156,7 +156,7 @@ async function financeRecords(root,top){
     return group('sl-row-actions',first&&opsAct('fin-act',ref,first[0],button(...first)),rest.length&&opsMenu('fin-act',ref,t('Thao tác khác','More actions'),rest))
   }
   const none=uiEmpty('finance',!centers.length&&tab!=='vendor'?t('Thêm trung tâm chi phí để bắt đầu','Add a cost center to get started'):t('Chưa có bản ghi','No records yet'),
-    !centers.length&&tab!=='vendor'?t('Mỗi khoản thu chi, hóa đơn và đề nghị mua đều thuộc một trung tâm.','Every entry, invoice and request belongs to a center.'):'',write&&(!locked||['vendor','budget'].includes(tab))&&button(label,start,'primary'))
+    !centers.length&&tab!=='vendor'?t('Mỗi khoản thu chi, hóa đơn và đề nghị mua đều thuộc một trung tâm.','Every entry, invoice and request belongs to a center.'):'',write&&(!locked||['vendor','budget'].includes(tab))&&button(label,start,'primary'),helpLink())
   const sorted=rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''))
   const byDate=t('Ngày','Date'),money=t('Số tiền','Amount'),state=t('Trạng thái','Status')
   if(tab==='cash'){

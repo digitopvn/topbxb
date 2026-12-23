@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Actor, Env } from '../shared.js'
+import { AppError, type Actor, type Env } from '../shared.js'
 import { getVisibleEntity, local, member, missing, type Row } from './access.js'
 import { contributionNote, guardRecipients, taskState } from './task-state.js'
 import { commit, create, dueFields, invalid, note, patch, ref, tool, version } from './core.js'
@@ -42,10 +42,20 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     return other.id as string
   }
   const next = await taskState(env, a, args, current)
-  const target = args.assignee_ref ? await member(env, a, args.assignee_ref) : undefined
-  const person = async (key: string) => (await member(env, a, key)).id as string
-  const collaborators =
-    args.collaborator_refs && new Set<string>(await Promise.all(args.collaborator_refs.map(person)))
+  // Someone who left the company is a wrong choice in one field, not a missing task.
+  const person = (key: string, field: string) =>
+    member(env, a, key).catch((err) => {
+      if (!(err instanceof AppError) || err.code !== 'NOT_FOUND') throw err
+      throw new AppError(
+        'NOT_FOUND',
+        local(a, 'No active member matches. Choose someone else.', 'Không tìm thấy người này trong công ty. Hãy chọn người khác.'),
+        404,
+        [{ field }],
+      )
+    })
+  const target = args.assignee_ref ? await person(args.assignee_ref, 'assignee_ref') : undefined
+  const helpers: Row[] = await Promise.all((args.collaborator_refs ?? []).map((key: string) => person(key, 'collaborator_refs')))
+  const collaborators = args.collaborator_refs && new Set<string>(helpers.map((r) => r.id))
   const assignee = target?.id ?? args.assignee_ref
   const parent = args.parent_ref ? await taskId(args.parent_ref) : args.parent_ref
   const title = args.title ?? current?.title
@@ -57,9 +67,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     parent_id: parent,
     archived: action === 'archive' ? 1 : 0,
   }
-  const recipients = [...(collaborators ?? [])]
-  if (target) recipients.push(target.id)
-  const guard = manage ? await guardRecipients(env, a, project.id, id, recipients) : undefined
+  const guard = manage ? await guardRecipients(env, a, project.id, id, target, helpers) : undefined
   const batch = [
     current
       ? patch(env, a, 'task', id, args.expected_version, data, guard)

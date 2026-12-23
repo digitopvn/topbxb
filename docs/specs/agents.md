@@ -98,10 +98,13 @@ Use the `team-standup` prompt or call `reports_render` with `{"view":"standup","
 
 ## Start from a request
 
+When `whoami` returns `newcomer: true`, this person has not recorded a change in the organization yet. Answer the request, then offer the short welcome from the [packaged skill](../agents/topbxb/SKILL.md) once. The flag is a courtesy, never a permission. The `getting-started` prompt and `guide_find` with `{"query":"getting started"}` return the first steps this role can take. People can also open `/app#guide` for pictures of each page.
+
 Ask `whoami` for the active organization and use `guide_find` with a short phrase such as `{"query":"báo giá"}` or `{"query":"expenses"}`. It ranks workflows available to this user, with a write indicator for each step. Only perform the action the person requested. Read current values before changing a record and ask which record they mean if names collide.
 
 | Private prompt | Useful first answer |
 | --- | --- |
+| `getting-started` | The company, what the role allows and one useful first step. |
 | `daily-brief` | The next deadline, a blocker and the next action. |
 | `follow-up` | Up to three customer follow-ups, why they matter and what is missing. |
 | `weekly-plan` | Seven days of appointments and deadlines with conflicts highlighted. |

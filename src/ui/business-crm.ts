@@ -13,7 +13,7 @@ async function crmPage(root,top) {
  const body=group('dir-side'),strip=uiTabs(tabs,tab,key=>bParam({tab:key==='follow'?null:key,q:null,filter:null,segment:null,owner:null,source:null}),t('Mục chăm sóc khách hàng','Customer care sections'))
  root.append(strip);slShowTab(strip)
  if(['follow','segments'].includes(tab))root.append(group('dir-split',body,crmSide(ctx,tab)));else root.append(body)
- if(!data.items.length&&['follow','funnel'].includes(tab))return body.append(uiEmpty('crm',t('Chưa có khách nào để chăm sóc','No customers to follow up'),t('Thêm khách tiềm năng để lên kế hoạch liên hệ đầu tiên.','Add a lead to plan your first follow-up.'),dirLead()&&button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary')))
+ if(!data.items.length&&['follow','funnel'].includes(tab))return body.append(uiEmpty('crm',t('Chưa có khách nào để chăm sóc','No customers to follow up'),t('Thêm khách tiềm năng để lên kế hoạch liên hệ đầu tiên.','Add a lead to plan your first follow-up.'),dirLead()&&button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary'),helpLink()))
  if(tab==='follow')crmQueue(body,ctx,queue)
  else if(tab==='funnel')await crmFunnel(body,ctx)
  else if(tab==='segments')crmSegments(body,ctx)

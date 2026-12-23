@@ -89,7 +89,7 @@ function goalsPage({root,top,manage,month,selected,goals,strip}){
   })
   const shown=new Set(goals.filter(r=>r.kind==='objective').map(r=>r.ref)),loose=goals.filter(r=>r.kind!=='objective'&&!shown.has(r.objective_ref))
   if(loose.length)cards.push(uiCard('KPI',{right:pace(loose)},...loose.map(line)))
-  if(!cards.length)cards.push(uiEmpty('people',t('Chưa có mục tiêu tháng này','No goals this month'),t('Chọn một kết quả cụ thể, đo được để bắt đầu.','Start with one measurable outcome.')))
+  if(!cards.length)cards.push(uiEmpty('people',t('Chưa có mục tiêu tháng này','No goals this month'),t('Chọn một kết quả cụ thể, đo được để bắt đầu.','Start with one measurable outcome.'),helpLink()))
   const pending=manage?goals.filter(r=>r.pending!=null):[]
   const review=r=>{
     const sent=node('small',t('đang tải căn cứ…','loading evidence…')),quote=node('blockquote',null,'goal-quote');quote.hidden=true

@@ -81,6 +81,7 @@ function setWeekend(){
   },saveText,{hint:t('Áp dụng cho người phụ trách việc trong dự án. Giờ yên lặng vẫn giữ nguyên.','Applies to people with tasks in the project. Quiet hours still apply.')})
 }
 
+const remindLabel=()=>schedule?.schedule?t('Chỉnh lịch','Edit schedule'):t('Chọn giờ và bật','Choose times and turn on')
 function setReminders(){
   const {active,schedule:plan,destination:d}=schedule
   const toggle=uiToggle(active,t('Nhắc việc riêng','Private reminders'),()=>plan?change(toggle,'schedules_pause',{paused:active}):chooseSchedule())
@@ -89,7 +90,7 @@ function setReminders(){
     active?t('Đang bật cho ','On for ')+me.organization:plan?t('Đang tạm dừng','Paused'):t('Chưa bật','Off'),
     active?t('Mỗi tin đều ghi tên công ty','Every message names the company'):plan?t('Lịch và kênh nhận vẫn được giữ','Your schedule and channel are kept'):t('Nhận bản tin sáng và nhắc hạn trong tin riêng','Get a morning brief and deadline reminders privately')),toggle)
   const shown=plan||{brief_at:'08:30',quiet_start:'18:30',quiet_end:'08:00',weekends:0,timezone:vnZone}
-  const edit=button(plan?t('Chỉnh lịch','Edit schedule'):t('Chọn giờ và bật','Choose times and turn on'),chooseSchedule,plan?'':'primary')
+  const edit=button(remindLabel(),chooseSchedule,plan?'':'primary')
   edit.id='reminder-edit'
   const times=group('set-times',
     group('set-field',node('strong',t('Bản tin buổi sáng','Morning brief')),node('span',shown.brief_at,'set-value'),node('small',shown.weekends?t('Mỗi ngày','Every day'):t('Thứ Hai – Thứ Sáu','Monday – Friday'))),
@@ -102,11 +103,13 @@ function setReminders(){
     :d.preferred!==d.effective&&uiNote('amber',null,t('Bạn đã chọn ','You chose ')+channelLabel[d.preferred]+t(', đang tạm gửi qua ',', sending by ')+channelLabel[d.effective]+t(' đến khi kênh sẵn sàng.',' until it is ready.'))
   const weekend=manager&&enabled('projects')&&projects.length&&button(t('Ngày cuối tuần có sự kiện','Event on a weekend'),setWeekend)
   if(weekend){weekend.id='weekend-event';weekend.prepend(icon('calendar'));weekend.classList.add('with-icon')}
-  return uiCard(labels.schedules+t(' riêng',''),{},banner,times,group('set-tools',edit,weekend),
+  const card=uiCard(labels.schedules+t(' riêng',''),{},banner,times,group('set-tools',edit,weekend),
     group('set-field',node('strong',t('Nhận ở đâu','Where to receive them')),list),warning,
     node('small',t('Kênh riêng bạn tự kết nối không tự chuyển sang kênh khác khi lỗi. Việc có giờ được nhắc trong 2 giờ trước hạn và khi quá hạn.','A private channel you connected never switches to another one. Timed tasks are reminded within 2 hours of the deadline and once overdue.')),
     !personal&&node('small',t('Để thêm Discord, Telegram hoặc Zalo, nhắn riêng cho Dewee “Kết nối nhắc việc TOPBXB tại đây” rồi xác nhận.','To add Discord, Telegram or Zalo, send Dewee “Connect TOPBXB reminders here” in a direct message and confirm.')),
     unlink.length>0&&group('set-tools',...unlink))
+  card.id='set-reminders'
+  return card
 }
 
 function setDeliveries(){

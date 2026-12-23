@@ -28,7 +28,7 @@ function teamPage(top) {
   const p=params(),on=enabled('members'),grouped=enabled('teams'),manage=dirAdmin(),create=createAction('team')
   const inviting=on&&manage&&button('+ '+t('Mời thành viên','Invite teammate'),()=>invite(),'primary')
   uiHead(top,{text:[on&&t(members.length+' thành viên',members.length+(members.length===1?' member':' members')),grouped&&t(teams.length+' nhóm',teams.length+(teams.length===1?' team':' teams'))].filter(Boolean).join(' · ')})
-  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create))
+  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create,helpLink()))
   barAction(inviting||create)
   const chosen=grouped&&teams.find(r=>r.ref===p.get('team')),size=r=>members.filter(m=>m.teams.includes(r.name)).length
   const jobs=new Map();for(const r of projects)jobs.set(r.team_ref,(jobs.get(r.team_ref)||0)+1)
@@ -57,6 +57,7 @@ function teamPage(top) {
     table.classList.add('team-table');body.append(table)
   }else body.append(uiNote('blue',t('Thành viên đang tạm dừng','Members are paused'),t('Danh sách thành viên sẽ trở lại khi quản trị viên bật lại.','The member list returns when an administrator enables it.')),...(tools?[group('ui-actions',tools)]:[]))
   const roleCard=uiCard(t('Vai trò làm được gì','What each role can do'),{},...Object.keys(roles).map(key=>{const line=node('p',null,'team-role');line.append(node('b',roles[key]),' · '+teamRoleHelp[key]);return line}),node('small',t('Không ai tự đổi vai trò hay gỡ chính mình.','Nobody can change or remove their own membership.')))
+  roleCard.id='team-roles'
   const lower=group('team-lower',roleCard);body.append(lower)
   if(on&&manage)teamInvites(lower)
   main.append(group(side?'team-layout':'',side,body))

@@ -105,6 +105,8 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
     if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
     if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code,field})
+    // The person saving may act here, but the colleague they chose may not. Say so beside that choice.
+    if(['FORBIDDEN','NOT_FOUND'].includes(e.code)&&Array.isArray(e.details)&&e.details[0]?.field&&e.message)throw Object.assign(Error(e.message),{code:e.code,field:e.details[0].field,http:response.status})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
     // Conflicts also cover closed periods and repeated numbers, which only the service can explain.
     throw Object.assign(Error(e.code==='VERSION_CONFLICT'&&e.message||messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code,http:response.status})
@@ -215,6 +217,7 @@ async function refreshWorkspace() {
     byId('nav-sales').hidden=!manager||!active('sales')
     byId('nav-finance').hidden=!admin||!active('finance')
     byId('nav-people').hidden=!(active('attendance')||active('payroll')||active('goals'))
+    byId('nav-guide').hidden=false
     ready=true
     // A reload replaces the control in use. The same one takes focus again.
     const held=main.contains(document.activeElement)&&document.activeElement.id
@@ -266,7 +269,7 @@ async function refreshWorkspace() {
 }
 function syncBarDate(){
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
-  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+  byId('bar-date').replaceChildren(today,node('span',' · '+t('Giờ Việt Nam','Vietnam time'),'date-zone'))
 }
 // A link to a paused or restricted area explains itself instead of opening another page.
 function renderUnavailable(key){
@@ -311,7 +314,7 @@ function render() {
   const label=byId('nav-'+view).textContent.trim()
   document.title=label+' · TOPBXB'
   const businessRoutes=['calendar','crm','sales','finance','people']
-  const more=businessRoutes.includes(view)||view==='settings'
+  const more=businessRoutes.includes(view)||['settings','guide'].includes(view)
   byId('more-trigger').classList.toggle('here',more)
   byId('more-trigger').setAttribute('aria-label',byId('more-trigger').textContent.trim()+(more?' · '+label:''))
   main.dataset.view=view
@@ -325,7 +328,9 @@ function render() {
   main.append(top)
   if(view==='work')workView(top)
   else if(view==='settings')settingsView()
+  else if(view==='guide')guideView(top)
   else if(businessRoutes.includes(view))businessView(view,top)
   else directory(view,top)
+  helpRendered()
 }
 `

@@ -140,7 +140,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
         target?.scrollIntoView({block:'nearest'})
       }
     } catch(err) {
-      const control=err.field&&editor.elements.namedItem(err.field)
+      const control=err.control||err.field&&editor.elements.namedItem(err.field)
       if(control?.closest&&reveal(control))markField(control,err.message)
       else{
         explain(byId('problem'),err)

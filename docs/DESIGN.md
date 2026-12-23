@@ -33,8 +33,16 @@ Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line w
 - The page HTML carries the shell, the person’s name, company, role and permitted destinations. [The renderer](../src/ui/index.ts) serves the script and styles from `/assets/<version>/`, so a return visit downloads only the shell. A page left open during a release receives the current files without a long cache.
 - Lists that have not arrived never appear as empty. Load everything a page shows before revealing it. A slow optional source waits at most half a second. Nothing may push content the person is already reading.
 - Build a spoken name from the visible text with `uiNamed`, then add context after it. Someone who uses their voice says what they see.
-- A table with more than five columns becomes cards when its container is narrow. A card hides cells that hold no value.
+- A table becomes cards when its columns need more room than its container has. A card hides cells that hold no value.
 - On a phone, put the first record within the first screen where possible. Keep rarely used actions short and beside the heading.
+
+## First steps and guide
+
+- Nothing opens by itself. A new person sees the first steps on Today and decides what to press. Someone who already works here never sees them, unless the company still lacks a team, a project or an assigned task. The rules live in [`startPlan` and `startMode`](../src/ui/help.ts).
+- A step is done when the real data says so, never because a button was pressed. A step that must wait names what comes first. Hiding the list is final on Today, and the Guide keeps it.
+- The tour lights up controls that are on the page for this person. A missing control is skipped. Never describe a button that someone cannot see, and never change data during a tour. The light follows its control when the page moves, so start a tour only after the page change has settled.
+- [Guide topics](../src/ui/guide-topics.ts) follow the navigation, role and paused features. Pictures are built from the shared kit, so they follow the theme and language. They use invented names and say so. When a label changes in the product, change it in the topic as well.
+- Progress through the guide stays in this browser, separately for each person and company. The guide works when storage is blocked.
 
 ## Today and quick find
 

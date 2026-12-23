@@ -16,7 +16,7 @@ function dirHash(view,update={}) {
 }
 // A record keeps the filters of its list in the URL, so the way back restores the same results.
 function dirCrumb(top,view,name) {
-  const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort'].map(key=>[key,null]))
+  const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort','topic'].map(key=>[key,null]))
   const label=byId('nav-'+view).querySelector('span').textContent,href=dirHash(view,clear)
   dirTrail(label,href,name)
   const small=link(label,href);small.className='dir-back';small.prepend(icon('prev'));top.before(small)
@@ -100,7 +100,7 @@ function dirProjects(top) {
     const paused=!enabled('teams')&&dirAdmin()
     const next=paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
     main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
-      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next))
+      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next,helpLink()))
     const old=dirArchiveLink('projects');if(old)main.append(old)
     return
   }

@@ -1,4 +1,4 @@
-// Navigation and appearance stay local to the current page. No user or workspace data is persisted.
+// Navigation and appearance stay local to the current page. No workspace data is persisted.
 export const shell = String.raw`
 const compactNav=matchMedia('(max-width:880px)')
 const moreButton=byId('more-trigger'), accountButton=byId('account-link'), profile=byId('account-panel')
@@ -72,7 +72,7 @@ function appearanceControls(){
 function buildMoreSheet(){
   const sheet=byId('nav-more-list')
   const about={calendar:t('Lịch hẹn và nội dung','Appointments and content'),crm:t('Hẹn gọi lại, lịch sử','Follow-ups and history'),sales:t('Cơ hội, báo giá, đơn hàng','Deals, quotes and orders'),
-    finance:t('Thu chi, hóa đơn','Cash and invoices'),people:t('Chấm công, mục tiêu','Attendance and goals'),settings:t('Tính năng, nhắc việc','Features and reminders')}
+    finance:t('Thu chi, hóa đơn','Cash and invoices'),people:t('Chấm công, mục tiêu','Attendance and goals'),settings:t('Tính năng, nhắc việc','Features and reminders'),guide:t('Cách dùng từng trang, có hình và nút làm thử','How each page works, with pictures')}
   for(const [key,text] of Object.entries(about))byId('nav-'+key).dataset.about=text
   const shut=button('',()=>closePanels(true))
   shut.append(icon('close'));shut.setAttribute('aria-label',t('Đóng','Close'))

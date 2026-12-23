@@ -153,7 +153,7 @@ function dayTabs(routes,active){
 }
 function dayEmpty(){
   const action=createAction('work'),step=projects.length?2:teams.length?1:0
-  if(!action)return uiEmpty('work',t('Chưa có công việc','No tasks yet'),t('Việc được giao cho bạn sẽ hiện ở đây.','Your assignments will appear here.'))
+  if(!action)return uiEmpty('work',t('Chưa có công việc','No tasks yet'),t('Việc được giao cho bạn sẽ hiện ở đây.','Your assignments will appear here.'),helpLink())
   const [title,text]=[
     [t('Lập nhóm cùng làm việc','Create a team to get started'),t('Mỗi dự án thuộc về một nhóm. Tạo nhóm rồi thêm người cùng làm.','Every project belongs to a team. Create one, then add the people you work with.')],
     [t('Tạo dự án cho nhóm','Give your team a project'),t('Chọn mẫu Sự kiện hoặc Mạng xã hội để có sẵn việc, rồi giao cho từng người.','Start from the Event or Social media template to get ready-made tasks, then assign them.')],
@@ -161,7 +161,7 @@ function dayEmpty(){
   ][step]
   const ask=typeof deweeOpen==='function'&&button('',()=>deweeOpen(title))
   if(ask)ask.append(icon('spark'),node('span',t('Nhờ Dewee tạo','Ask Dewee')))
-  const card=uiEmpty(['team','projects','work'][step],title,text,action,ask)
+  const card=uiEmpty(['team','projects','work'][step],title,text,action,ask,helpLink())
   card.querySelector('.ui-actions').before(uiSteps([t('Nhóm','Team'),t('Dự án','Project'),t('Công việc','Task')],step))
   return card
 }
@@ -183,8 +183,12 @@ function workView(top){
   top.firstChild.prepend(date)
   if(!enabled('projects')||!enabled('tasks')||!tasks.length){
     uiHead(top,{title:dayGreeting()})
+    const start=startCard()
     if(tabs)main.append(tabs)
-    main.append(!enabled('projects')||!enabled('tasks')?dayPaused():dayEmpty())
+    if(start)main.append(start)
+    // The first steps already offer the next action, so the empty page does not repeat it.
+    if(!enabled('projects')||!enabled('tasks'))main.append(dayPaused())
+    else if(!start||!createAction('work'))main.append(dayEmpty())
     return
   }
   barAction(createAction('work'))
@@ -228,7 +232,9 @@ function workView(top){
   if(mode==='list'){
     uiHead(top,{title:dayGreeting(),text:daySentence()})
     const side=group('day-side',enabled('projects')&&dayProjects(),dayCallbacks(n=>{if(top.isConnected)uiHead(top,{text:daySentence(n)})}))
-    root.append(group('day-glance',group('day-lead',top,dayHero()),dayAgenda()),dayAttention())
+    const start=startCard()
+    if(start)root.append(top,start,group('day-glance',group('day-lead',dayHero()),dayAgenda()),dayAttention())
+    else root.append(group('day-glance',group('day-lead',top,dayHero()),dayAgenda()),dayAttention())
     if(tabs)root.append(tabs)
     const card=uiCard(labels.tasks,{flush:true,right:switcher},tools,strip,result)
     card.firstChild.firstChild.after(count)

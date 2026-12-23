@@ -42,7 +42,7 @@ function dirCustomers(top) {
   const csv=csvButton('customers')
   uiHead(top,{text:customers.length&&t(customers.length+' khách hàng',customers.length+(customers.length===1?' customer':' customers')),actions:[csv]})
   if(!customers.length){
-    main.append(uiEmpty('customers',t('Chưa có khách hàng','No customers yet'),action?t('Thêm khách đầu tiên để ghi bước tiếp theo và gắn dự án.','Add your first customer to plan a next step and link projects.'):t('Khách hàng bạn phụ trách hoặc được chia sẻ sẽ hiện ở đây.','Customers you own or that are shared with you appear here.'),action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')))
+    main.append(uiEmpty('customers',t('Chưa có khách hàng','No customers yet'),action?t('Thêm khách đầu tiên để ghi bước tiếp theo và gắn dự án.','Add your first customer to plan a next step and link projects.'):t('Khách hàng bạn phụ trách hoặc được chia sẻ sẽ hiện ở đây.','Customers you own or that are shared with you appear here.'),action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work'),helpLink()))
     const old=dirArchiveLink('customers');if(old)main.append(old)
     return
   }

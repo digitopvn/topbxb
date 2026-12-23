@@ -9,7 +9,7 @@ const paths = [
     'day',
     'Việc hôm nay',
     'My day',
-    'deadline hạn chót hạn việc nhắc lịch nhắc nhở công việc progress schedule',
+    'deadline hạn chót hạn việc giao việc nhắc lịch nhắc nhở công việc assign progress schedule',
     'my_day tasks_find tasks_get tasks_create tasks_update tasks_complete tasks_reopen schedules_list',
   ],
   [
@@ -79,7 +79,7 @@ const paths = [
     'sales',
     'Báo giá và bán hàng',
     'Sales and quotes',
-    'deal báo giá hợp đồng đơn hàng sản phẩm voucher',
+    'deal quote contract order product báo giá hợp đồng đơn hàng sản phẩm voucher',
     'sales_summary sales_get products_create products_update vouchers_create loyalty_tiers_create documents_create documents_update deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
   ],
   [
@@ -135,8 +135,15 @@ const paths = [
     'members',
     'Thành viên và quyền truy cập',
     'Members and access',
-    'mời invite người mới onboarding nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
+    'mời invite người mới nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
     'teams_list teams_create teams_update teams_set_member members_find members_invites members_invite members_cancel_invite members_set_role members_reassign members_deactivate access_inspect access_grant access_revoke',
+  ],
+  [
+    'start',
+    'Bắt đầu cho người mới',
+    'Getting started',
+    'người mới bắt đầu làm quen onboarding hướng dẫn sử dụng tutorial welcome',
+    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite teams_set_member projects_create tasks_create',
   ],
   [
     'archive',
@@ -159,25 +166,47 @@ const queueReads = new Map([
   ['customers', 'account_followups'],
   ['content', 'briefs_queue'],
 ])
+// Newcomers use everyday words, so only whole phrases lead here. “Mời người mới” asks for an invitation instead.
+const starting =
+  /(?<!(moi|them) )nguoi moi|bat dau|lam quen|onboarding|huong dan su dung|getting started|get started|first (steps?|day)|new here|tutorial|^(help|tro giup|huong dan|how to use|cach dung|cach su dung)( topbxb)?$/g
+// People who say this about themselves need the first steps, whatever else they mention.
+const newHere = /first day|ngay dau( tien| di lam)|lam quen|new here|(toi|minh|em|i am|i m) (la |a )?(nguoi )?(moi|new)\b/
+const filler = new Set(
+  'toi minh em la cho voi ve cua trong tu dau nhu the nao gi giup hay topbxb with for me my the to in on of about from do is am at this and please help'.split(' '),
+)
+const workplace = /\b(o|tai|voi|vao|trong|cua|at|this|the|my) (cong ty|company)\b/g
+// One Vietnamese syllable means little without its neighbour: “dùng” is not “nội dung”.
+const syllable = /^(ngh?|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
-  const terms = normalize(input.query ?? '')
-    .split(/[^a-z0-9_]+/)
-    .filter((x) => x.length > 1)
+  const asked = normalize(input.query ?? '').trim()
+  // “Cách dùng voucher” asks about vouchers. The words of the question would match other workflows.
+  const topic = asked.replace(/\b(cach dung|cach|lam sao|lam the nao|how (do i|to))\b/g, ' ').trim()
+  const split = (text: string) => text.split(/[^a-z0-9_]+/).filter((x) => x.length > 1)
+  const begins = asked.search(starting) >= 0
+  // “Bắt đầu dự án mới” is about a project. What is left after the phrase decides.
+  const rest = begins ? split(topic.replace(starting, ' ').replace(workplace, ' ')).filter((x) => !filler.has(x)) : []
+  const terms = rest.length ? rest : split(topic || asked)
   const ranked = paths
     .map(([key, vi, en, tags, names]) => {
       const steps = names
         .split(' ')
         .filter((n) => allowed.has(n))
         .map((name) => ({ name, write: !!allowed.get(name)!.write }))
-      const words = new Set(
-        normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).split(/[^a-z0-9]+/),
-      )
-      const rank = terms.reduce(
-        (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
+      const text = normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).replace(/[^a-z0-9]+/g, ' ')
+      const words = new Set(text.split(' '))
+      const pair = (x: string, i: number) => ` ${text} `.includes(` ${x} ${terms[i + 1]} `)
+      const matched = terms.reduce(
+        (s, x, i) =>
+          s +
+          Number(words.has(x)) +
+          (pair(x, i) ? 0.5 : 0) +
+          (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
+      const named = terms.some((x, i) => pair(x, i) || (words.has(x) && !syllable.test(x)))
+      const rank = key === 'start' ? Number(begins) : matched
       const queue = queueReads.get(key)
       const hint =
         queue && allowed.has(queue)
@@ -186,20 +215,26 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
             ? { name: 'reports_render', arguments: { view: 'standup' } }
             : key === 'reply' && allowed.has('deliveries_status')
               ? { name: 'deliveries_status', arguments: { include_task: true } }
-              : undefined
-      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
+              : key === 'start' && allowed.has('my_day')
+                ? { name: 'my_day', arguments: {} }
+                : undefined
+      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank, named }
     })
     .filter((r) => r.steps.length)
+  // First steps lead unless the rest of the request names another workflow.
+  const first = ranked.find((r) => r.key === 'start')
+  if (first && begins && (newHere.test(asked) || !rest.length || !ranked.some((r) => r !== first && r.named)))
+    first.rank = Infinity
   const items = ranked
     .filter(
       (r) =>
         (!terms.length || r.rank > 0) &&
-        (!['standup', 'reply', 'handoff'].includes(r.key) || (terms.length && r.suggested_read)),
+        (!['standup', 'reply', 'handoff', 'start'].includes(r.key) || (terms.length && r.suggested_read)),
     )
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)
   return {
-    items: items.map(({ rank, ...item }) => item),
+    items: items.map(({ rank, named, ...item }) => item),
     // An unknown phrase still shows what this person can ask for.
     ...(items.length ? {} : { available: ranked.map(({ key, title }) => ({ key, title })) }),
     summary: items.length
