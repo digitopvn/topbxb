@@ -58,6 +58,7 @@ export function page(c: AuthContext, title: string, body: Markup, script?: strin
           <meta property="og:title" content="${title} · TOPBXB" />
           <meta property="og:description" content="${about}" />
           ${raw(headIcons(language(c) === 'vi'))}
+          <link rel="alternate" type="text/plain" href="/llms.txt" title="For AI agents" />
           <title>${title} · TOPBXB</title>
           <style>
             ${raw(hostedStyles)}

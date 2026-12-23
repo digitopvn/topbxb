@@ -40,6 +40,12 @@ export const manifest = (vi: boolean) => ({
   ],
 })
 
+// MCP clients show the mark beside the server name.
+export const iconLinks = (site: string) => [
+  { src: `${site}/icons/${version}/icon-192.png`, mimeType: 'image/png', sizes: ['192x192'] },
+  { src: `${site}/icons/${version}/icon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] },
+]
+
 // The same head tags on the workspace and on every hosted page.
 export const headIcons = (vi: boolean) => `<link rel="icon" href="/icons/${version}/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icons/${version}/icon-180.png"><link rel="manifest" href="/app.webmanifest?lang=${vi ? 'vi' : 'en'}">

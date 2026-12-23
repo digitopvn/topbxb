@@ -5,7 +5,7 @@ import { authRoutes } from './auth/index.js'
 import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
 import { visibleWorkRevision } from './work/access.js'
-import { available, definition, invoke, problem } from './catalog.js'
+import { available, definition, failure, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
 import { assetFile, workspace, type Start } from './ui/index.js'
@@ -56,7 +56,7 @@ app.onError((e, c) => {
   if (err.status >= 500)
     console.error(JSON.stringify({ trace: c.get('trace'), type: e.name, code: err.code }))
   return c.json(
-    { error: { code: err.code, message: err.message, details: err.details }, trace_id: c.get('trace') },
+    { error: failure(err), trace_id: c.get('trace') },
     err.status as 400,
   )
 })
@@ -70,18 +70,26 @@ app.get('/robots.txt', (c) =>
 )
 app.get('/llms.txt', (c) => {
   const base = new URL(c.env.PUBLIC_URL).origin
+  const docs = 'https://github.com/digitopvn/topbxb/blob/main/docs/specs/'
   return c.text(
     [
       '# TOPBXB',
       '',
-      '> Private team workspace. Authenticate individually before reading or changing organization data.',
+      '> Private workspace for one team’s tasks, customers, calendar, sales, internal finance and private reminders. Authenticate individually before reading or changing organization data. Nothing about an organization is public.',
       '',
-      '## Getting started',
-      '- [Agent guide](' + base + '/skills/topbxb/SKILL.md)',
-      '- [MCP resource metadata](' + base + '/.well-known/oauth-protected-resource/mcp)',
-      '- [Client setup](https://github.com/digitopvn/topbxb/blob/main/docs/specs/agents.md)',
+      'Use ' + base + '/mcp with Streamable HTTP and personal OAuth. Call whoami and guide_find after login. Every error names its code and usually a next_step. Vietnamese and English are supported through Accept-Language.',
       '',
-      'Use ' + base + '/mcp with Streamable HTTP. Call whoami and guide_find after login.',
+      '## Connect',
+      '- [MCP resource metadata](' + base + '/.well-known/oauth-protected-resource/mcp): where OAuth starts',
+      '- [Client setup](' + docs + 'agents.md): connect one person to one organization',
+      '- [Sign-in and permissions](' + docs + 'auth.md): grants, scopes and how to disconnect',
+      '',
+      '## Work',
+      '- [Agent guide](' + base + '/skills/topbxb/SKILL.md): the first call for each request, safe writes and reminders',
+      '- [Automation](' + docs + 'automation.md): reminders, CSV files and events',
+      '',
+      '## For people',
+      '- [Open the workspace](' + base + '/app): sign in with the invited email',
     ].join('\n'),
   )
 })
@@ -136,7 +144,10 @@ for (const path of ['/v1/*', '/mcp', '/app'])
           audience +
           '"',
       )
-      return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
+      return c.json(
+        { error: failure(new AppError('SIGN_IN_REQUIRED', 'Sign in to TOPBXB.', 401)), trace_id: c.get('trace') },
+        401,
+      )
     }
     if (
       !interactive &&

@@ -231,6 +231,30 @@ export async function invoke(
   if (dry === true) return { valid: true, executed: false }
   return execute(env, a, name, t, input, key ?? idempotency_key, dry === 'receipt')
 }
+// What to do after each refusal, so an agent never guesses, repeats a write blindly or tries another person's access.
+const recovery: Record<string, string> = {
+  SIGN_IN_REQUIRED: 'Complete OAuth as the person making the request, then retry.',
+  FORBIDDEN: 'Call whoami to see the current role and scopes. Tell the person who can help. Do not retry through another account.',
+  FEATURE_DISABLED: 'An administrator paused this feature. Say so and do not retry. features_list shows what is available.',
+  NOT_FOUND: 'For an unknown tool, refresh the tool list. Otherwise find the record again by name with a read tool. It may be archived or outside this person’s access.',
+  AMBIGUOUS_MATCH: 'Ask the person to choose using the names in details, then retry with that reference.',
+  INVALID_INPUT: 'Correct the fields named in the message or in details against the tool’s input schema, then retry.',
+  INVALID_CURSOR: 'Start again from the first page without a cursor.',
+  VERSION_CONFLICT:
+    'Nothing was saved. Read the message and the current record, keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
+  STALE_PREVIEW: 'Nothing was applied. Request a fresh preview and confirm it with the person.',
+  IDEMPOTENCY_CONFLICT: 'This idempotency_key already belongs to a different request. Use a new key for the new change.',
+  HANDOFF_REQUIRED: 'Reassign the person’s open work and customers with members_reassign first.',
+  DELIVERY_UNKNOWN: 'Do not send again. Ask the recipient or check the delivery record first.',
+  INTERNAL_ERROR:
+    'Read the record before retrying a write, then reuse the same idempotency_key. Share trace_id privately with support if it repeats.',
+}
+export const failure = ({ code, message, details }: AppError) => ({
+  code,
+  message,
+  details,
+  ...(recovery[code] && { next_step: recovery[code] }),
+})
 export function problem(err: unknown) {
   return err instanceof AppError
     ? err

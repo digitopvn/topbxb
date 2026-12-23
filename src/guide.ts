@@ -10,7 +10,7 @@ const paths = [
     'Việc hôm nay',
     'My day',
     'deadline hạn việc nhắc lịch nhắc nhở công việc progress schedule',
-    'my_day tasks_find tasks_get tasks_update schedules_list',
+    'my_day tasks_find tasks_get tasks_create tasks_update tasks_complete tasks_reopen schedules_list',
   ],
   [
     'standup',
@@ -38,28 +38,28 @@ const paths = [
     'Nhắc việc riêng',
     'Private reminders',
     'reminder nhắc việc nhắc lịch schedule email dewee zalo discord telegram pause snooze delivery',
-    'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze deliveries_status reminders_unlink delivery_targets_set',
+    'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze schedules_workday deliveries_status reminders_unlink delivery_targets_set',
   ],
   [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',
     'account client followup lead cơ hội khách tiềm năng chăm sóc liên hệ follow up crm',
-    'account_followups crm_overview customers_find leads_create crm_update crm_history',
+    'account_followups crm_overview customers_find customers_get customers_create customers_update customers_add_contact leads_create crm_update crm_history',
   ],
   [
     'quality',
     'Hồ sơ khách hàng',
     'Customer records',
     'gộp trùng lặp dữ liệu tập đoàn phân khúc custom fields segment duplicate relationship',
-    'customers_duplicates customers_tree customers_relate segments_create fields_create customers_consolidate',
+    'customers_duplicates customers_tree customers_relate relations_list relations_link relations_unlink segments_create fields_create customers_consolidate',
   ],
   [
     'projects',
     'Quản lý dự án',
     'Project planning',
     'kanban gantt timeline project team dự án thành viên nhóm tiến độ',
-    'teams_list members_find projects_list projects_create tasks_create reports_render',
+    'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render projects_activity',
   ],
   [
     'calendar',
@@ -80,7 +80,7 @@ const paths = [
     'Báo giá và bán hàng',
     'Sales and quotes',
     'deal báo giá hợp đồng đơn hàng sản phẩm voucher',
-    'sales_summary sales_get products_create deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
+    'sales_summary sales_get products_create products_update vouchers_create loyalty_tiers_create documents_create documents_update deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
   ],
   [
     'service',
@@ -93,15 +93,15 @@ const paths = [
     'cash',
     'Thu chi và công nợ',
     'Cash and invoices',
-    'kế toán accounting receivable payable balance balances debt invoice công nợ phải thu phải trả chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu',
-    'finance_due finance_report finance_list invoices_create cash_record invoices_void',
+    'kế toán accounting receivable payable balance balances debt invoice công nợ phải thu phải trả chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu chốt tháng khóa sổ hạn mức close period limit',
+    'finance_due finance_report finance_list invoices_create cash_record invoices_void finance_policy_set finance_period_set',
   ],
   [
     'budget',
     'Ngân sách và mua hàng',
     'Budgets and purchasing',
     'ngân sách vendor nhà cung cấp mua đối tác',
-    'finance_report finance_list cost_centers_create budgets_set vendors_create purchases_create purchases_update',
+    'finance_report finance_list cost_centers_create budgets_set vendors_create vendors_update purchases_create purchases_update',
   ],
   [
     'time',
@@ -129,7 +129,28 @@ const paths = [
     'Tệp và dữ liệu',
     'Files and data',
     'tài liệu file excel csv tải lên xuất nhập',
-    'files_list files_open files_prepare_upload files_finalize imports_template imports_preview imports_apply jobs_get exports_create',
+    'files_list files_open files_prepare_upload files_finalize files_link imports_template imports_preview imports_apply jobs_get jobs_cancel exports_create',
+  ],
+  [
+    'members',
+    'Thành viên và quyền truy cập',
+    'Members and access',
+    'mời invite người mới onboarding nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
+    'teams_list teams_create teams_update teams_set_member members_find members_invites members_invite members_cancel_invite members_set_role members_reassign members_deactivate access_inspect access_grant access_revoke',
+  ],
+  [
+    'archive',
+    'Lưu trữ và khôi phục',
+    'Archive and restore',
+    'lưu trữ khôi phục xóa nhầm delete undo restore archived',
+    'customers_archive customers_restore projects_archive projects_restore tasks_archive tasks_restore teams_archive teams_restore sales_archive sales_restore',
+  ],
+  [
+    'settings',
+    'Tính năng và kết nối',
+    'Features and connections',
+    'công ty đổi tên company organization cài đặt bật tắt tạm dừng feature ứng dụng kết nối connection oauth nhật ký audit settings',
+    'whoami organizations_create organizations_update features_list features_set connections_list connections_revoke activity_list events_poll',
   ],
 ]
 const queueReads = new Map([
@@ -144,7 +165,7 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
   const terms = normalize(input.query ?? '')
     .split(/[^a-z0-9_]+/)
     .filter((x) => x.length > 1)
-  const items = paths
+  const ranked = paths
     .map(([key, vi, en, tags, names]) => {
       const steps = names
         .split(' ')
@@ -168,9 +189,10 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
               : undefined
       return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
     })
+    .filter((r) => r.steps.length)
+  const items = ranked
     .filter(
       (r) =>
-        r.steps.length &&
         (!terms.length || r.rank > 0) &&
         (!['standup', 'reply', 'handoff'].includes(r.key) || (terms.length && r.suggested_read)),
     )
@@ -178,6 +200,8 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
     .slice(0, input.limit)
   return {
     items: items.map(({ rank, ...item }) => item),
+    // An unknown phrase still shows what this person can ask for.
+    ...(items.length ? {} : { available: ranked.map(({ key, title }) => ({ key, title })) }),
     summary: items.length
       ? local(
           a,
@@ -186,8 +210,8 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
         )
       : local(
           a,
-          'Try a shorter keyword or check your access in whoami.',
-          'Thử một từ khóa ngắn hơn hoặc xem quyền của bạn qua whoami.',
+          'Nothing matched. Search again with a title from available, or check your access in whoami.',
+          'Chưa có mục phù hợp. Tìm lại bằng một tên trong available hoặc xem quyền của bạn qua whoami.',
         ),
   }
 }
