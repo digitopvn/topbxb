@@ -247,7 +247,7 @@ export const kitStyles = String.raw`
 .ui-avatar:not([style*=tint]){color:var(--muted)}
 .ui-person{display:flex;align-items:center;gap:var(--s2);min-width:0;font-size:.8125rem}
 .ui-person>span:last-child{min-width:0;overflow-wrap:anywhere}
-.ui-chip{display:inline-flex;align-items:center;gap:6px;width:fit-content;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--muted);
+.ui-chip{display:inline-flex;align-items:center;gap:6px;width:fit-content;min-width:0;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--muted);
   font-size:.7813rem;font-weight:600;line-height:1.45;white-space:nowrap}
 .ui-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ui-chip i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
@@ -282,7 +282,7 @@ export const kitStyles = String.raw`
 .ui-metric{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);box-shadow:var(--shadow);font-weight:400}
 .ui-metric>span{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .ui-metric>strong{font-size:clamp(1.25rem,1.9vw,1.75rem);font-weight:800;line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}
-.ui-metric>small{font-size:.7813rem}
+.ui-metric>small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;overflow-wrap:anywhere;font-size:.7813rem}
 .ui-metric.red>strong{color:var(--danger)}.ui-metric.amber>strong{color:var(--warning)}.ui-metric.green>strong{color:var(--accent)}
 .ui-metric[aria-pressed=true]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 .5px var(--accent)}
 .ui-metric.red[aria-pressed=true]{border-color:var(--danger);background:var(--dangersoft)}.ui-metric.amber[aria-pressed=true]{border-color:var(--warning);background:var(--warnsoft)}
@@ -372,6 +372,7 @@ export const kitStyles = String.raw`
  .ui-seg button{min-height:44px}
 }
 @media(pointer:coarse){
+ .ui-grip{min-width:var(--hit);min-height:var(--hit)}
  .ui-seg button,.ui-td button:not(.ui-row-open,.ui-toggle){min-height:var(--hit)}
  .ui-menu>summary{width:var(--hit);height:var(--hit)}.ui-card-right a{min-height:var(--hit)}
 }

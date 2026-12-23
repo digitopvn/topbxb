@@ -14,7 +14,7 @@ A team member should recognize their organization, see today's next action and u
 
 The [shared styles](../src/ui/styles.ts) own the colour pairs, spacing scale, 44 px targets, green actions and neutral canvas. Type is Be Vietnam Pro, served from the same origin by [the font module](../src/ui/fonts.ts) so a private page contacts no third party. Build pages from the [shared kit](../src/ui/kit.ts): cards, tabs, chips, metrics, tables that become cards on a phone, boards with a keyboard path, notes and empty states. Use the [business components](../src/ui/business.ts) for rows, summaries, filters and detail forms. Reserve amber for attention and overdue work, red for errors, danger and blocked work, and blue for handoffs and information. Always include a written status. Rely on size and alignment before adding another panel. Put the page’s one primary action in the top bar; it becomes a floating button on a phone. Open long edits in a side panel that keeps the page in view, warn before discarding unsaved changes and accept Ctrl or Cmd + Enter to save. Offer Light, Dark and System from the account menu. System follows the device preference and the selected mode stays in the current browser.
 
-Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line wrapping and handle long names. Format money in VND. Label the time zone where it affects what someone enters. Check dark mode, reduced motion and visible keyboard focus using the [review checklist](REVIEW.md).
+Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line wrapping and handle long names. Format money in VND. Write every date with `dateText` in [the business module](../src/ui/business.ts): `23/12` in Vietnamese and `23 Dec` in English, with a weekday where it helps and the year only when it is not this year. Explain a page in one or two short sentences. Label the time zone where it affects what someone enters. Check dark mode, reduced motion and visible keyboard focus using the [review checklist](REVIEW.md).
 
 ## Changes and recovery
 
@@ -23,7 +23,18 @@ Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line w
 - When the answer to a save is lost, say that the outcome is unknown. Never say that nothing was saved.
 - A dialog opened over a draft returns to that draft. After a decision, keep the record open and move focus to the next available action or the heading.
 - Write an item’s type and status as text, never by colour alone. Collapse three or more overlapping calendar items into a list.
+- When the connection drops, keep the loaded page, say how old it is and offer a retry. Refresh by itself once the connection returns. Refused access clears the page.
+- Explain an invalid field beside it in the page language and move focus there. Never rely on the browser’s own message.
+- An unknown address says so and offers a way back. Signing in again returns to the page that was open, without its search text.
 - Hosted sign-in pages work without scripts. A script there only adds convenience and uses a per-response nonce.
+
+## First paint and names
+
+- The page HTML carries the shell, the person’s name, company, role and permitted destinations. [The renderer](../src/ui/index.ts) serves the script and styles from `/assets/<version>/`, so a return visit downloads only the shell. A page left open during a release receives the current files without a long cache.
+- Load everything a page shows before revealing it. A slow optional source waits at most half a second. Nothing may push content the person is already reading.
+- Build a spoken name from the visible text with `uiNamed`, then add context after it. Someone who uses their voice says what they see.
+- A table with more than five columns becomes cards when its container is narrow. A card hides cells that hold no value.
+- On a phone, put the first record within the first screen where possible. Keep rarely used actions short and beside the heading.
 
 ## Today and quick find
 

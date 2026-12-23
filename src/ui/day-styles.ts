@@ -68,7 +68,7 @@ export const dayStyles = String.raw`
 .day-chip.clear{margin-left:auto;background:var(--soft);color:var(--accent)}
 .day-chip.clear.red{background:var(--dangersoft);color:var(--danger)}.day-chip.clear.amber{background:var(--warnsoft);color:var(--warning)}
 .day-pick{position:relative}.day-pick>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.day-pick:focus-within{outline:3px solid var(--focus)}
-.day-pick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;font-size:1rem;cursor:pointer}
+.day-pick select{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);min-height:0;padding:0;border:0;opacity:0;font-size:1rem;cursor:pointer}
 .day-pick option{background:var(--paper);color:var(--ink)}
 .ui-card>.day-strip:not(:empty){padding:0 18px 14px}.day-strip:empty{display:none}
 .day-week{display:grid;grid-template-columns:var(--hit) repeat(7,minmax(38px,1fr)) var(--hit);align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}

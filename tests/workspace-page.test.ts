@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { app } from '../src/app.js'
 import { available, failure, invoke } from '../src/catalog.js'
 import { guide } from '../src/guide.js'
 import { AppError } from '../src/shared.js'
+import { skill } from '../src/skill.js'
 import { toolTitles } from '../src/tool-titles.js'
 import { business } from '../src/ui/business.js'
 import { workspace } from '../src/ui/index.js'
@@ -94,6 +96,10 @@ test('Every operation has a title and a place in the guide, and an unknown phras
   assert.ok(!lost.available.some((item: { key: string }) => item.key === 'cash'))
   const people = (await invoke(env, owner, 'guide_find', { query: 'mời người mới' })) as any
   assert.equal(people.items[0].key, 'members')
+})
+
+test('The published skill is the one agents receive', () => {
+  assert.equal(readFileSync(new URL('../docs/agents/topbxb/SKILL.md', import.meta.url), 'utf8'), skill)
 })
 
 test('A refusal says what to do next and never invents a step', () => {

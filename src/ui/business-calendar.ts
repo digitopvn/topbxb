@@ -139,7 +139,7 @@ function calGrid(days,today,items,create){
     for(const crowd of crowds.values()){
       const top=Math.min(...crowd.map(s=>s.top)),height=(Math.max(...crowd.map(s=>s.bottom))-top)/60*calHour-2
       const more=button('',()=>openForm(opsDay(day),[group('cal-choose',...crowd.map(s=>calTile(s.r,s)))]),'cal-item')
-      more.append(node('strong',crowd.length+t(' mục',' items')),height<44?'':node('small',[...new Set(crowd.map(s=>calKinds[s.r.kind][0]))].join(' · ')))
+      more.append(node('strong',crowd.length+t(' mục',crowd.length===1?' item':' items')),height<44?'':node('small',[...new Set(crowd.map(s=>calKinds[s.r.kind][0]))].join(' · ')))
       more.setAttribute('aria-label',crowd.length+t(' mục cùng lúc: ',' items at the same time: ')+crowd.map(s=>s.r.title).join(', '))
       more.dataset.day=day;more.dataset.line=Math.floor(Math.max(top,open*60)/60)
       Object.assign(more.style,{top:(top-open*60)/60*calHour+1+'px',height:height+'px',left:'calc(50% + 3px)',width:'calc(50% - 6px)'});column.append(more)
@@ -187,7 +187,7 @@ function calList(days,today,items){
     const title=node('h2',(day===today?t('Hôm nay · ','Today · '):'')+opsDay(day));title.tabIndex=-1
     const jump=button('',()=>{title.scrollIntoView({block:'start'});title.focus({preventScroll:true})},day===today?'today':'')
     jump.append(node('small',opsWeekday(day)),node('strong',Number(day.slice(8))),inside.length&&node('i')||'')
-    jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',' items'));strip.append(jump)
+    jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',inside.length===1?' item':' items'));strip.append(jump)
     const card=uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
       const row=button('',s.r.open,'cal-row '+calKinds[s.r.kind][2])
       row.append(node('span',calWhen(s.r,s),'cal-when'),uiTwo(s.r.title,[calKinds[s.r.kind][0],s.r.done&&statuses.done,s.r.place,s.r.project,s.r.owner].filter(Boolean).join(' · ')))

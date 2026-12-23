@@ -4,6 +4,18 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+### Features
+
+- **workspace:** a dropped connection keeps the loaded page and refreshes by itself, signing in again returns to the page that was open, and unknown addresses offer a way back (#46)
+- **forms:** each invalid field explains itself in the page language (#46)
+- **ui:** one short way to write dates, wide tables become cards on tablets, shorter phone headers and filters, and very long names stay inside their card (#46)
+- **phones:** an icon and a manifest for the home screen, and a description when the sign-in link is shared (#46)
+- **agents:** refusals include `next_step`, `guide_find` covers every operation and returns `available` for an unknown phrase, MCP tools and prompts have Vietnamese and English titles, and the skill opens with the first call for each request (#46)
+
+### Performance
+
+- **workspace:** pages open complete without moving, and a return visit downloads about 12 KB instead of 730 KB before compression (#46)
+
 ## 0.8.0 - 2026-12-23
 
 ### Features

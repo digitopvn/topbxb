@@ -178,7 +178,7 @@ export const timelineStyles = String.raw`
 .plan-tray{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 18px;border:1px dashed var(--border);border-radius:var(--radius);background:var(--paper)}
 .plan-tray-title{display:flex;align-items:center;gap:9px;font-size:.875rem}.plan-tray-title .ui-icon{width:17px;height:17px}
 .plan-tray>small{margin-left:auto}
-.plan-loose{display:flex;align-items:center;gap:8px;border-color:transparent;background:var(--wash);font-size:.8125rem;font-weight:550;text-align:left}
+.plan-loose{display:flex;align-items:center;gap:8px;max-width:100%;overflow-wrap:anywhere;border-color:transparent;background:var(--wash);font-size:.8125rem;font-weight:550;text-align:left}
 .plan-loose[draggable=true]{cursor:grab}
 @media(max-width:880px){.plan-legend{justify-content:flex-start}}
 @media(max-width:680px){
