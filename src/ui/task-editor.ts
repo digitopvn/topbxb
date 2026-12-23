@@ -295,7 +295,7 @@ function archiveTask(task){
       const undo=button(t('Hoàn tác','Undo'),async()=>{
         undo.disabled=true
         try{await call('tasks_restore',{task_ref:task.ref,expected_version:result.version,idempotency_key:key});notice(t('Đã khôi phục công việc.','Task restored.'),'success');await refresh()}
-        catch(e){notice(e.message,'error')}
+        catch(e){undoFailed(undo,e)}
       })
       return {summary:t('Đã lưu trữ “','Archived “')+task.title+'”',noticeAction:undo}
     },t('Lưu trữ','Archive'))

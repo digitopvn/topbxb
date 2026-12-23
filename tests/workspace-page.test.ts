@@ -121,10 +121,10 @@ test('A refusal says what to do next and never invites a second copy of a write'
   assert.equal(step('SOMETHING_NEW'), undefined)
 })
 
-test('A required confirmation without a name still blocks the form', () => {
+test('An unanswered control blocks the form, is marked and becomes visible', () => {
   const code = forms.slice(forms.indexOf('function fieldProblem('), forms.indexOf('function openForm('))
   const problem = { textContent: '', focus() {} }
-  const box = (valid: boolean) => {
+  const box = (valid: boolean, group?: { open: boolean; parentElement: { closest: () => null } }) => {
     const attributes = new Map<string, string>()
     return {
       name: '',
@@ -138,11 +138,11 @@ test('A required confirmation without a name still blocks the form', () => {
       hasAttribute: (key: string) => attributes.has(key),
       setAttribute: (key: string, value: string) => void attributes.set(key, value),
       removeAttribute: (key: string) => void attributes.delete(key),
-      closest: () => null,
+      closest: (selector: string) => (selector === 'details' && group ? group : null),
       after(note: { text: string }) {
         this.notes.push(note.text)
       },
-      getClientRects: () => [1],
+      getClientRects: () => (group && !group.open ? [] : [1]),
       focus() {
         this.focused = true
       },
@@ -153,6 +153,7 @@ test('A required confirmation without a name still blocks the form', () => {
     runInNewContext(`${code};formValid()`, {
       crypto,
       editor: { elements: [control] },
+      formArmed: false,
       byId: () => problem,
       t: (_: string, en: string) => en,
       node: (_: string, text: string) => ({ text, remove() {} }),
@@ -162,6 +163,10 @@ test('A required confirmation without a name still blocks the form', () => {
   assert.ok(unticked.focused)
   assert.deepEqual(unticked.notes, ['Tick this box to continue.'])
   assert.equal(check(box(true)), true)
+  const group = { open: false, parentElement: { closest: () => null } }
+  const folded = box(false, group)
+  assert.equal(check(folded), false)
+  assert.ok(group.open && folded.focused)
 })
 
 test('Dates are written one way in each language', () => {

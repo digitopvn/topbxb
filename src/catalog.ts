@@ -241,7 +241,7 @@ const recovery: Record<string, string> = {
   INVALID_INPUT: 'Correct the fields named in the message or in details against the tool’s input schema, then retry.',
   INVALID_CURSOR: 'Start again from the first page without a cursor.',
   VERSION_CONFLICT:
-    'This call changed nothing, but an earlier attempt may have. Read the record again, or find the existing one by the number or name in the message. Stop if the change is already there. Otherwise keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
+    'This call changed nothing, but an earlier attempt may have. Read the message first. When it names a rule, such as a closed month or a number already in use, find the existing record or settle the rule with the person. Otherwise read the record again, stop if the change is already there, keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
   STALE_PREVIEW: 'Nothing was applied. Request a fresh preview and confirm it with the person.',
   IDEMPOTENCY_CONFLICT:
     'An earlier request with this key was already recorded. Read that record first. Use a new key only if the person wants an additional change.',
@@ -255,11 +255,12 @@ const recovery: Record<string, string> = {
   SOURCE_CONFLICT: 'This row was imported before with other values. Update the existing record instead of importing it again.',
   ALREADY_LINKED: 'The link already exists. Nothing else is needed.',
   ALREADY_EXISTS: 'Use the existing member or invitation from members_find or members_invites.',
-  CUSTOMER_IN_USE: 'Keep this customer as the main record and archive the other one, after the person agrees.',
+  CUSTOMER_IN_USE: 'This customer has sales or supplier history and must stay. Tell the person and do not archive it. If it is a duplicate, review with them whether the other record can go instead.',
   DEPENDENCY_CYCLE: 'Read both tasks and ask which one must finish first.',
   TEAM_ARCHIVED: 'Ask the person, restore the team with teams_restore, then retry.',
   REVIEW_REQUIRED: 'Give the person the review_url from details in private. Only they can approve in the browser.',
-  CONNECT_REQUIRED: 'Use reminders_connect from the person’s own verified private chat and let them confirm. Do not switch to email.',
+  CONNECT_REQUIRED: 'Use reminders_connect from the person’s own verified private chat and let them confirm. Use email only if the person asks for it.',
+  BUSY: 'Read calendar_list for that day and offer free times. Do not move the other meeting without asking.',
   SCHEDULE_INACTIVE: 'Offer to start their reminders with schedules_set, then retry once they agree.',
   DESTINATION_UNAVAILABLE: 'Read delivery_targets_list and help the person reconnect a private channel. Do not switch to email.',
   UNLINK_PENDING: 'Delivery has stopped here. Call reminders_unlink again to finish in Dewee.',

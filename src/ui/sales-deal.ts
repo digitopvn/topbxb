@@ -17,7 +17,7 @@ function slShowTab(strip){
 function uiFacts(rows,cls=''){
   const list=node('dl',null,'ui-facts '+cls)
   for(const [label,value,tone] of rows.filter(Boolean)){
-    const dd=node('dd',value instanceof Node?null:value,tone||'')
+    const dd=node('dd',value instanceof Node?null:value,[tone,!(value instanceof Node)&&uiFigure(value)].filter(Boolean).join(' '))
     if(value instanceof Node)dd.append(value)
     list.append(group('',node('dt',label),dd))
   }

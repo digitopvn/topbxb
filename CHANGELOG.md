@@ -15,9 +15,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ### Fixes
 
-- **workspace:** a saved change stays reported as saved, with its Undo, when the connection drops before the list reloads (#46)
+- **workspace:** a saved change stays reported as saved, with its Undo, when the connection drops before the list reloads, and unsent feedback on a post survives any reload (#46)
 - **team:** the invite form describes the selected role (#46)
-- **tables:** buttons and team names no longer break mid-word on small laptops and tablets (#46)
+- **tables:** buttons, amounts and team names no longer break or get cut off on small laptops and tablets (#46)
+- **agents:** a reused `idempotency_key` points to the record already saved instead of suggesting a new key (#46)
 
 ### Performance
 

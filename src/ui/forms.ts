@@ -45,8 +45,9 @@ function field(name,label,type='text',value='',required=true) {
 }
 // side: a right-hand panel that keeps the page in view. extra: secondary actions at the start of the footer.
 // dirty: treat prefilled values, or a read-only copy of a draft, as unsaved.
+// formTried: a save was sent, so the form stays open until it succeeds.
 // formLeave: set after openForm when leaving must do something other than close, such as return to a draft.
-let formClean='',formHeld=false,formArmed=false,formLeave=null
+let formClean='',formHeld=false,formArmed=false,formTried=false,formLeave=null
 const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
 const formChanged=()=>formHeld||!save.hidden&&formClean!==formState()
 function closeForm() {
@@ -84,18 +85,24 @@ function markField(control,message){
 }
 // A check across two fields names the one to correct.
 const fieldError=(field,message)=>Object.assign(Error(message),{field})
+// Opens what hides a field and moves there. False means the person still cannot see it.
+function reveal(control){
+  for(let box=control.closest('details');box;box=box.parentElement.closest('details'))box.open=true
+  if(!control.getClientRects().length)return false
+  control.focus();control.scrollIntoView({block:'center'})
+  return true
+}
+function signInAgain(){const go=link(t('Mở trang đăng nhập','Open sign-in'),'/login');go.target='_blank';return go}
 function formValid(){
   // Confirmations and receivers may have no name, and they count as much as any other field.
   const wrong=[...editor.elements].filter(control=>control.willValidate&&!control.validity.valid)
   byId('problem').textContent=''
+  if(formArmed){formArmed=false;cancel.textContent=t('Hủy','Cancel')}
   for(const control of editor.elements)if(control.hasAttribute('aria-invalid')&&!wrong.includes(control))markField(control)
   for(const control of wrong)markField(control,fieldProblem(control))
   if(!wrong.length)return true
-  for(let box=wrong[0].closest('details');box;box=box.parentElement.closest('details'))box.open=true
-  const first=wrong.find(control=>control.getClientRects().length)
-  if(first){first.focus();first.scrollIntoView({block:'center'})}
   // A form never refuses to save without saying why.
-  else{byId('problem').textContent=t('Biểu mẫu còn mục chưa điền. Đóng rồi mở lại để thử lại.','This form has an incomplete field. Close it and open it again.');byId('problem').focus()}
+  if(!wrong.some(reveal)){byId('problem').textContent=t('Biểu mẫu còn mục chưa điền. Đóng rồi mở lại để thử lại.','This form has an incomplete field. Close it and open it again.');byId('problem').focus()}
   return false
 }
 function openForm(title,controls,submit,action=saveText,{side=false,hint='',extra=[],dirty=false}={}) {
@@ -118,8 +125,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
     e.preventDefault()
     if(save.disabled||!submit||!formValid())return
     const values=Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))
-    if(formArmed){formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')}
-    save.disabled=cancel.disabled=true
+    save.disabled=cancel.disabled=formTried=true
     save.setAttribute('aria-busy','true')
     save.textContent=t('Đang lưu…','Saving…')
     try {
@@ -136,10 +142,10 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       }
     } catch(err) {
       const control=err.field&&editor.elements.namedItem(err.field)
-      if(control?.closest&&control.getClientRects().length){markField(control,err.message);control.focus();control.scrollIntoView({block:'center'})}
+      if(control?.closest&&reveal(control))markField(control,err.message)
       else{
         byId('problem').replaceChildren(err.message)
-        if(err.code==='SIGN_IN_REQUIRED'){const go=link(t('Mở trang đăng nhập','Open sign-in'),'/login');go.target='_blank';byId('problem').append(' ',go)}
+        if(err.code==='SIGN_IN_REQUIRED')byId('problem').append(' ',signInAgain())
         byId('problem').focus()
       }
     } finally {
@@ -149,7 +155,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
     }
   }
   if(!dialog.open)dialog.showModal()
-  fields.scrollTop=0;formArmed=false;formClean=dirty?'':formState();formHeld=dirty&&!submit
+  fields.scrollTop=0;formArmed=formTried=false;formClean=dirty?'':formState();formHeld=dirty&&!submit
   requestAnimationFrame(()=>{
     const first=fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')
     if(first)first.focus()

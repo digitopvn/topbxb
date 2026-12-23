@@ -33,7 +33,7 @@ export const salesStyles = String.raw`
 .sl-when .ui-icon{width:14px;height:14px;margin-top:2px}
 
 .ui-facts{display:grid;margin:0;min-width:0}
-.ui-facts>div{display:flex;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8438rem;min-width:0}
+.ui-facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8438rem;min-width:0}
 .ui-facts dt{color:var(--muted);min-width:0}
 .ui-facts dd{margin:0;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
 .ui-facts dd.total{font-size:1.0625rem;font-weight:750}
@@ -69,6 +69,7 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 .sl-chart figcaption{font-size:.7813rem;color:var(--muted)}
 .sl-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .sl-column{position:relative;display:grid;gap:8px;text-align:center;border-radius:8px;min-width:0}
+.sl-column small{font-size:.75rem;overflow-wrap:normal;margin-inline:-3px}
 .sl-plot{position:relative;height:150px;margin-block:24px 18px;background:linear-gradient(var(--border),var(--border)) 0 calc(100% - var(--zero)) / 100% 1px no-repeat}
 .sl-bar{position:absolute;left:50%;width:24px;margin-left:-12px;border-radius:4px 4px 0 0;background:var(--accent)}
 .sl-bar.down{border-radius:0 0 4px 4px}

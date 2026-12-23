@@ -116,6 +116,8 @@ function uiEmpty(symbol,title,text,...actions){
   return group('ui-card ui-empty',group('ui-mark',icon(symbol)),node('h2',title),text&&node('p',text),
     actions.filter(Boolean).length&&group('ui-actions',...actions))
 }
+// A number or an amount never breaks across lines.
+const uiFigure=text=>/^[^\p{L}]{1,24}$/u.test(text)?'ui-figure':''
 // Two-line cell: a strong first line and a muted second line.
 function uiTwo(first,second){
   return group('ui-two',first instanceof Node?first:node('strong',first),second instanceof Node?second:second&&node('small',second))
@@ -123,7 +125,9 @@ function uiTwo(first,second){
 // rows: {cells:[text|Node], open?:fn, href?:string, label?:string, id?:string, tone?:string}
 // The first cell opens the record. The whole row is a pointer target, other controls stay usable.
 function uiTable(columns,rows,widths,label){
-  const table=group('ui-table'+(columns.length>5?' wide':columns.length===5?' mid':''))
+  // Fixed minimums, gaps and padding tell how much room the columns need before they turn into cards.
+  const need=[...widths.matchAll(/(\d+)px/g)].reduce((sum,m)=>sum+ +m[1],14*(columns.length-1)+36)
+  const table=group('ui-table'+(columns.length>5?' wide':need>640?' fit':columns.length===5?' mid':''))
   table.setAttribute('role','table');if(label)table.setAttribute('aria-label',label)
   table.style.setProperty('--cols',widths)
   const head=group('ui-tr ui-th',...columns.map(text=>{const cell=node('span',text||null);if(!text)cell.append(node('span',t('Thao tác','Actions'),'sr-only'));cell.setAttribute('role','columnheader');return cell}))
@@ -132,7 +136,7 @@ function uiTable(columns,rows,widths,label){
     const line=group('ui-tr '+(row.tone||''),...row.cells.map((value,i)=>{
       const cell=node('div',null,'ui-td');cell.setAttribute('role','cell')
       if(columns[i])cell.dataset.label=columns[i]
-      let content=value instanceof Node?value:value!=null&&value!==''?node('span',value):null
+      let content=value instanceof Node?value:value!=null&&value!==''?node('span',value,uiFigure(value)):null
       if(i===0&&(row.open||row.href)&&content){
         const opener=row.href?link('',row.href):button('',row.open)
         opener.className='ui-row-open';opener.append(content)
@@ -241,13 +245,13 @@ function uiBoard(columns,{id,name,card,canMove,move,label}){
 }
 `
 // Below this width a table of that size shows each record as a small card with labels.
-const tableCards = (size: 'mid' | 'wide', width: number) => String.raw`@container table (width < ${width}px){
+const tableCards = (size: 'mid' | 'fit' | 'wide', width: number) => String.raw`@container table (width < ${width}px){
  .ui-table.${size}>.ui-th{display:none}
  .ui-table.${size}>.ui-tr{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 16px;align-items:start}
- .ui-table.${size} .ui-td:is(:first-child,:has(>.sl-row-actions)){grid-column:1/-1}.ui-table.${size} .ui-td:is(.blank,.none){display:none}
+ .ui-table.${size} .ui-td:is(:first-child,:has(>:is(.ui-actions,.sl-row-actions,.crm-act))){grid-column:1/-1}.ui-table.${size} .ui-td:is(.blank,.none){display:none}
  .ui-table.${size} .ui-td:not(:first-child)[data-label]:before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--muted);font-size:.7813rem}
  .ui-table.${size}>.ui-tr:has(>.ui-td:last-child>.ui-menu)>.ui-td:first-child{padding-inline-end:48px}.ui-table.${size} .ui-td:last-child:has(>.ui-menu){position:absolute;top:10px;right:10px}
- .ui-table.${size} .sl-row-actions{justify-content:flex-start}.ui-table.${size} .ui-td>select{padding-inline:10px 26px}
+ .ui-table.${size} .ui-td>:is(.ui-actions,.sl-row-actions,.crm-act){justify-content:flex-start}.ui-table.${size} .ui-td>select{padding-inline:10px 26px}
 }
 `
 
@@ -324,6 +328,7 @@ export const kitStyles = String.raw`
 .ui-empty h2{font-size:1.375rem;font-weight:750;letter-spacing:-.02em}.ui-empty p{font-size:.875rem}
 .ui-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--soft);color:var(--accent)}
 .ui-mark .ui-icon{width:24px;height:24px}
+.ui-figure{white-space:nowrap}
 .ui-two{display:grid;gap:1px;min-width:0}.ui-two strong{font-size:.875rem;font-weight:600}.ui-two small{font-size:.7813rem}
 .ui-table{min-width:0;font-size:.8438rem;container:table / inline-size}
 .ui-tr{position:relative;display:grid;grid-template-columns:var(--cols);gap:14px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
@@ -357,8 +362,7 @@ export const kitStyles = String.raw`
 .ui-tile[aria-busy=true]{opacity:.6}
 .ui-grip{position:absolute;right:6px;bottom:6px;width:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;background:var(--paper);color:var(--accent);opacity:0;pointer-events:none}
 .ui-grip:focus-visible,.ui-grip[aria-pressed=true]{opacity:1;pointer-events:auto}
-/* Five columns need room, six need more. Below that every record reads as a small card with labels. */
-@media(min-width:761px){${tableCards('mid', 640)}${tableCards('wide', 860)}}
+@media(min-width:761px){${tableCards('mid', 640)}${tableCards('fit', 730)}${tableCards('wide', 860)}}
 @media(max-width:760px){
  .top:has(>.ui-actions>[id^=csv-]:only-child){position:relative}.top:has(>.ui-actions>[id^=csv-]:only-child) h1{padding-inline-end:52px}
  .top>.ui-actions:has(>[id^=csv-]:only-child){position:absolute;inset:-6px 0 auto auto;width:auto}.top>.ui-actions>[id^=csv-]:only-child{padding-inline:8px}

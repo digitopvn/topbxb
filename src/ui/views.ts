@@ -98,6 +98,9 @@ async function change(control,tool,args,key=crypto.randomUUID()){
   }catch(error){
     if(error.code==='VERSION_CONFLICT')await refresh()
     notice(error.message,'error')
-  }finally{control.disabled=false;control.removeAttribute('aria-busy')}
+  }finally{
+    control.disabled=false;control.removeAttribute('aria-busy')
+    if(focused&&control.isConnected&&document.activeElement===document.body)control.focus({preventScroll:true})
+  }
 }
 `

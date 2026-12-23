@@ -163,7 +163,8 @@ function start() {
   })
   window.addEventListener('pagehide',()=>{revision++;stopWebMCP()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
-  window.addEventListener('online',()=>{if(!me||stale||offline)refresh()})
+  // Nothing reloads under someone who is writing.
+  window.addEventListener('online',()=>{if(!me||(stale||offline)&&!main.querySelector('textarea:focus'))refresh()})
   returnToPlace()
   refresh()
 }

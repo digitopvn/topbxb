@@ -2,6 +2,11 @@ import { workQueue } from './work-queue.js'
 export const dayWork =
   workQueue +
   String.raw`
+// A lost connection keeps the Undo and its retry key. Any other refusal explains itself.
+function undoFailed(control,e){
+  control.disabled=false
+  notice(e.message,'error',e.code?undefined:control)
+}
 function dayUndo(before,result){
   const back=before.status==='blocked'&&!before.blocker?'in_progress':before.status
   if(back==='cancelled'&&!before.can_manage)return null
@@ -14,11 +19,12 @@ function dayUndo(before,result){
         progress:before.leaf&&['in_progress','blocked'].includes(back)?before.progress:undefined,
         blocker:back==='blocked'?before.blocker:undefined,idempotency_key:key})
       notice(t('Đã khôi phục “','Restored “')+restored.title+'” · '+statuses[restored.status]+(before.leaf?' · '+restored.progress+'%':'')+'.','success')
-      if(await refresh()===false)return
+      await refresh()
       dayFocus(before.ref)
     }catch(e){
       if(e.code==='VERSION_CONFLICT')await refresh()
-      notice(e.code==='VERSION_CONFLICT'?t('Không hoàn tác được vì việc vừa được cập nhật tiếp. Mở việc để kiểm tra.','Could not undo because the task changed again. Open it to check.'):e.message,'error')
+      if(e.code!=='VERSION_CONFLICT')undoFailed(control,e)
+      else notice(t('Không hoàn tác được vì việc vừa được cập nhật tiếp. Mở việc để kiểm tra.','Could not undo because the task changed again. Open it to check.'),'error')
       dayFocus(before.ref)
     }
   })
@@ -27,12 +33,12 @@ function dayUndo(before,result){
 // Reloading the page or replacing the notice removes the control in use. Return to the same task, or to the page.
 function dayFocus(ref){
   if([document.body,main].includes(document.activeElement))
-    (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main.querySelector('h1'))?.focus({preventScroll:true})
+    (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main).focus({preventScroll:true})
 }
 // Every status shortcut shares one path: version check, retry key, refresh, focus and undo.
 async function dayMove(task,to,control){
   if(to==='blocked'){editTask(task,{status:'blocked'});return}
-  const hash=location.hash,complete=to==='done'
+  const hash=location.hash,complete=to==='done',focused=document.activeElement===control
   if(control){control.disabled=true;control.ariaBusy='true'}
   try{
     const key=(task.moveKeys??={})[to]??=crypto.randomUUID()
@@ -40,7 +46,7 @@ async function dayMove(task,to,control){
       ...(complete?{}:{status:to}),idempotency_key:key})
     // Report the saved result first. The connection may drop before the list reloads.
     notice(complete?t('Đã hoàn tất “','Completed “')+task.title+'”':t('Đã chuyển “','Moved “')+task.title+t('” sang ','” to ')+statuses[to],'success',dayUndo(task,result))
-    if(await refresh()===false)return
+    await refresh()
     if(location.hash===hash)dayFocus(task.ref)
   }catch(e){
     if(e.code==='VERSION_CONFLICT'){
@@ -48,7 +54,10 @@ async function dayMove(task,to,control){
       notice(t('“'+task.title+'” vừa được người khác cập nhật nên chưa đổi. Đã tải bản mới nhất.','“'+task.title+'” was just updated by someone else, so nothing changed. The latest version is loaded.'),'error')
       if(location.hash===hash)dayFocus(task.ref)
     }else notice(e.message,'error')
-  }finally{if(control){control.disabled=false;control.removeAttribute('aria-busy')}}
+  }finally{
+    if(control){control.disabled=false;control.removeAttribute('aria-busy')}
+    if(focused&&control?.isConnected&&document.activeElement===document.body)control.focus({preventScroll:true})
+  }
 }
 function dayCheck(task){
   if(!(task.can_update&&task.leaf&&task.open)){
