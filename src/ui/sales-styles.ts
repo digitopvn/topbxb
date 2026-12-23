@@ -35,7 +35,7 @@ export const salesStyles = String.raw`
 .ui-facts{display:grid;margin:0;min-width:0}
 .ui-facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8438rem;min-width:0}
 .ui-facts dt{color:var(--muted);min-width:0}
-.ui-facts dd{margin:0;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.ui-facts dd{margin:0 0 0 auto;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
 .ui-facts dd.total{font-size:1.0625rem;font-weight:750}
 .ui-facts.pair{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
 .sl-chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}

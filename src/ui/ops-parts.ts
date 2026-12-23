@@ -3,7 +3,7 @@ export const opsParts = String.raw`
 // Business pages load after the shell restores focus, so they return it themselves.
 let opsLast=null
 document.addEventListener('focusin',e=>{
-  if(e.target.closest('dialog')||!e.target.matches('button,select,input,a,summary'))return
+  if(e.target.closest('dialog')||!e.target.matches('button,select,input,textarea,a,summary'))return
   opsLast=e.target.id?{page:page(),id:e.target.id}:null
 })
 window.addEventListener('hashchange',()=>{if(opsLast&&opsLast.page!==page())opsLast=null})

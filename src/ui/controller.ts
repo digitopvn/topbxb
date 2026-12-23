@@ -75,12 +75,7 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
       ...(snapshot?{'X-Work-Snapshot':'1'}:{}),
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
   }).catch(()=>{signal?.throwIfAborted();offline=true;throw new TypeError(lostText)})
-  if(response.status===401){
-    // Leaving now would drop what the person typed, so an open form stays and explains itself.
-    const draft=formDraft()
-    if(!background&&!draft){keepPlace();location.assign('/login')}
-    throw Object.assign(Error(draft?t('Phiên đăng nhập đã hết. Đăng nhập ở thẻ mới rồi bấm lưu lại, nội dung vẫn còn ở đây.','Your session ended. Sign in from a new tab, then save again. Your text is still here.'):t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
-  }
+  if(response.status===401)throw signedOut(background)
   let result
   try{result=await response.json()}catch{
     signal?.throwIfAborted()
@@ -117,8 +112,19 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
   if(snapshot)return {...result.data,workRevision:response.headers.get('X-Work-Snapshot')}
   return result.data
 }
-// Work that would be lost by leaving: typed fields, a save that was sent, or a file under review.
-const formDraft=()=>dialog.open&&(formTried||formChanged()||!!dialog.querySelector('.csv-panel'))
+// Work that would be lost by leaving: typed fields, a save that was sent, a draft beneath another dialog,
+// a quick entry, a file under review, or feedback on a post.
+const unsaved=()=>dialog.open?formTried||!!formLeave||formChanged()||!!dialog.querySelector('.csv-panel')||
+  [...fields.querySelectorAll('.task-add input')].some(entry=>entry.value.trim()):!!byId('brief-feedback')?.value.trim()
+// An ended session opens sign-in, except over unsaved work: that stays and explains itself.
+function signedOut(stay){
+  const draft=unsaved()
+  if(!stay&&!draft){keepPlace();location.assign('/login')}
+  return Object.assign(Error(draft?t('Phiên đăng nhập đã hết. Đăng nhập ở thẻ mới rồi thử lại, nội dung vẫn còn ở đây.','Your session ended. Sign in from a new tab, then try again. Your text is still here.'):t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
+}
+// Shows a failure in place, with the way to sign in when that is what it needs.
+function signInLink(){const go=link(t('Mở trang đăng nhập','Open sign-in'),'/login');go.target='_blank';return go}
+function explain(box,e){box.replaceChildren(e.message,...(e.code==='SIGN_IN_REQUIRED'?[' ',signInLink()]:[]))}
 // Signing in again returns the same person to the same page of this tab. Typed search text is never kept.
 const placeKey='topbxb.place'
 const placeOwner=person=>[document.querySelector('meta[name=workspace]')?.content,person?.member_ref].join('.')
@@ -218,11 +224,11 @@ async function refreshWorkspace() {
     if(finder.open)renderQuickFinder(finderInput.value)
     syncWebMCP()
     // The connection is back: a result that arrived just before it dropped shows again with its Undo.
-    if(shownNotice&&shownNotice===stale?.notice){if(stale.saved)notice(stale.saved.text,'success',stale.saved.action);else dismissNotice()}
-    else if(shownNotice?.tone==='error'&&shownNotice.text.includes(lostText)){
-      // An Undo that failed while offline is offered again.
-      if(shownNotice.action)notice(t('Đã có mạng lại.','Back online.'),'info',shownNotice.action,true);else dismissNotice()
-    }
+    // So does an Undo that failed while offline.
+    const kept=shownNotice&&shownNotice===stale?.notice?stale:shownNotice?.tone==='error'&&shownNotice.text.includes(lostText)?{undo:shownNotice.action}:null
+    if(kept?.saved)notice(kept.saved.text,'success',kept.saved.action)
+    else if(kept?.undo)notice(t('Đã có mạng lại.','Back online.'),'info',kept.undo,true)
+    else if(kept)dismissNotice()
     loadedAt=Date.now();stale=null
     return true
   } catch(e) {
@@ -233,15 +239,19 @@ async function refreshWorkspace() {
     if(lost&&loadedAt){
       finderTrigger.disabled=false
       // Something that was saved stays reported as saved, so nobody saves it twice.
-      const saved=shownNotice&&(shownNotice===stale?.notice?stale.saved:shownNotice.tone==='success'?shownNotice:null)
+      const {saved,undo}=shownNotice&&shownNotice===stale?.notice?stale:shownNotice?.tone==='success'?{saved:shownNotice}:{undo:shownNotice?.action}
       const since=dayClock(loadedAt)+'.',retry=button(t('Thử lại','Retry'),refresh)
       if(saved)notice(saved.text+(/[.!?…]$/.test(saved.text)?'':'.')+(e.message===lostText?t(' Mất kết nối, danh sách đang là lúc ',' Connection lost. The list is from '):t(' Chưa tải lại được, danh sách đang là lúc ',' The list could not reload. It is from '))+since,'info',[saved.action,retry],true)
-      else notice(e.message+t(' Đang hiện dữ liệu lúc ',' Showing data from ')+since,'error',retry)
-      stale={notice:shownNotice,saved}
+      else notice(e.message+t(' Đang hiện dữ liệu lúc ',' Showing data from ')+since,'error',[undo,retry])
+      stale={notice:shownNotice,saved,undo}
       return false
     }
-    // The open form explains that the session ended and keeps the text.
-    if(e.code==='SIGN_IN_REQUIRED'&&formDraft()){finderTrigger.disabled=false;return false}
+    // Unsaved work stays. A form explains itself when it is sent, a page says so at once.
+    if(e.code==='SIGN_IN_REQUIRED'&&unsaved()){
+      finderTrigger.disabled=false
+      if(!dialog.open){notice(e.message,'error',signInLink());stale={notice:shownNotice}}
+      return false
+    }
     loadedAt=0;ready=false
     closePanels();closeQuickFinder()
     me=null;teams=[];customers=[];projects=[];members=[];tasks=[]

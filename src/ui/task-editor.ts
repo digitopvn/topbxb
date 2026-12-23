@@ -250,7 +250,7 @@ function taskSubtasks(task,detail){
         const row=await call('tasks_create',{title,project_ref:task.project_ref,parent_ref:task.ref,idempotency_key:key??=crypto.randomUUID()})
         await refresh()
         rows.push({ref:row.ref,title:row.title,status:row.status});list.append(line(rows.at(-1)));input.value='';key=null;tally()
-      }catch(e){status.textContent=e.message}
+      }catch(e){explain(status,e)}
       finally{add.disabled=false;input.focus()}
     }
     root.append(group('task-add',input,add))
@@ -296,6 +296,7 @@ function archiveTask(task){
         undo.disabled=true
         try{await call('tasks_restore',{task_ref:task.ref,expected_version:result.version,idempotency_key:key});notice(t('Đã khôi phục công việc.','Task restored.'),'success');await refresh()}
         catch(e){undoFailed(undo,e)}
+        dayFocus(task.ref)
       })
       return {summary:t('Đã lưu trữ “','Archived “')+task.title+'”',noticeAction:undo}
     },t('Lưu trữ','Archive'))

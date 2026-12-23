@@ -123,6 +123,7 @@ async function timelineSchedule(task,day){
    undo.disabled=true
    try{await call('tasks_update',{task_ref:task.ref,expected_version:result.version,due_date:null,idempotency_key:key});notice(t('Đã bỏ hạn chót.','Deadline removed.'),'success');await refresh()}
    catch(e){if(e.code==='VERSION_CONFLICT')await refresh();undoFailed(undo,e)}
+   dayFocus(task.ref)
   })
   notice(t('Đã đặt hạn ','Due ')+dayName(day)+' · '+task.title,'success',undo)
   await refresh()

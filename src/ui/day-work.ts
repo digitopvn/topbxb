@@ -18,7 +18,8 @@ function dayUndo(before,result){
       const restored=await call('tasks_update',{task_ref:before.ref,expected_version:result.version,status:back,
         progress:before.leaf&&['in_progress','blocked'].includes(back)?before.progress:undefined,
         blocker:back==='blocked'?before.blocker:undefined,idempotency_key:key})
-      notice(t('Đã khôi phục “','Restored “')+restored.title+'” · '+statuses[restored.status]+(before.leaf?' · '+restored.progress+'%':'')+'.','success')
+      // A repeated request returns a short receipt, so the name and status come from what was asked for.
+      notice(t('Đã khôi phục “','Restored “')+before.title+'” · '+statuses[back]+(before.leaf&&restored.progress!=null?' · '+restored.progress+'%':'')+'.','success')
       await refresh()
       dayFocus(before.ref)
     }catch(e){

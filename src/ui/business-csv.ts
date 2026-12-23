@@ -93,7 +93,9 @@ function csvButton(kind,webStamp){
       const held=[...panel.querySelectorAll('button,input,select')].filter(el=>!el.disabled)
       held.forEach(el=>el.disabled=true)
       try{await work()}catch(e){
-        problem.append(uiNote('red','',e instanceof TypeError?t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'):errors[e.code]||e.message,e.code==='SIGN_IN_REQUIRED'&&signInAgain()))
+        const why=node('span')
+        explain(why,e instanceof TypeError?Error(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.')):errors[e.code]?Error(errors[e.code]):e)
+        problem.append(uiNote('red','',why))
       }finally{panel.ariaBusy='false';progress.textContent='';held.forEach(el=>el.disabled=false)}
     }
     function download(blob,name){

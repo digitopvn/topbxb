@@ -84,6 +84,8 @@ const briefFeedback=r=>r?.feedback&&uiNote('amber',t('Góp ý cần sửa','Requ
 // Feedback being written outlives a reload of the page's data, with the key of a request that may have landed.
 const briefNotes=new Map()
 function briefDetail(r,guide){
+  // The plan moved on after this feedback was sent, so it arrived even if the answer was lost.
+  if((briefNotes.get(r.ref)?.version??r.version)!==r.version)briefNotes.delete(r.ref)
   const write=opsWrites(),owns=r.mine||r.created_by_me,blocked=guide?.action==='blocked',reviews=write&&guide?.action==='review'
   const provider=briefChannels.find(x=>x[0]===r.provider)?.[1]
   const planned=r.scheduled_at?opsDay(r.scheduled_at)+' · '+opsTime(r.scheduled_at):t('Chưa đặt','Not set')
@@ -116,12 +118,19 @@ function briefDetail(r,guide){
       // The same request keeps its key, so a retry after a lost response cannot return the plan twice.
       const signature=JSON.stringify(args)
       if(draft.signature!==signature){draft.signature=signature;draft.key=crypto.randomUUID()}
+      draft.version=r.version
       send.disabled=area.readOnly=true;send.ariaBusy='true';problem.textContent=''
       try{
         await call('briefs_advance',{...args,idempotency_key:draft.key})
         keep();notice(t('Đã trả lại để sửa.','Returned for edits.'),'success');await refresh()
-      }catch(err){problem.textContent=err.message}
-      finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
+      }catch(err){
+        // A clear refusal means nothing was sent, so the text stays for the next version.
+        if(err.code)draft.version=undefined
+        if(err.code==='VERSION_CONFLICT'){
+          await refresh()
+          notice(t('Bài này vừa có bản mới. Góp ý của bạn vẫn còn, hãy xem lại rồi gửi.','This post just changed. Your feedback is still here, so review it and send it again.'),'error')
+        }else explain(problem,err)
+      }finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
     }))
     opsIcon('swap',send);area.id='brief-feedback';area.maxLength=1000;area.placeholder=t('Bạn muốn sửa điều gì?','What should change?')
     area.oninput=()=>{draft.text=area.value;briefNotes.set(r.ref,draft);count.textContent=area.value.length+t(' / 1.000',' / 1,000')};area.oninput()

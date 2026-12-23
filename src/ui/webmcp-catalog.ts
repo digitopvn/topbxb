@@ -44,8 +44,9 @@ function webFailure(err){
   const code=/^[A-Z_]{2,48}$/.test(err?.code)?err.code:'UNAVAILABLE'
   if(code==='AMBIGUOUS_MATCH')return webError(code,'Có nhiều mục trùng tên. Tìm lại rồi chọn đúng mục.','Several records match. List them and choose one reference.')
   if(code==='CONNECT_REQUIRED')return {...webError(code,'Nhắn “Kết nối nhắc việc TOPBXB” trong tin riêng với Dewee.','Ask “Connect TOPBXB reminders” in your verified Dewee DM.'),channel:'dewee_dm'}
-  if(code==='VERSION_CONFLICT'||code==='STALE_PREVIEW')return webError(code,'Đọc lại dữ liệu mới nhất trước khi sửa.','Read the latest record or preview before applying changes.')
+  if(code==='VERSION_CONFLICT'||code==='STALE_PREVIEW')return webError(code,'Đọc lại dữ liệu mới nhất trước khi sửa. Nếu kỳ đã chốt hoặc số chứng từ đã được dùng, hãy hỏi người dùng thay vì thử lại.','Read the latest record or preview before applying changes. If the month is closed or the number is already in use, settle it with the person instead of retrying.')
   if(code==='IDEMPOTENCY_CONFLICT')return webError(code,'Khóa này đã ghi nhận một yêu cầu trước đó. Đọc lại bản ghi trước, chỉ dùng khóa mới khi cần thêm một thay đổi khác.','An earlier request with this key was already recorded. Read that record first. Use a new idempotency_key only for an additional change.')
+  if(code==='CUSTOMER_IN_USE')return webError(code,'Khách hàng này đã có dữ liệu bán hàng hoặc nhà cung cấp nên phải giữ lại. Không lưu trữ.','This customer has sales or supplier history and must stay. Do not archive it.')
   if(code==='DELIVERY_UNKNOWN')return webError(code,'Kiểm tra thư mời trước khi gửi lại.','Check delivery before resending the invitation.')
   if(code==='FORBIDDEN'||code==='NOT_FOUND')return webError(code,'Kiểm tra mục đã chọn và quyền truy cập.','Check the selected record and your access.')
   if(code==='INVALID_INPUT'){

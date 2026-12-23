@@ -163,8 +163,14 @@ function start() {
   })
   window.addEventListener('pagehide',()=>{revision++;stopWebMCP()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
-  // Nothing reloads under someone who is writing.
-  window.addEventListener('online',()=>{if(!me||(stale||offline)&&!main.querySelector('textarea:focus'))refresh()})
+  // Nothing reloads under someone who is writing. They reload when they finish.
+  window.addEventListener('online',()=>{
+    if(!me)return refresh()
+    if(!stale&&!offline)return
+    const writing=main.querySelector('textarea:focus')
+    if(writing)writing.addEventListener('blur',()=>setTimeout(()=>{if(stale||offline)refresh()},600),{once:true})
+    else refresh()
+  })
   returnToPlace()
   refresh()
 }

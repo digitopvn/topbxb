@@ -92,7 +92,6 @@ function reveal(control){
   control.focus();control.scrollIntoView({block:'center'})
   return true
 }
-function signInAgain(){const go=link(t('Mở trang đăng nhập','Open sign-in'),'/login');go.target='_blank';return go}
 function formValid(){
   // Confirmations and receivers may have no name, and they count as much as any other field.
   const wrong=[...editor.elements].filter(control=>control.willValidate&&!control.validity.valid)
@@ -144,8 +143,7 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
       const control=err.field&&editor.elements.namedItem(err.field)
       if(control?.closest&&reveal(control))markField(control,err.message)
       else{
-        byId('problem').replaceChildren(err.message)
-        if(err.code==='SIGN_IN_REQUIRED')byId('problem').append(' ',signInAgain())
+        explain(byId('problem'),err)
         byId('problem').focus()
       }
     } finally {
