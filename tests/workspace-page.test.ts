@@ -9,6 +9,7 @@ import { AppError } from '../src/shared.js'
 import { skill } from '../src/skill.js'
 import { toolTitles } from '../src/tool-titles.js'
 import { business } from '../src/ui/business.js'
+import { forms } from '../src/ui/forms.js'
 import { workspace } from '../src/ui/index.js'
 import { setup } from './fixtures.js'
 
@@ -67,6 +68,13 @@ test('An unknown address gives people a way back and agents a next step', async 
   const reply = await get('application/json')
   assert.equal(reply.status, 404)
   assert.match(((await reply.json()) as any).error.message, /llms\.txt/)
+  // An API address stays JSON whatever a client accepts, and a doubled slash never links to another site.
+  for (const path of ['/v1/missing', '/.well-known/missing']) {
+    const answer = await app.request(env.PUBLIC_URL + path, { headers: { accept: 'text/html, */*' } }, env)
+    assert.match(answer.headers.get('content-type')!, /json/, path)
+  }
+  const odd = await app.request(env.PUBLIC_URL + '//elsewhere.example/x', { headers: { accept: 'text/html' } }, env)
+  assert.ok(!(await odd.text()).includes('href="//'))
   const denied = await app.request(env.PUBLIC_URL + '/mcp', { method: 'POST', body: '{}' }, env)
   assert.equal(denied.status, 401)
   assert.match(((await denied.json()) as any).error.next_step, /OAuth/)
@@ -94,17 +102,66 @@ test('Every operation has a title and a place in the guide, and an unknown phras
   assert.deepEqual(lost.items, [])
   assert.ok(lost.available.some((item: { key: string }) => item.key === 'day'))
   assert.ok(!lost.available.some((item: { key: string }) => item.key === 'cash'))
-  const people = (await invoke(env, owner, 'guide_find', { query: 'mời người mới' })) as any
-  assert.equal(people.items[0].key, 'members')
+  for (const [query, key] of [['mời người mới', 'members'], ['hạn chót', 'day'], ['kết nối telegram', 'reminders'], ['công nợ', 'cash']]) {
+    const found = (await invoke(env, owner, 'guide_find', { query })) as any
+    assert.equal(found.items[0].key, key, query)
+  }
 })
 
 test('The published skill is the one agents receive', () => {
   assert.equal(readFileSync(new URL('../docs/agents/topbxb/SKILL.md', import.meta.url), 'utf8'), skill)
 })
 
-test('A refusal says what to do next and never invents a step', () => {
-  assert.match(failure(new AppError('VERSION_CONFLICT', 'Changed', 409)).next_step!, /expected_version/)
-  assert.ok(!('next_step' in failure(new AppError('SOMETHING_NEW', 'New'))))
+test('A refusal says what to do next and never invites a second copy of a write', () => {
+  const step = (code: string) => (failure(new AppError(code, 'Refused')) as { next_step?: string }).next_step
+  // Both codes also appear when an earlier attempt succeeded, so the record comes before a new key.
+  for (const code of ['VERSION_CONFLICT', 'IDEMPOTENCY_CONFLICT'])
+    assert.match(step(code)!, /earlier (attempt|request)[^]*[Rr]ead (the|that) record[^]*new (idempotency_)?key/, code)
+  assert.match(step('INVALID_TIMEZONE')!, /Correct the fields/)
+  assert.equal(step('SOMETHING_NEW'), undefined)
+})
+
+test('A required confirmation without a name still blocks the form', () => {
+  const code = forms.slice(forms.indexOf('function fieldProblem('), forms.indexOf('function openForm('))
+  const problem = { textContent: '', focus() {} }
+  const box = (valid: boolean) => {
+    const attributes = new Map<string, string>()
+    return {
+      name: '',
+      type: 'checkbox',
+      tagName: 'INPUT',
+      willValidate: true,
+      validity: { valid, valueMissing: !valid },
+      focused: false,
+      notes: [] as string[],
+      getAttribute: (key: string) => attributes.get(key) ?? null,
+      hasAttribute: (key: string) => attributes.has(key),
+      setAttribute: (key: string, value: string) => void attributes.set(key, value),
+      removeAttribute: (key: string) => void attributes.delete(key),
+      closest: () => null,
+      after(note: { text: string }) {
+        this.notes.push(note.text)
+      },
+      getClientRects: () => [1],
+      focus() {
+        this.focused = true
+      },
+      scrollIntoView() {},
+    }
+  }
+  const check = (control: ReturnType<typeof box>) =>
+    runInNewContext(`${code};formValid()`, {
+      crypto,
+      editor: { elements: [control] },
+      byId: () => problem,
+      t: (_: string, en: string) => en,
+      node: (_: string, text: string) => ({ text, remove() {} }),
+    })
+  const unticked = box(false)
+  assert.equal(check(unticked), false)
+  assert.ok(unticked.focused)
+  assert.deepEqual(unticked.notes, ['Tick this box to continue.'])
+  assert.equal(check(box(true)), true)
 })
 
 test('Dates are written one way in each language', () => {

@@ -13,8 +13,8 @@ function dayUndo(before,result){
       const restored=await call('tasks_update',{task_ref:before.ref,expected_version:result.version,status:back,
         progress:before.leaf&&['in_progress','blocked'].includes(back)?before.progress:undefined,
         blocker:back==='blocked'?before.blocker:undefined,idempotency_key:key})
-      if(await refresh()===false)return
       notice(t('Đã khôi phục “','Restored “')+restored.title+'” · '+statuses[restored.status]+(before.leaf?' · '+restored.progress+'%':'')+'.','success')
+      if(await refresh()===false)return
       dayFocus(before.ref)
     }catch(e){
       if(e.code==='VERSION_CONFLICT')await refresh()
@@ -26,7 +26,7 @@ function dayUndo(before,result){
 }
 // Reloading the page or replacing the notice removes the control in use. Return to the same task, or to the page.
 function dayFocus(ref){
-  if(document.activeElement===document.body)
+  if([document.body,main].includes(document.activeElement))
     (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main.querySelector('h1'))?.focus({preventScroll:true})
 }
 // Every status shortcut shares one path: version check, retry key, refresh, focus and undo.
@@ -38,9 +38,10 @@ async function dayMove(task,to,control){
     const key=(task.moveKeys??={})[to]??=crypto.randomUUID()
     const result=await call(complete?'tasks_complete':'tasks_update',{task_ref:task.ref,expected_version:task.version,
       ...(complete?{}:{status:to}),idempotency_key:key})
+    // Report the saved result first. The connection may drop before the list reloads.
+    notice(complete?t('Đã hoàn tất “','Completed “')+task.title+'”':t('Đã chuyển “','Moved “')+task.title+t('” sang ','” to ')+statuses[to],'success',dayUndo(task,result))
     if(await refresh()===false)return
     if(location.hash===hash)dayFocus(task.ref)
-    notice(complete?t('Đã hoàn tất “','Completed “')+task.title+'”':t('Đã chuyển “','Moved “')+task.title+t('” sang ','” to ')+statuses[to],'success',dayUndo(task,result))
   }catch(e){
     if(e.code==='VERSION_CONFLICT'){
       await refresh()

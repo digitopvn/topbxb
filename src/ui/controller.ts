@@ -9,7 +9,7 @@ const statuses={
 const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
   member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
 let me,admin,manager,canEdit,features=[],enabled,teams=[],customers=[],projects=[],members=[],tasks=[],report,schedule
-let revision=0,loadedAt=0,stale=false,noticeTimer,startData=JSON.parse(byId('start').textContent)
+let revision=0,loadedAt=0,ready=false,stale=null,offline=false,shownNotice=null,noticeTimer,startData=JSON.parse(byId('start').textContent)
 const labels={
   tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
   members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
@@ -52,26 +52,33 @@ function barAction(control){
 }
 function dismissNotice(){
   clearTimeout(noticeTimer)
-  byId('notice').hidden=true
+  // A dismissed button must not drop the reader at the top of the document.
+  if(byId('notice').contains(document.activeElement))main.focus({preventScroll:true})
+  byId('notice').hidden=true;shownNotice=null
   byId('notice-text').replaceChildren()
 }
-function notice(text,tone='info',action) {
-  const box=byId('notice')
-  clearTimeout(noticeTimer)
+// A notice stays until it is dismissed when it reports a problem or asks for a decision.
+function notice(text,tone='info',action,hold=tone==='error') {
+  const box=byId('notice'),inside=box.contains(document.activeElement)
+  clearTimeout(noticeTimer);shownNotice={text,tone,action}
   box.hidden=false;box.dataset.tone=tone
-  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text),...(action?[action]:[]))
-  if(tone!=='error')noticeTimer=setTimeout(dismissNotice,action?8000:6000)
+  byId('notice-text').replaceChildren(icon(tone==='success'?'check':tone==='error'?'block':'info'),String(text),...[action].flat().filter(Boolean))
+  if(!hold)noticeTimer=setTimeout(dismissNotice,action?8000:6000)
+  // Focus follows a repeated problem, and never lands on Undo by itself.
+  if(inside)(hold&&box.querySelector('#notice-text button:last-child')||main).focus({preventScroll:true})
 }
+const lostText=t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.')
 async function call(name,args={},signal,background=false,snapshot=false,webStamp,validate=false) {
   const response=await fetch('/v1/tools/'+name+(validate?'?dry_run=true':''),{
     method:'POST',signal,headers:{'Content-Type':'application/json','Accept-Language':vi?'vi':'en',
       ...(webStamp?{'X-WebMCP':webStamp}:{}),
       ...(snapshot?{'X-Work-Snapshot':'1'}:{}),
       'X-Workspace':document.querySelector('meta[name=workspace]')?.content||''},body:JSON.stringify(args)
-  }).catch(()=>{signal?.throwIfAborted();throw new TypeError(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'))})
+  }).catch(()=>{signal?.throwIfAborted();offline=true;throw new TypeError(lostText)})
   if(response.status===401){
-    if(!background){keepPlace();location.assign('/login')}
-    throw Object.assign(Error(t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
+    // Leaving now would drop what the person typed, so an open form stays and explains itself.
+    if(!background&&!dialog.open){keepPlace();location.assign('/login')}
+    throw Object.assign(Error(dialog.open?t('Phiên đăng nhập đã hết. Đăng nhập ở thẻ mới rồi bấm lưu lại, nội dung vẫn còn ở đây.','Your session ended. Sign in from a new tab, then save again. Your text is still here.'):t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
   }
   let result
   try{result=await response.json()}catch{
@@ -109,17 +116,18 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
   if(snapshot)return {...result.data,workRevision:response.headers.get('X-Work-Snapshot')}
   return result.data
 }
-// Signing in again returns to the same page of this tab. Typed search text is never kept.
+// Signing in again returns the same person to the same page of this tab. Typed search text is never kept.
 const placeKey='topbxb.place'
+const placeOwner=person=>[document.querySelector('meta[name=workspace]')?.content,person?.member_ref].join('.')
 function keepPlace(){
-  const p=params();p.delete('q')
-  try{sessionStorage.setItem(placeKey,'#'+page()+(p.size?'?'+p:''))}catch{}
+  const p=params();for(const typed of ['q','feature'])p.delete(typed)
+  try{if(me)sessionStorage.setItem(placeKey,JSON.stringify([placeOwner(me),'#'+page()+(p.size?'?'+p:'')]))}catch{}
 }
 function returnToPlace(){
   try{
-    const place=sessionStorage.getItem(placeKey)
+    const [owner,place]=JSON.parse(sessionStorage.getItem(placeKey)||'[]')
     sessionStorage.removeItem(placeKey)
-    if(place&&!location.hash)history.replaceState(null,'',place)
+    if(place&&owner===placeOwner(startData?.person)&&!location.hash)history.replaceState(null,'',place)
   }catch{}
 }
 function params() { return new URLSearchParams(location.hash.split('?')[1]||'') }
@@ -158,6 +166,7 @@ async function refreshWorkspace() {
   stopWebMCP()
   finderTrigger.disabled=true
   main.setAttribute('aria-busy','true')
+  offline=false
   try {
     // The page arrives with the first answer, so the shell is ready before the lists load.
     const first=startData;startData=null
@@ -197,12 +206,15 @@ async function refreshWorkspace() {
     byId('nav-sales').hidden=!manager||!active('sales')
     byId('nav-finance').hidden=!admin||!active('finance')
     byId('nav-people').hidden=!(active('attendance')||active('payroll')||active('goals'))
+    ready=true
     render()
     finderTrigger.disabled=false
     if(finder.open)renderQuickFinder(finderInput.value)
     syncWebMCP()
-    if(stale)dismissNotice()
-    loadedAt=Date.now();stale=false
+    // The connection is back: a result that arrived just before it dropped shows again with its Undo.
+    if(shownNotice&&shownNotice===stale?.notice){if(stale.saved)notice(stale.saved.text,'success',stale.saved.action);else dismissNotice()}
+    else if(shownNotice?.tone==='error'&&shownNotice.text.includes(lostText))dismissNotice()
+    loadedAt=Date.now();stale=null
     return true
   } catch(e) {
     if(stamp!==revision)return false
@@ -210,12 +222,18 @@ async function refreshWorkspace() {
     // A dropped connection keeps the loaded page in view. Refused access clears it.
     const lost=!e.code||e.http>=500
     if(lost&&loadedAt){
-      stale=true
       finderTrigger.disabled=false
-      notice(e.message+t(' Đang hiện dữ liệu lúc ',' Showing data from ')+dayClock(loadedAt)+'.','error',button(t('Thử lại','Retry'),refresh))
+      // Something that was saved stays reported as saved, so nobody saves it twice.
+      const saved=shownNotice&&(shownNotice===stale?.notice?stale.saved:shownNotice.tone==='success'?shownNotice:null)
+      const since=dayClock(loadedAt)+'.',retry=button(t('Thử lại','Retry'),refresh)
+      if(saved)notice(saved.text+t(' Mất kết nối, danh sách đang là lúc ',' Connection lost. The list is from ')+since,'info',[saved.action,retry],true)
+      else notice(e.message+t(' Đang hiện dữ liệu lúc ',' Showing data from ')+since,'error',retry)
+      stale={notice:shownNotice,saved}
       return false
     }
-    loadedAt=0
+    // The open form explains that the session ended and keeps the text.
+    if(e.code==='SIGN_IN_REQUIRED'&&dialog.open)return false
+    loadedAt=0;ready=false
     closePanels();closeQuickFinder()
     me=null;teams=[];customers=[];projects=[];members=[];tasks=[]
     if(!lost)for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'
@@ -254,6 +272,7 @@ function renderMissing(){
   const title=node('h1',t('Không tìm thấy trang','Page not found'));title.tabIndex=-1
   document.title=title.textContent+' · TOPBXB'
   main.dataset.view='missing'
+  byId('more-trigger').classList.remove('here')
   syncBarDate()
   byId('bar-actions').replaceChildren()
   main.replaceChildren(group('top',group('',title)),uiEmpty('search',t('Đường dẫn này không mở trang nào','This address does not open a page'),
@@ -261,8 +280,9 @@ function renderMissing(){
     button(t('Về trang chính','Go to the main page'),()=>{location.hash='#'+(byId('nav-work').hidden?'settings':'work')},'primary'),button(t('Tìm nhanh','Quick find'),()=>openQuickFinder())))
 }
 function render() {
-  if(!me)return
-  if(!byId('nav-'+page()))return renderMissing()
+  // Lists that have not arrived must never look empty.
+  if(!me||!ready)return
+  if(!byId('nav-'+page())?.href)return renderMissing()
   if(location.hash&&byId('nav-'+page())?.hidden&&page()!=='work')return renderUnavailable(page())
   const view=current()
   for(const a of document.querySelectorAll('nav a')) {

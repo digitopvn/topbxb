@@ -9,7 +9,7 @@ const paths = [
     'day',
     'Việc hôm nay',
     'My day',
-    'deadline hạn việc nhắc lịch nhắc nhở công việc progress schedule',
+    'deadline hạn chót hạn việc nhắc lịch nhắc nhở công việc progress schedule',
     'my_day tasks_find tasks_get tasks_create tasks_update tasks_complete tasks_reopen schedules_list',
   ],
   [
@@ -37,7 +37,7 @@ const paths = [
     'reminders',
     'Nhắc việc riêng',
     'Private reminders',
-    'reminder nhắc việc nhắc lịch schedule email dewee zalo discord telegram pause snooze delivery',
+    'reminder nhắc việc nhắc lịch schedule email dewee zalo discord telegram pause snooze delivery kết nối connect',
     'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze schedules_workday deliveries_status reminders_unlink delivery_targets_set',
   ],
   [
@@ -159,7 +159,7 @@ const queueReads = new Map([
   ['customers', 'account_followups'],
   ['content', 'briefs_queue'],
 ])
-export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(16).default(6) }
+export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
   const terms = normalize(input.query ?? '')

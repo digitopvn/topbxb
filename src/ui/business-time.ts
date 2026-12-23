@@ -16,7 +16,7 @@ function timeForm(row,{month,manage,selected}){
     row?bText('reason',t('Lý do sửa','Reason for the correction')):bText('note',t('Ghi chú','Note'),'',false),
     row&&node('small',t('Bản sửa quay lại chờ duyệt. Bản cũ vẫn được lưu.','The correction returns for review. The earlier version is kept.'))
   ],(v,w)=>{
-    if(v.start_at>=v.end_at)throw Error(t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
+    if(v.start_at>=v.end_at)throw fieldError('end_at',t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
     return w(row?'attendance_correct':'attendance_record',{...v,start_at:bIso(v.start_at),end_at:bIso(v.end_at),
       ...(row?{attendance_ref:row.ref,expected_version:row.version}:{})})
   },undefined,{side:true,hint:t('Ca làm có thể kết thúc vào ngày hôm sau.','A shift can end the following day.')})

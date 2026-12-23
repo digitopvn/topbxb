@@ -36,7 +36,7 @@ Only send a requested invitation after preview and confirmation. Show private co
 
 ## When a call fails
 
-Every error returns a code, a message and usually a next_step. Follow next_step instead of repeating the call. After a timeout or an internal error, read the record first, then retry with the same idempotency_key. Share a trace_id only privately for support.
+Every error returns a code, a message and usually a next_step. Follow next_step instead of repeating the call. When a listed tool is suddenly not found, an administrator paused its feature or the role changed: refresh the tool list, check whoami and tell the person. After a timeout or an internal error, read the record first, then retry with the same idempotency_key. Share a trace_id only privately for support.
 
 ## Private handoffs
 

@@ -77,7 +77,8 @@ function taskTimeline(visible){
    const line=button('',()=>editTask(r),'plan-line')
    line.id='task-line-'+r.ref
    line.append(group('plan-name',uiAvatar(r.assignee_name,24),node('span',r.title)),track)
-   uiNamed(line,r.assignee_name,label,state!==statuses[r.status]&&statuses[r.status])
+   // The bar sits on a hidden axis, so its text joins the name here.
+   uiNamed(line,r.assignee_name,label,r.status==='in_progress'?statuses[r.status]+' · '+state:state)
    line.title=r.title+' · '+label;table.append(line)
   }
  }
@@ -117,14 +118,14 @@ function taskTimeline(visible){
 async function timelineSchedule(task,day){
  try{
   const result=await call('tasks_update',{task_ref:task.ref,expected_version:task.version,due_date:day,idempotency_key:crypto.randomUUID()})
-  await refresh()
   const key=crypto.randomUUID()
   const undo=button(t('Hoàn tác','Undo'),async()=>{
    undo.disabled=true
-   try{await call('tasks_update',{task_ref:task.ref,expected_version:result.version,due_date:null,idempotency_key:key});await refresh();notice(t('Đã bỏ hạn chót.','Deadline removed.'),'success')}
+   try{await call('tasks_update',{task_ref:task.ref,expected_version:result.version,due_date:null,idempotency_key:key});notice(t('Đã bỏ hạn chót.','Deadline removed.'),'success');await refresh()}
    catch(e){if(e.code==='VERSION_CONFLICT')await refresh();notice(e.message,'error')}
   })
   notice(t('Đã đặt hạn ','Due ')+dayName(day)+' · '+task.title,'success',undo)
+  await refresh()
  }catch(e){
   if(e.code==='VERSION_CONFLICT')await refresh()
   notice(e.message,'error')

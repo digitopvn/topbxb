@@ -12,7 +12,7 @@ Use the smallest set of checks covering a changed journey. Keep evidence and exc
 
 ## What agents can discover
 
-The public surfaces are [the skill](agents/topbxb/SKILL.md), `/llms.txt` and OAuth discovery documents. Search indexing, public data pages, social-preview images and a sitemap are unnecessary on this private origin. Check that the login barrier, caller-specific catalog, prompts and private download paths remain intact. A public marketing-site checker will flag this policy. Every operation needs a [title](../src/tool-titles.ts) in both languages and a place in [the guide](../src/guide.ts). Every refusal an agent can recover from needs a `next_step` in [the catalog](../src/catalog.ts). Edit [the skill source](../src/skill.ts) and its published copy together.
+The public surfaces are [the skill](agents/topbxb/SKILL.md), `/llms.txt` and OAuth discovery documents. Search indexing, public data pages, social-preview images and a sitemap are unnecessary on this private origin. Check that the login barrier, caller-specific catalog, prompts and private download paths remain intact. A public marketing-site checker will flag this policy. Every operation needs a [title](../src/tool-titles.ts) in both languages and a place in [the guide](../src/guide.ts). Every refusal code needs a `next_step` in [the catalog](../src/catalog.ts), and none may suggest a new `idempotency_key` before the record is read again. Edit [the skill source](../src/skill.ts) and its published copy together.
 
 See [deployment and recovery](deployment.md), [agent contract](specs/agents.md) and [two-organization acceptance](acceptance.vi.md).
 

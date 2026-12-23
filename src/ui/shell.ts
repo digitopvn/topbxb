@@ -163,7 +163,7 @@ function start() {
   })
   window.addEventListener('pagehide',()=>{revision++;stopWebMCP()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
-  window.addEventListener('online',()=>{if(!me||stale)refresh()})
+  window.addEventListener('online',()=>{if(!me||stale||offline)refresh()})
   returnToPlace()
   refresh()
 }

@@ -220,7 +220,7 @@ function calForm(r,day,minutes=540){
     field('location',t('Địa điểm hoặc liên kết','Place or link'),'text',r?.location||'',false),
     !r&&field('project_ref',t('Ai được xem?','Who can see this?'),[['',t('Chỉ mình tôi','Just me')],...projects.map(x=>[x.ref,t('Người xem dự án ','People with access to ')+x.name])],'',false)
   ],(v,w)=>{
-    if(v.starts_at>=v.ends_at)throw Error(t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
+    if(v.starts_at>=v.ends_at)throw fieldError('ends_at',t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
     return w(r?'meetings_update':'meetings_create',{...v,starts_at:bIso(v.starts_at),ends_at:bIso(v.ends_at),...(r?{meeting_ref:r.ref,expected_version:r.version,location:v.location||null}:{weekly_count:+v.weekly_count})})
   },undefined,{side:true,hint:t('Lịch hẹn không tự gửi thư mời ra ngoài.','Appointments do not send invitations.')})
 }

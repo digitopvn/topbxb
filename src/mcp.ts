@@ -12,6 +12,11 @@ import { iconLinks } from './ui/brand.js'
 
 const uri = 'ui://topbxb/brief.html'
 const mimeType = 'text/html;profile=mcp-app'
+// The library would answer an invalid argument with plain text. invoke() checks the same schema and names the fields.
+function advertised(input: ReturnType<typeof schema>) {
+  const { validate, ...standard } = input['~standard']
+  return { '~standard': { ...standard, validate: (value: unknown) => ({ value }) } } as unknown as typeof input
+}
 let skills: ReturnType<typeof SkillsExtension.load> | undefined
 export function mcp(req: Request, env: Env, actor: Actor) {
   const site = new URL(env.PUBLIC_URL).origin
@@ -117,7 +122,7 @@ export function mcp(req: Request, env: Env, actor: Actor) {
           {
             title: toolTitle(name, actor.locale),
             description: tool.description,
-            inputSchema: schema(tool),
+            inputSchema: advertised(schema(tool)),
             annotations: {
               readOnlyHint: !tool.write,
               destructiveHint:

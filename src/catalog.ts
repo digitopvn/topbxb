@@ -241,10 +241,38 @@ const recovery: Record<string, string> = {
   INVALID_INPUT: 'Correct the fields named in the message or in details against the tool’s input schema, then retry.',
   INVALID_CURSOR: 'Start again from the first page without a cursor.',
   VERSION_CONFLICT:
-    'Nothing was saved. Read the message and the current record, keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
+    'This call changed nothing, but an earlier attempt may have. Read the record again, or find the existing one by the number or name in the message. Stop if the change is already there. Otherwise keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
   STALE_PREVIEW: 'Nothing was applied. Request a fresh preview and confirm it with the person.',
-  IDEMPOTENCY_CONFLICT: 'This idempotency_key already belongs to a different request. Use a new key for the new change.',
+  IDEMPOTENCY_CONFLICT:
+    'An earlier request with this key was already recorded. Read that record first. Use a new key only if the person wants an additional change.',
   HANDOFF_REQUIRED: 'Reassign the person’s open work and customers with members_reassign first.',
+  OWNER_REQUIRED: 'Only the organization owner can approve this amount. Tell the person who to ask. Do not split the amount to get past the limit.',
+  PERIOD_LOCKED: 'The approved pay run protects this shift. Ask the person before reopening it with payroll_update.',
+  SHIFT_OVERLAP: 'Read attendance_list for that day and ask which shift is right. Correct the existing shift instead of adding another.',
+  STALE_DRAFT: 'Draft the pay again with payroll_draft, show the new amount, then ask for approval.',
+  DUPLICATE_SOURCE: 'This update is already saved. Read the task to confirm and do not send it again.',
+  DUPLICATE_ROW: 'Remove the repeated row from the file, then request a fresh preview.',
+  SOURCE_CONFLICT: 'This row was imported before with other values. Update the existing record instead of importing it again.',
+  ALREADY_LINKED: 'The link already exists. Nothing else is needed.',
+  ALREADY_EXISTS: 'Use the existing member or invitation from members_find or members_invites.',
+  CUSTOMER_IN_USE: 'Keep this customer as the main record and archive the other one, after the person agrees.',
+  DEPENDENCY_CYCLE: 'Read both tasks and ask which one must finish first.',
+  TEAM_ARCHIVED: 'Ask the person, restore the team with teams_restore, then retry.',
+  REVIEW_REQUIRED: 'Give the person the review_url from details in private. Only they can approve in the browser.',
+  CONNECT_REQUIRED: 'Use reminders_connect from the person’s own verified private chat and let them confirm. Do not switch to email.',
+  SCHEDULE_INACTIVE: 'Offer to start their reminders with schedules_set, then retry once they agree.',
+  DESTINATION_UNAVAILABLE: 'Read delivery_targets_list and help the person reconnect a private channel. Do not switch to email.',
+  UNLINK_PENDING: 'Delivery has stopped here. Call reminders_unlink again to finish in Dewee.',
+  REMINDER_NOT_CONFIGURED: 'An administrator must finish the reminder setup. Say so and do not retry.',
+  REMINDER_GATEWAY_REFUSED: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  REMINDER_GATEWAY_UNREACHABLE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  REMINDER_INVALID_RESPONSE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  EMAIL_UNAVAILABLE: 'An administrator must finish the email setup. Say so and do not retry.',
+  EMAIL_UNDELIVERABLE: 'Check the address with the person before trying another one.',
+  TOTAL_TOO_LARGE: 'Narrow the period or the filters, then read again.',
+  WORKSPACE_CHANGED: 'Another organization is open now. Reload, call whoami and confirm the organization before continuing.',
+  MISSING_CONSENT: 'Ask the person to choose their organization and approve access in their own browser.',
+  AUTH_UNAVAILABLE: 'Sign-in is not configured. Tell an administrator and do not retry.',
   DELIVERY_UNKNOWN: 'Do not send again. Ask the recipient or check the delivery record first.',
   INTERNAL_ERROR:
     'Read the record before retrying a write, then reuse the same idempotency_key. Share trace_id privately with support if it repeats.',
@@ -253,8 +281,13 @@ export const failure = ({ code, message, details }: AppError) => ({
   code,
   message,
   details,
-  ...(recovery[code] && { next_step: recovery[code] }),
+  ...nextStep(code),
 })
+// Every more specific input refusal is corrected the same way.
+function nextStep(code: string) {
+  const step = recovery[code] ?? (code.startsWith('INVALID_') ? recovery.INVALID_INPUT : undefined)
+  return step ? { next_step: step } : {}
+}
 export function problem(err: unknown) {
   return err instanceof AppError
     ? err

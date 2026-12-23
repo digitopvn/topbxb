@@ -39,7 +39,9 @@ app.use('*', async (c, next) => {
 })
 // People get a page with a way back. Agents and scripts get the same error shape as every tool.
 app.notFound((c) => {
-  if (c.req.method === 'GET' && c.req.header('accept')?.includes('text/html')) return missing(c as never)
+  const forAgents = /^\/(v1|mcp|api|\.well-known)(\/|$)/.test(c.req.path)
+  if (!forAgents && c.req.method === 'GET' && c.req.header('accept')?.includes('text/html'))
+    return missing(c as never)
   return c.json(
     {
       error: {

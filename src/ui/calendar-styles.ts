@@ -71,6 +71,9 @@ dialog.csv-wide:not(#finder){width:min(1080px,calc(100vw - 32px))}
 .csv-panel :is(.busy,.b-detail):empty{display:none}.csv-panel .busy{padding:0}
 .csv-body h3{margin:0;font-size:1.0625rem}.csv-body h3:focus{outline:0}
 .csv-foot{justify-content:flex-end}
+/* A card has no heading row, so the line number needs its own label. */
+@media(max-width:760px){.csv-table .ui-td:first-child:before{content:attr(data-label) ' '}}
+@media(min-width:761px){@container table (width < 860px){.csv-table .ui-table.wide .ui-td:first-child:before{content:attr(data-label) ' '}}}
 #fields .csv-panel .ui-td select{min-height:var(--hit)}
 .file-list{display:grid}.file-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:12px 0;border-top:1px solid var(--line)}
 .file-line .ui-two{flex:1 1 180px;overflow-wrap:anywhere}

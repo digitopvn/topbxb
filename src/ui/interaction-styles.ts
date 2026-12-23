@@ -34,6 +34,7 @@ dialog.side[open] #edit{min-height:100%;grid-template-rows:auto 1fr auto auto}
 dialog.side #fields{align-content:start}
 dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 .form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;align-items:start}
+#modal-title:focus{outline:0}
 .field-problem{color:var(--danger);font-size:.8125rem;font-weight:550}
 #fields [aria-invalid=true]{border-color:var(--danger)}
 #problem:not(:empty){display:block;padding:12px 16px;background:var(--dangersoft);margin:0 22px 18px;border-radius:10px;font-size:var(--body)}

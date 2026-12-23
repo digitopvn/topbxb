@@ -88,13 +88,13 @@ async function change(control,tool,args,key=crypto.randomUUID()){
   try {
     await call(tool,{...args,idempotency_key:key})
     const restore=focused&&control.id&&document.activeElement===document.body
+    notice(tool==='tasks_complete'?t('Đã hoàn tất công việc.','Task completed.'):t('Đã lưu.','Saved.'),'success')
     if(await refresh()===false)return
     if(restore&&location.hash===hash&&document.activeElement===document.body){
       const target=byId(control.id)||(tool==='features_set'&&byId('feature-search'))||
         (tool==='tasks_complete'&&(byId('task-line-'+args.task_ref)||byId('search')))
       if(target)target.focus({preventScroll:true})
     }
-    notice(tool==='tasks_complete'?t('Đã hoàn tất công việc.','Task completed.'):t('Đã lưu.','Saved.'),'success')
   }catch(error){
     if(error.code==='VERSION_CONFLICT')await refresh()
     notice(error.message,'error')

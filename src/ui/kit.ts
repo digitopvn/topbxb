@@ -123,7 +123,7 @@ function uiTwo(first,second){
 // rows: {cells:[text|Node], open?:fn, href?:string, label?:string, id?:string, tone?:string}
 // The first cell opens the record. The whole row is a pointer target, other controls stay usable.
 function uiTable(columns,rows,widths,label){
-  const table=group('ui-table'+(columns.length>5?' wide':''))
+  const table=group('ui-table'+(columns.length>5?' wide':columns.length===5?' mid':''))
   table.setAttribute('role','table');if(label)table.setAttribute('aria-label',label)
   table.style.setProperty('--cols',widths)
   const head=group('ui-tr ui-th',...columns.map(text=>{const cell=node('span',text||null);if(!text)cell.append(node('span',t('Thao tác','Actions'),'sr-only'));cell.setAttribute('role','columnheader');return cell}))
@@ -240,6 +240,17 @@ function uiBoard(columns,{id,name,card,canMove,move,label}){
   return board
 }
 `
+// Below this width a table of that size shows each record as a small card with labels.
+const tableCards = (size: 'mid' | 'wide', width: number) => String.raw`@container table (width < ${width}px){
+ .ui-table.${size}>.ui-th{display:none}
+ .ui-table.${size}>.ui-tr{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 16px;align-items:start}
+ .ui-table.${size} .ui-td:is(:first-child,:has(>.sl-row-actions)){grid-column:1/-1}.ui-table.${size} .ui-td:is(.blank,.none){display:none}
+ .ui-table.${size} .ui-td:not(:first-child)[data-label]:before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--muted);font-size:.7813rem}
+ .ui-table.${size}>.ui-tr:has(>.ui-td:last-child>.ui-menu)>.ui-td:first-child{padding-inline-end:48px}.ui-table.${size} .ui-td:last-child:has(>.ui-menu){position:absolute;top:10px;right:10px}
+ .ui-table.${size} .sl-row-actions{justify-content:flex-start}.ui-table.${size} .ui-td>select{padding-inline:10px 26px}
+}
+`
+
 export const kitStyles = String.raw`
 .ui-avatar{--size:28px;display:inline-grid;place-items:center;flex:none;width:var(--size);height:var(--size);border-radius:50%;
   background:var(--tint,var(--wash));color:#fff;font-size:calc(var(--size)*.38);font-weight:700;line-height:1;letter-spacing:-.01em}
@@ -248,8 +259,8 @@ export const kitStyles = String.raw`
 .ui-person{display:flex;align-items:center;gap:var(--s2);min-width:0;font-size:.8125rem}
 .ui-person>span:last-child{min-width:0;overflow-wrap:anywhere}
 .ui-chip{display:inline-flex;align-items:center;gap:6px;width:fit-content;min-width:0;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--muted);
-  font-size:.7813rem;font-weight:600;line-height:1.45;white-space:nowrap}
-.ui-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  font-size:.7813rem;font-weight:600;line-height:1.45}
+.ui-chip>span{min-width:0;overflow-wrap:break-word}
 .ui-chip i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .ui-chip .ui-icon{width:14px;height:14px}
 .ui-chip.green{background:var(--soft);color:var(--accent)}.ui-chip.amber{background:var(--warnsoft);color:var(--warning)}
@@ -319,7 +330,7 @@ export const kitStyles = String.raw`
 .ui-th{padding-block:10px;background:var(--wash);color:var(--muted);font-size:.75rem;font-weight:700;letter-spacing:.03em}
 .ui-td{min-width:0;overflow-wrap:anywhere}
 .ui-td :is(button,a,select,summary):not(.ui-row-open){position:relative;z-index:1}
-.ui-td button:not(.ui-row-open,.ui-toggle){min-height:38px;font-size:.8125rem}
+.ui-td button:not(.ui-row-open,.ui-toggle){min-height:38px;font-size:.8125rem;overflow-wrap:normal}
 .ui-row-open{display:block;width:100%;min-height:0;padding:0;border:0;background:transparent!important;text-align:left;font-weight:inherit;color:inherit;border-radius:6px}
 .ui-row-open:hover{text-decoration:none}
 /* A pressed transform would shrink the row-wide target to the first cell. */
@@ -346,13 +357,8 @@ export const kitStyles = String.raw`
 .ui-tile[aria-busy=true]{opacity:.6}
 .ui-grip{position:absolute;right:6px;bottom:6px;width:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;background:var(--paper);color:var(--accent);opacity:0;pointer-events:none}
 .ui-grip:focus-visible,.ui-grip[aria-pressed=true]{opacity:1;pointer-events:auto}
-/* Six or more columns need a wide card. Below that every record reads as a small card with labels. */
-@media(min-width:761px){@container table (width < 860px){
- .ui-table.wide>.ui-th{display:none}
- .ui-table.wide>.ui-tr{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 16px;align-items:start}
- .ui-table.wide .ui-td:first-child{grid-column:1/-1}.ui-table.wide .ui-td:is(.blank,.none){display:none}
- .ui-table.wide .ui-td:not(:first-child)[data-label]:before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--muted);font-size:.7813rem}
-}}
+/* Five columns need room, six need more. Below that every record reads as a small card with labels. */
+@media(min-width:761px){${tableCards('mid', 640)}${tableCards('wide', 860)}}
 @media(max-width:760px){
  .top:has(>.ui-actions>[id^=csv-]:only-child){position:relative}.top:has(>.ui-actions>[id^=csv-]:only-child) h1{padding-inline-end:52px}
  .top>.ui-actions:has(>[id^=csv-]:only-child){position:absolute;inset:-6px 0 auto auto;width:auto}.top>.ui-actions>[id^=csv-]:only-child{padding-inline:8px}

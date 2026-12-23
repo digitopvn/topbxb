@@ -117,7 +117,7 @@ function briefDetail(r,guide){
       send.disabled=area.readOnly=true;send.ariaBusy='true';problem.textContent=''
       try{
         await call('briefs_advance',{...args,idempotency_key:send.dataset.key})
-        keep();await refresh();notice(t('Đã trả lại để sửa.','Returned for edits.'),'success')
+        keep();notice(t('Đã trả lại để sửa.','Returned for edits.'),'success');await refresh()
       }catch(err){problem.textContent=err.message}
       finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
     }))

@@ -65,8 +65,9 @@ function dayGreeting(){
 function daySentence(callbacks){
   const strong=(text,tone='')=>node('b',text,tone),parts=[]
   const count=(n,one,many)=>n+' '+(n===1?one:many)
-  const today=tasks.filter(r=>r.open&&dueToday(r)).length,stuck=tasks.filter(r=>r.status==='blocked').length
-  const late=tasks.filter(r=>r.overdue&&!dueToday(r)).length
+  // Late work counts once, the same way the list below groups it.
+  const today=tasks.filter(r=>r.open&&!r.overdue&&dueToday(r)).length,stuck=tasks.filter(r=>r.status==='blocked').length
+  const late=tasks.filter(r=>r.overdue).length
   if(today)parts.push([strong(t(today+' việc đến hạn',count(today,'task due','tasks due')))])
   if(late)parts.push([strong(t(late+' việc quá hạn',count(late,'overdue task','overdue tasks')))])
   if(stuck)parts.push([strong(t(stuck+' việc bị kẹt',count(stuck,'blocked task','blocked tasks')),'red')])

@@ -7,10 +7,17 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 ### Features
 
 - **workspace:** a dropped connection keeps the loaded page and refreshes by itself, signing in again returns to the page that was open, and unknown addresses offer a way back (#46)
-- **forms:** each invalid field explains itself in the page language (#46)
+- **forms:** each invalid field explains itself in the page language, and an expired session keeps the text and links to sign-in (#46)
 - **ui:** one short way to write dates, wide tables become cards on tablets, shorter phone headers and filters, and very long names stay inside their card (#46)
 - **phones:** an icon and a manifest for the home screen, and a description when the sign-in link is shared (#46)
 - **agents:** refusals include `next_step`, `guide_find` covers every operation and returns `available` for an unknown phrase, MCP tools and prompts have Vietnamese and English titles, and the skill opens with the first call for each request (#46)
+- **mcp:** an invalid argument returns the same structured error as HTTP (#46)
+
+### Fixes
+
+- **workspace:** a saved change stays reported as saved, with its Undo, when the connection drops before the list reloads (#46)
+- **team:** the invite form describes the selected role (#46)
+- **tables:** buttons and team names no longer break mid-word on small laptops and tablets (#46)
 
 ### Performance
 

@@ -23,15 +23,15 @@ Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line w
 - When the answer to a save is lost, say that the outcome is unknown. Never say that nothing was saved.
 - A dialog opened over a draft returns to that draft. After a decision, keep the record open and move focus to the next available action or the heading.
 - Write an item’s type and status as text, never by colour alone. Collapse three or more overlapping calendar items into a list.
-- When the connection drops, keep the loaded page, say how old it is and offer a retry. Refresh by itself once the connection returns. Refused access clears the page.
-- Explain an invalid field beside it in the page language and move focus there. Never rely on the browser’s own message.
+- When the connection drops, keep the loaded page, say how old it is and offer a retry. Refresh by itself once the connection returns. A result that was already saved stays reported as saved, with its Undo. Refused access clears the page, except that an open form keeps its text and links to sign-in.
+- Explain an invalid field beside it in the page language and move focus there. Never rely on the browser’s own message. A required confirmation counts like any other field, and a form never refuses to save without a visible reason.
 - An unknown address says so and offers a way back. Signing in again returns to the page that was open, without its search text.
 - Hosted sign-in pages work without scripts. A script there only adds convenience and uses a per-response nonce.
 
 ## First paint and names
 
 - The page HTML carries the shell, the person’s name, company, role and permitted destinations. [The renderer](../src/ui/index.ts) serves the script and styles from `/assets/<version>/`, so a return visit downloads only the shell. A page left open during a release receives the current files without a long cache.
-- Load everything a page shows before revealing it. A slow optional source waits at most half a second. Nothing may push content the person is already reading.
+- Lists that have not arrived never appear as empty. Load everything a page shows before revealing it. A slow optional source waits at most half a second. Nothing may push content the person is already reading.
 - Build a spoken name from the visible text with `uiNamed`, then add context after it. Someone who uses their voice says what they see.
 - A table with more than five columns becomes cards when its container is narrow. A card hides cells that hold no value.
 - On a phone, put the first record within the first screen where possible. Keep rarely used actions short and beside the heading.

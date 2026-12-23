@@ -154,7 +154,7 @@ function csvButton(kind,webStamp){
     // Step 2
     function match(){
       release()
-      const needs=csvNeeds[kind],sample=i=>i<0?'':state.rows.map(r=>r[i]).find(Boolean)||''
+      const needs=csvNeeds[kind],sample=i=>i<0?'—':state.rows.map(r=>r[i]).find(Boolean)||'—'
       const next=button(t('Xem trước ','Preview ')+state.rows.length+t(' dòng',state.rows.length===1?' row':' rows'),()=>preview(),'primary')
       const unused=node('small'),options=[['-1',t('Không dùng','Not used')],...state.header.map((h,i)=>[String(i),h||t('Cột ','Column ')+(i+1)])]
       const sync=()=>{

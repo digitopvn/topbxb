@@ -26,7 +26,8 @@ export function languageLink(c: AuthContext) {
   const to = language(c) === 'vi' ? 'en' : 'vi'
   const url = new URL(c.req.url)
   url.searchParams.set('lang', to)
-  return html`<a href="${url.pathname + url.search}" lang="${to}">${to === 'en' ? 'English' : 'Tiếng Việt'}</a>`
+  // Only the query changes, so an address such as //elsewhere can never become the target.
+  return html`<a href="${url.search}" lang="${to}">${to === 'en' ? 'English' : 'Tiếng Việt'}</a>`
 }
 
 // Pages work without scripts. An optional enhancement runs only with this response's nonce.

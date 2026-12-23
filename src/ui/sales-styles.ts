@@ -9,7 +9,7 @@ export const salesStyles = String.raw`
 .sl-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
 .sl-late,.ui-facts .amber,.fin-used .amber{color:var(--warning);font-weight:600}
 .ui-facts .green{color:var(--accent)}.ui-facts .red,.fin-used .red{color:var(--danger)}
-.sl-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.sl-row-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;min-width:0}
 .sl-stack{display:grid;gap:6px;min-width:0}
 .sl-pad{padding:0 18px 14px}.fin-foot{padding-block:14px;border-top:1px solid var(--line)}
 
