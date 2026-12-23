@@ -186,7 +186,7 @@ async function salesRecords(root,top){
     const spec={
       name:[t('Tên','Name'),'minmax(0,2fr)',r=>uiTwo(r.name,r.customer||'')],
       from:[t('Từ','From'),'minmax(0,1.2fr)',r=>all.find(x=>x.ref===r.parent_ref)?.name],
-      amount:[t('Giá trị','Amount'),'minmax(0,1.1fr)',r=>r.amount_vnd!=null&&node('strong',cash(r.amount_vnd))],
+      amount:[t('Giá trị','Amount'),'minmax(0,1.25fr)',r=>r.amount_vnd!=null&&node('strong',cash(r.amount_vnd))],
       close:[t('Dự kiến chốt','Expected close'),'minmax(0,1.2fr)',closing],
       renewal:[t('Gia hạn','Renewal'),'minmax(0,.9fr)',r=>slDate(r.renewal_on,true)],
       expires:[t('Hết hạn','Expires'),'minmax(0,.9fr)',r=>slDate(r.expires_on,true)],

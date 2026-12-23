@@ -127,7 +127,7 @@ function uiTwo(first,second){
 function uiTable(columns,rows,widths,label){
   // Fixed minimums, gaps and padding tell how much room the columns need before they turn into cards.
   const need=[...widths.matchAll(/(\d+)px/g)].reduce((sum,m)=>sum+ +m[1],14*(columns.length-1)+36)
-  const table=group('ui-table'+(columns.length>5?' wide':need>640?' fit':columns.length===5?' mid':''))
+  const table=group('ui-table'+(columns.length>5?' wide':need>690?' fit':need>600||columns.length===5?' mid':''))
   table.setAttribute('role','table');if(label)table.setAttribute('aria-label',label)
   table.style.setProperty('--cols',widths)
   const head=group('ui-tr ui-th',...columns.map(text=>{const cell=node('span',text||null);if(!text)cell.append(node('span',t('Thao tác','Actions'),'sr-only'));cell.setAttribute('role','columnheader');return cell}))
@@ -136,7 +136,8 @@ function uiTable(columns,rows,widths,label){
     const line=group('ui-tr '+(row.tone||''),...row.cells.map((value,i)=>{
       const cell=node('div',null,'ui-td');cell.setAttribute('role','cell')
       if(columns[i])cell.dataset.label=columns[i]
-      let content=value instanceof Node?value:value!=null&&value!==''?node('span',value,uiFigure(value)):null
+      let content=value instanceof Node?value:value!=null&&value!==''?node('span',value):null
+      if(content&&!content.childElementCount&&uiFigure(content.textContent))content.classList.add('ui-figure')
       if(i===0&&(row.open||row.href)&&content){
         const opener=row.href?link('',row.href):button('',row.open)
         opener.className='ui-row-open';opener.append(content)
@@ -362,7 +363,7 @@ export const kitStyles = String.raw`
 .ui-tile[aria-busy=true]{opacity:.6}
 .ui-grip{position:absolute;right:6px;bottom:6px;width:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;background:var(--paper);color:var(--accent);opacity:0;pointer-events:none}
 .ui-grip:focus-visible,.ui-grip[aria-pressed=true]{opacity:1;pointer-events:auto}
-@media(min-width:761px){${tableCards('mid', 640)}${tableCards('fit', 730)}${tableCards('wide', 860)}}
+@media(min-width:761px){${tableCards('mid', 640)}${tableCards('fit', 712)}${tableCards('wide', 860)}}
 @media(max-width:760px){
  .top:has(>.ui-actions>[id^=csv-]:only-child){position:relative}.top:has(>.ui-actions>[id^=csv-]:only-child) h1{padding-inline-end:52px}
  .top>.ui-actions:has(>[id^=csv-]:only-child){position:absolute;inset:-6px 0 auto auto;width:auto}.top>.ui-actions>[id^=csv-]:only-child{padding-inline:8px}

@@ -34,7 +34,7 @@ function slForecast(f,fix){
     uiTable([t('Cách tính','Method'),t('Ước tính','Estimate'),t('Sai lệch','Error')],[
       {cells:[t('Trung bình 3 tháng trước đó','Mean of the 3 months before'),money(c.projected_vnd),error(c.projection_error_vnd)]},
       {cells:[t('Tháng liền trước (','Month before (')+month(c.baseline_period)+')',money(c.baseline_vnd),error(c.baseline_error_vnd)]},
-      {cells:[node('strong',t('Thực tế ','Recorded ')+month(c.period)),node('strong',money(c.actual_vnd),uiFigure(money(c.actual_vnd))),'–']}],'minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)',t('Sai lệch của cách tính','Method error')))
+      {cells:[node('strong',t('Thực tế ','Recorded ')+month(c.period)),node('strong',money(c.actual_vnd)),'–']}],'minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)',t('Sai lệch của cách tính','Method error')))
 
   const inputs=node('details',null,'sl-inputs');inputs.append(node('summary',t('Số liệu từng tháng dùng để tính','Monthly inputs')),
     uiTable([t('Tháng','Month'),t('Đã giao trừ hoàn tiền','Delivered less refunds'),t('Đơn giao / hoàn','Delivered / refunded'),t('Thắng / thua','Won / lost')],

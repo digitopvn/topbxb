@@ -71,7 +71,7 @@ function timeShifts(view,write,owner,payOf){
     return group('ui-actions',no,yes,fix(r))
   }
   const table=(title,list,columns,cells,empty,foot)=>uiCard(title,{flush:true},list.length?uiTable(columns,list.map(r=>({cells:cells(r),tone:r.member_ref===me.member_ref&&manage?'own':''})),
-    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(244px,1.5fr)',title.textContent||title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
+    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(214px,1.5fr)',title.textContent||title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
   const waiting=rows.filter(r=>r.status==='pending'),done=rows.filter(r=>r.status!=='pending'),name=opsMonthName(month)
   const total=done.filter(r=>r.status==='approved').reduce((n,r)=>n+r.period_minutes,0)
   return [table(opsHome('shift-ok shift-no',t('Ca chờ duyệt · ','Shifts to review · ')+name),waiting,[t('Người','Person'),t('Ca làm','Shift'),t('Trong tháng','In the month'),manage?t('Quyết định','Decision'):t('Trạng thái','Status')],
