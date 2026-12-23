@@ -20,7 +20,19 @@ const vnZone='Asia/Ho_Chi_Minh'
 const bDay=(d=Date.now())=>new Date(d).toLocaleDateString('sv-SE',{timeZone:vnZone})
 const bStamp=d=>new Date(d).toLocaleString('sv-SE',{timeZone:vnZone}).replace(' ','T').slice(0,16)
 const bIso=s=>s?new Date(s+(s.length===16?':00':'')+'+07:00').toISOString():undefined
-const bDate=(s,showTime=false)=>s?new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{timeZone:vnZone,day:'numeric',month:'short',...(showTime?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})}).format(new Date(s)):''
+// One way to write a date everywhere. The year appears only when it is not this year.
+const dateFormat=options=>new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{timeZone:'UTC',...options})
+function dateText(value,{weekday=false,year=false,time=false,zone=vnZone}={}){
+ if(!value)return ''
+ const dated=String(value).length>10||typeof value==='number',at=new Date(value)
+ const key=dated?at.toLocaleDateString('sv-SE',{timeZone:zone}):value,day=new Date(key)
+ const long=year||key.slice(0,4)!==bDay().slice(0,4)
+ // A day in another year is far enough that its weekday adds nothing.
+ const name=weekday&&!long?dateFormat({weekday:'short'}).format(day).replace(/^Th(?:ứ)? /,'T')+', ':''
+ return name+dateFormat({day:'numeric',month:vi?'numeric':'short',...(long?{year:'numeric'}:{})}).format(day)
+  +(time&&dated?' · '+at.toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'}):'')
+}
+const bDate=(s,showTime=false)=>dateText(s,{time:showTime})
 const cash=n=>new Intl.NumberFormat(vi?'vi-VN':'en-GB',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(n)
 function numeric(name,label,value='',required=true) {
  const f=field(name,label,'number',value,required); f.lastChild.max=String(Number.MAX_SAFE_INTEGER);return f

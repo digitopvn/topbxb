@@ -10,6 +10,7 @@ import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
 import { assetFile, workspace, type Start } from './ui/index.js'
 import { missing } from './auth/views.js'
+import { iconFile, manifest } from './ui/brand.js'
 import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
 
@@ -91,6 +92,17 @@ app.get('/fonts/:version/:file', (c) => {
   c.set('fixed', true)
   return c.body(file, 200, { 'Content-Type': 'font/woff2' })
 })
+app.get('/icons/:version/:name', (c) => {
+  const file = iconFile(c.req.param('version'), c.req.param('name'))
+  if (!file) return c.notFound()
+  c.set('fixed', true)
+  return c.body(file.body, 200, { 'Content-Type': file.type })
+})
+app.get('/app.webmanifest', (c) =>
+  c.body(JSON.stringify(manifest(c.req.query('lang') !== 'en')), 200, {
+    'Content-Type': 'application/manifest+json',
+  }),
+)
 app.get('/assets/:version/:name', (c) => {
   const file = assetFile(c.req.param('version'), c.req.param('name'))
   if (!file) return c.notFound()

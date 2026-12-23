@@ -40,7 +40,7 @@ function dirCustomers(top) {
   const p=params(),action=createAction('customers')
   if(p.has('archived'))return dirArchive(top,'customers')
   const csv=csvButton('customers')
-  uiHead(top,{text:t(customers.length+' khách hàng · tìm không cần dấu',customers.length+(customers.length===1?' customer':' customers')),actions:[csv]})
+  uiHead(top,{text:customers.length&&t(customers.length+' khách hàng',customers.length+(customers.length===1?' customer':' customers')),actions:[csv]})
   if(!customers.length){
     main.append(uiEmpty('customers',t('Chưa có khách hàng','No customers yet'),action?t('Thêm khách đầu tiên để ghi bước tiếp theo và gắn dự án.','Add your first customer to plan a next step and link projects.'):t('Khách hàng bạn phụ trách hoặc được chia sẻ sẽ hiện ở đây.','Customers you own or that are shared with you appear here.'),action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')))
     const old=dirArchiveLink('customers');if(old)main.append(old)
@@ -54,7 +54,7 @@ function dirCustomers(top) {
   const total=key=>customers.filter(match[key]).length
   const select=group('dir-late'),list=dirBrowse({placeholder:t('Tìm tên, số điện thoại, email','Search name, phone or email'),
     segs:()=>[['all',t('Tất cả','All'),customers.length],['mine',t('Tôi phụ trách','Mine'),total('mine')],(ready||p.get('filter')==='follow')&&['follow',t('Cần theo dõi','Needs follow-up'),ready?total('follow'):'…'],['unassigned',t('Chưa giao','Unassigned'),total('unassigned')],['next',t('Thiếu bước','No next step'),total('next')]].filter(Boolean).map(([key,text,n])=>[key,text+' · '+n]),
-    selects:[owners.size>1&&['owner',t('Người phụ trách','Owner'),[['',t('Mọi người phụ trách','All owners')],...owners]]],tail:select,draw:(term,key)=>{
+    selects:[owners.size>1&&['owner',t('Người phụ trách','Owner'),[['',t('Mọi người phụ trách','All owners')],...owners]]],more:select,draw:(term,key)=>{
       const q=params(),digits=/^[\d\s()+.-]+$/.test(term)&&term.replace(/\D/g,'')
       const rows=customers.filter(c=>(!key||match[key](c))&&(!q.get('owner')||c.owner_ref===q.get('owner'))&&(!ready||!q.get('stage')||profiles.get(c.ref)?.stage===q.get('stage'))&&(!segment||!q.get('segment')||segment.has(c.ref))
         &&(dirMatch(term,c.name,c.email,c.phone,c.owner_name,c.next_step)||digits&&c.phone?.replace(/\D/g,'').includes(digits)))
@@ -73,7 +73,7 @@ function dirCustomers(top) {
     for(const r of data.items)profiles.set(r.ref,r)
     ready=true
     const due=total('follow'),lead=main.querySelector('.ui-lead')
-    lead.textContent=t(customers.length+' khách hàng · '+due+' cần theo dõi · tìm không cần dấu',customers.length+(customers.length===1?' customer':' customers')+' · '+due+' to follow up')
+    lead.textContent=t(customers.length+' khách hàng · '+due+' cần theo dõi',customers.length+(customers.length===1?' customer':' customers')+' · '+due+' to follow up')
     const pick=(key,label,options,run)=>{const el=node('select');for(const [value,text] of options)el.add(new Option(text,value));el.value=params().get(key)||'';if(!el.value)el.value='';el.id='by-'+key;el.setAttribute('aria-label',label);el.onchange=()=>{setFilter(key,el.value);run()};return el}
     const load=async()=>{const name=params().get('segment');segment=name?new Set((await crmProfiles({segment:name})).items.map(r=>r.ref)):null;if(list.el.isConnected)list.redraw()}
     select.append(pick('stage',t('Giai đoạn','Stage'),[['',t('Mọi giai đoạn','All stages')],...Object.entries(crmStages)],()=>list.redraw()))

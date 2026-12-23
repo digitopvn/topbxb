@@ -12,8 +12,7 @@ function dueToday(row){
 const dayShift=(key,n)=>new Date(Date.parse(key)+n*86400000).toISOString().slice(0,10)
 const dayMonday=(key=bDay())=>dayShift(key,-((new Date(key).getUTCDay()+6)%7))
 const dayClock=stamp=>bStamp(stamp).slice(11)
-const dayName=key=>new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'short',day:'numeric',month:'numeric',
-  ...(key.slice(0,4)===bDay().slice(0,4)?{}:{year:'numeric'}),timeZone:'UTC'}).format(new Date(key)).replace('Thứ ','Th ')
+const dayName=key=>dateText(key,{weekday:true})
 const dayValid=key=>/^20\d\d-\d\d-\d\d$/.test(key||'')&&Number.isFinite(Date.parse(key))&&new Date(key).toISOString().slice(0,10)===key
 // The deadline as people say it: a clock today, days late once missed, otherwise the date.
 function dayWhen(task){

@@ -3,6 +3,7 @@ export const salesStyles = String.raw`
 .sl-nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;min-width:0}
 .sl-nav .ui-tabs{flex:1 1 auto;max-width:100%}
 .sl-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.sl-tools:empty{display:none}
+@media(max-width:760px){.sl-tools{flex-wrap:nowrap}.sl-tools>select{flex:1 1 0;min-width:0}}
 .sl-tools :is(select,input){max-width:190px;font-size:.8125rem;font-weight:600}
 .sl-block{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--s4);min-width:0}
 .sl-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
@@ -99,7 +100,7 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 @media(max-width:1180px){.fin-due{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
  .ui-board.sl-board{grid-auto-columns:minmax(260px,84%)}
- .sl-nav{gap:10px}.sl-nav .ui-tabs{flex-basis:100%}
+ .sl-nav{gap:10px}.sl-nav>.sl-tools{flex:1 1 100%;min-width:0}.sl-nav .ui-tabs{flex-basis:100%}
  .sl-tools :is(select,input){font-size:1rem;max-width:100%}
  .ui-td button:not(.ui-row-open,.ui-toggle),.ui-menu>summary{min-height:44px}.ui-menu>summary{width:44px}
  .fin-check{grid-template-columns:minmax(0,1fr)}

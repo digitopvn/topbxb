@@ -78,8 +78,8 @@ const text=(tag,value,className)=>{const node=document.createElement(tag);if(cla
 const listText=(links)=>{if(!Array.isArray(links)||!links.length)return '';const first=links.slice(0,2).map(link=>[link.title,link.assignee_name].filter(Boolean).join(' · ')).join('; ');return first+(links.length>2?' +'+(links.length-2):'')}
 function dateLabel(row){
  const zone=typeof row.timezone==='string'&&row.timezone?row.timezone:'Asia/Ho_Chi_Minh',lang=vi?'vi-VN':'en-GB'
- if(row.due_at){try{return new Intl.DateTimeFormat(lang,{timeZone:zone,day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(row.due_at))}catch{return String(row.due_at)}}
- if(row.due_date){const parts=String(row.due_date).split('-');if(parts.length===3&&parts[0].length===4&&parts[1].length===2&&parts[2].length===2){const year=Number(parts[0]),month=Number(parts[1]),day=Number(parts[2]);if(Number.isInteger(year)&&Number.isInteger(month)&&Number.isInteger(day))return new Intl.DateTimeFormat(lang,{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(Date.UTC(year,month-1,day,12)))}return String(row.due_date)}
+ if(row.due_at){try{return new Intl.DateTimeFormat(lang,{timeZone:zone,day:'numeric',month:vi?'numeric':'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(row.due_at))}catch{return String(row.due_at)}}
+ if(row.due_date){const parts=String(row.due_date).split('-');if(parts.length===3&&parts[0].length===4&&parts[1].length===2&&parts[2].length===2){const year=Number(parts[0]),month=Number(parts[1]),day=Number(parts[2]);if(Number.isInteger(year)&&Number.isInteger(month)&&Number.isInteger(day))return new Intl.DateTimeFormat(lang,{timeZone:'UTC',day:'numeric',month:vi?'numeric':'short',year:'numeric'}).format(new Date(Date.UTC(year,month-1,day,12)))}return String(row.due_date)}
  return labels.noDate
 }
 function owner(row){return row.owner_label||row.assignee_name||labels.unassigned}

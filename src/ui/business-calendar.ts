@@ -34,7 +34,7 @@ async function calendarPage(root,top){
   if(opsWrites())barAction(opsId('new-meeting',button(t('+ Thêm lịch hẹn','+ New appointment'),()=>create(),'primary')))
   const last=days[6],span=from.slice(0,7)===last.slice(0,7)?Number(from.slice(8))+'–'+opsShort(last):opsShort(from)+' – '+opsShort(last)
   uiHead(top,{title:t('Tuần ','Week ')+span,
-    text:t('Hạn việc và lịch hẹn trong một tuần · giờ Việt Nam · lịch hẹn trùng sẽ bị từ chối thay vì nhân đôi','Deadlines and appointments in one week · Vietnam time · a clashing appointment is refused, never doubled')})
+    text:t('Hạn việc và lịch hẹn theo giờ Việt Nam. Lịch hẹn trùng giờ sẽ bị từ chối.','Deadlines and appointments in Vietnam time. A clashing appointment is refused.')})
   const step=(id,symbol,label,n)=>{const b=opsId(id,button('',()=>bParam('from',calShift(from,n)),'ops-icon'));b.append(icon(symbol));b.setAttribute('aria-label',label);b.title=label;return b}
   const teamPicker=scope==='team'&&teams.length>1&&select(choices(teams),team.ref)
   if(teamPicker){teamPicker.id='cal-team';teamPicker.setAttribute('aria-label',labels.teams);teamPicker.onchange=()=>bParam('team',teamPicker.value)}

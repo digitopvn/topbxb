@@ -31,7 +31,7 @@ function timePage(view,tab){
   for(const s of shifts)if(s.status==='approved')payable.set(s.member_ref,s.name)
   for(const s of pending)payable.delete(s.member_ref)
   for(const r of pays)payable.delete(r.member_ref)
-  uiHead(top,{text:manage?t('Giờ làm và lương gộp nội bộ · mỗi người chỉ thấy phiếu lương đã khóa của mình','Hours and internal gross pay · each person sees only their own locked statement'):t('Giờ làm của bạn và phiếu lương đã khóa','Your hours and locked pay statement'),
+  uiHead(top,{text:manage?t('Giờ làm và lương gộp nội bộ. Mỗi người chỉ thấy phiếu đã khóa của mình.','Hours and internal gross pay. Each person sees only their own locked statement.'):t('Giờ làm của bạn và phiếu lương đã khóa','Your hours and locked pay statement'),
     actions:[...(manage&&members.length?opsScope(selected):[]),opsMonth(month)]})
   if(tab==='attendance'&&write)barAction(opsId('new-shift',button(t('+ Ghi ca làm','+ Record shift'),()=>timeForm(null,view),'primary')))
   if(tab==='payroll'&&manage&&payable.size)barAction(opsId('new-pay',button(t('+ Tính lương nháp','+ Draft pay'),()=>payForm(null,month,payable),'primary')))

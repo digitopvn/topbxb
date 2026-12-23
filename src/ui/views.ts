@@ -36,14 +36,7 @@ function createAction(view) {
   const [label,action]=actions[view]
   return button('+ '+label,action,'primary')
 }
-function due(task) {
-  if(!task.due_at&&!task.due_date)return ''
-  const format={day:'numeric',month:'short',timeZone:vnZone}
-  if(task.due_at){format.hour='2-digit';format.minute='2-digit'}else format.timeZone='UTC'
-  const date=new Date(task.due_at||task.due_date+'T00:00:00Z')
-  if(date.getUTCFullYear()!==new Date().getUTCFullYear())format.year='numeric'
-  return date.toLocaleString(vi?'vi-VN':'en-GB',format)
-}
+const due=task=>dateText(task.due_at||task.due_date,{time:!!task.due_at})
 function dirFilters(placeholder,options,draw,settings=false) {
   const query=settings?'feature':'q',filter=settings?'state':'filter'
   const search=node('input')

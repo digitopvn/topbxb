@@ -5,9 +5,8 @@ function timelineStart(){
 }
 function timelineHead(){
  const first=timelineStart(),last=dayShift(first,13)
- const full=d=>new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(d))
  return {title:t('Tiến độ 2 tuần','Two-week timeline'),
-  text:full(first)+' – '+full(last)+t(' · việc chỉ có một ngày là mốc ◆, có đủ hai đầu là thanh',' · a single date is a milestone ◆, a start and an end make a bar')}
+  text:dateText(first)+' – '+dateText(last)+t(' · việc chỉ có một ngày là mốc ◆, có đủ hai đầu là thanh',' · a single date is a milestone ◆, a start and an end make a bar')}
 }
 function timelineSteps(){
  const first=timelineStart()

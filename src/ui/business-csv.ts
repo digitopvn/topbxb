@@ -58,7 +58,8 @@ function csvButton(kind,webStamp){
   if(!admin||!me.scopes.includes('org:admin')||!enabled(leads?'customers':kind)||(leads&&!enabled('crm'))||(!canImport&&!canExport))return null
   const title=leads?t('Khách tiềm năng','Leads'):labels[kind]
   const label=canImport&&canExport?t('Nhập / xuất CSV','Import / export CSV'):canImport?labels.imports:labels.exports
-  const opener=button(label,openCsv);opener.id='csv-'+kind
+  const short=label.endsWith(' CSV'),opener=button('',openCsv)
+  opener.append(...(short?[node('span',label.slice(0,-3),'csv-long'),'CSV']:[label]));opener.id='csv-'+kind
   return opener
 
   function openCsv(){

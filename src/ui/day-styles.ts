@@ -86,6 +86,7 @@ export const dayStyles = String.raw`
 .day-line:focus-visible{outline-offset:-3px}
 @media(hover:hover){.day-item:hover{background:color-mix(in srgb,var(--wash) 55%,transparent)}.day-item .day-line:hover{background:transparent}}
 .day-when{display:flex;align-items:center;justify-content:flex-end;gap:5px;text-align:right;font-size:.8438rem;font-weight:600;color:var(--muted)}
+.day-line .day-when{flex-direction:column;align-items:flex-end;justify-content:center;gap:0;white-space:nowrap}
 .day-when.late{color:var(--danger)}.day-when .ui-icon{width:15px;height:15px}
 .day-check{display:grid;place-items:center;width:44px;height:44px;margin-left:9px;padding:0;border:0;background:transparent}
 .day-check i,.day-check.on,.day-check.off:before{content:'';width:25px;height:25px;border:2px solid var(--border);border-radius:8px}

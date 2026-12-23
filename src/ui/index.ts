@@ -1,4 +1,5 @@
 import { styles } from './styles.js'
+import { headIcons } from './brand.js'
 import { controller } from './controller.js'
 import { views } from './views.js'
 import { forms } from './forms.js'
@@ -120,9 +121,8 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
   const close = vi ? 'Đóng' : 'Close'
   return `<!doctype html><html lang="${vi ? 'vi' : 'en'}"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-
     <script>try{const mode=localStorage.getItem('topbxb.theme');if(mode==='light'||mode==='dark')document.documentElement.dataset.theme=mode}catch{}</script>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath fill='%23086749' d='M1 1h28v7H18v21h-7V8H1zM1 12h6v12H1zm22 0h6v12h-6z'/%3E%3C/svg%3E">
+    ${headIcons(vi)}
     <meta name="robots" content="noindex,nofollow"><meta name="description" content="${vi ? 'Công việc, lịch hẹn và chăm sóc khách hàng của nhóm.' : 'Your team’s tasks, calendar and customer follow-ups.'}">
     <meta name="color-scheme" content="light dark"><title>TOPBXB</title>
     ${['latin-800', 'vietnamese-800', 'vietnamese-700'].map((key) => `<link rel="preload" href="/fonts/${fontVersion}/${key}.woff2" as="font" type="font/woff2" crossorigin>`).join('')}

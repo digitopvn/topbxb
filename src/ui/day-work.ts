@@ -68,7 +68,7 @@ function dayRow(task){
   const line=button('',()=>editTask(task),'day-line')
   line.id='task-line-'+task.ref
   line.append(uiTwo(task.title,project),uiStatus(task.status,task.overdue),uiPerson(task.assignee_name),
-    node('span',dayWhen(task),'day-when'+(task.overdue?' late':'')))
+    group('day-when'+(task.overdue?' late':''),...dayWhen(task).split(' · ').map(part=>node('span',part))))
   if(task.status==='blocked'&&task.blocker)line.firstChild.append(node('small',task.blocker,'red'))
   uiNamed(line)
   return group('day-item is-'+task.status,dayCheck(task),line)

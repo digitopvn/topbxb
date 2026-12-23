@@ -45,6 +45,8 @@ function teamPage(top) {
     const load=manage&&enabled('tasks')&&enabled('projects')
     const draw=()=>{
       const term=dirFold(search.value),rows=members.filter(r=>(!chosen||r.teams.includes(chosen.name))&&dirMatch(term,r.name,roles[r.role],...r.teams))
+      // The page heading already gives the total. The number returns while a search narrows it.
+      count.className=term?'':'sr-only'
       count.textContent=t(rows.length+' thành viên',rows.length+(rows.length===1?' member':' members'))
       found.replaceChildren(rows.length?uiTable([t('Thành viên','Member'),t('Vai trò','Role'),grouped&&t('Nhóm','Teams'),load&&t('Việc mở','Open tasks'),manage&&''].filter(x=>x!==false),rows.map(r=>({href:dirHash('team',{member:r.ref}),label:r.name,cells:[group('cust-id',uiAvatar(r.name,32),uiTwo(r.name,r.ref===me.member_ref?t('Bạn','You'):'')),teamRole(r),...(grouped?[r.teams.join(', ')||'—']:[]),...(load?[open.get(r.ref)||'0']:[]),...(manage?[teamMenu(r,chosen)]:[])]})),
         ['minmax(150px,1.8fr)','minmax(156px,1.2fr)',grouped&&'1.3fr',load&&'.7fr',manage&&'44px'].filter(Boolean).join(' '),labels.members):

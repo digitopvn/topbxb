@@ -135,7 +135,8 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
 }
 @media(max-width:760px){
   .dir-search{flex-basis:100%;max-width:none}.dir-filters>select{flex:1 1 140px;min-height:var(--hit)}.dir-seg{flex:1 1 100%}
-  .dir-view{margin:0}
+  .dir-view{display:none}
+  .team-table>.ui-card-head>.ui-card-right{width:100%;margin:0}
   .proj-task{grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px 12px calc(16px + var(--depth,0)*12px)}
   .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end}.proj-task>.ui-person>span:last-child{display:none}.proj-task .proj-due{grid-column:3;grid-row:1}
   .proj-group{grid-template-columns:minmax(0,1fr) 76px 44px;padding-inline:calc(16px + var(--depth,0)*12px) 8px}

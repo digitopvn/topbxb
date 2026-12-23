@@ -154,6 +154,7 @@ function refresh() {
 }
 async function refreshWorkspace() {
   const stamp=++revision
+  syncBarDate()
   stopWebMCP()
   finderTrigger.disabled=true
   main.setAttribute('aria-busy','true')
