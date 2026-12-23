@@ -36,10 +36,22 @@ function dayProgress(ref){
 }
 // One request per refresh and per source. A failed source is retried on the next draw.
 let dayCache={stamp:-1}
-function dayLoad(name,args){
+function loadOnce(key,run){
   if(dayCache.stamp!==revision)dayCache={stamp:revision}
   const cache=dayCache
-  return cache[name]??=call(name,args).catch(e=>{delete cache[name];throw e})
+  return cache[key]??=run().catch(e=>{delete cache[key];throw e})
+}
+const dayLoad=(name,args)=>loadOnce(name,()=>call(name,args))
+const dayCalendar=()=>dayLoad('calendar_list',{from:bDay(),days:1,limit:100})
+const dayHandoffs=()=>dayLoad('tasks_handoff',{limit:20})
+const dayFollowups=()=>dayLoad('account_followups',{limit:20})
+const dayMay=queue=>dayQueueRoutes().some(([key])=>key===queue)
+// What the open page shows beside its lists, requested together with them.
+function pageExtras(){
+  const p=params()
+  if(page()==='customers'&&![...p.keys()].some(key=>['customer','archived'].includes(key)))return custExtras()
+  if(page()!=='work'||p.has('queue')||p.has('view')||!enabled('projects')||!enabled('tasks'))return []
+  return [enabled('calendar')&&dayCalendar(),dayMay('handoffs')&&dayHandoffs(),dayMay('clients')&&dayFollowups()].filter(Boolean)
 }
 function dayFailed(card,error,retry){
   card.append(group('day-failed',node('p',error.message),retry&&button(t('Thử lại','Retry'),retry)))
@@ -141,7 +153,7 @@ function dayAgenda(){
   const load=()=>{
     list.replaceChildren(node('li',t('Đang tải lịch…','Loading schedule…'),'day-slot-none'))
     card.querySelector('.day-failed')?.remove()
-    dayLoad('calendar_list',{from:today,days:1,limit:100}).then(data=>{
+    dayCalendar().then(data=>{
       const clock=dayClock(Date.now())
       draw([...timed(),...data.items.filter(r=>r.kind==='meeting').map(r=>{
         const start=r.day<today?'00:00':dayClock(r.starts_at),end=r.last>today?'24:00':dayClock(r.ends_at)
@@ -181,7 +193,7 @@ function dayAttention(){
     }))
   }
   draw()
-  if(dayQueueRoutes().some(([key])=>key==='handoffs'))dayLoad('tasks_handoff',{limit:20}).then(data=>{
+  if(dayMay('handoffs'))dayHandoffs().then(data=>{
     const shown=new Set(known.map(k=>k.task.ref))
     draw(data.items.filter(r=>r.stage==='received'&&!shown.has(r.ref)).map(r=>({kind:'handoff',
       task:tasks.find(x=>x.ref===r.ref)||r,text:r.next_step})))
@@ -202,12 +214,12 @@ function dayProjects(){
     }))
 }
 function dayCallbacks(onCount){
-  if(!dayQueueRoutes().some(([key])=>key==='clients'))return null
+  if(!dayMay('clients'))return null
   const body=group('day-callers'),all=link(t('Xem tất cả','View all'),'#work?queue=clients')
   const card=uiCard(t('Khách hàng chờ gọi lại','Customers to call back'),{right:all},body)
   const load=()=>{
     body.replaceChildren(node('small',t('Đang tải…','Loading…')))
-    dayLoad('account_followups',{limit:20}).then(data=>{
+    dayFollowups().then(data=>{
       const due=data.items.filter(r=>r.signals.some(s=>s==='overdue'||s==='today'))
       onCount(due.length&&due.length+(data.next_cursor&&due.length===data.items.length?'+':''))
       body.replaceChildren(...due.slice(0,3).map(r=>{

@@ -9,7 +9,7 @@ const statuses={
 const roles={owner:t('Chủ công ty','Owner'),admin:t('Quản trị viên','Admin'),lead:t('Trưởng nhóm','Team lead'),
   member:t('Thành viên','Member'),viewer:t('Chỉ xem','Viewer')}
 let me,admin,manager,canEdit,features=[],enabled,teams=[],customers=[],projects=[],members=[],tasks=[],report,schedule
-let revision=0,noticeTimer
+let revision=0,noticeTimer,startData=JSON.parse(byId('start').textContent)
 const labels={
   tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
   members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
@@ -140,9 +140,17 @@ async function refreshWorkspace() {
   finderTrigger.disabled=true
   main.setAttribute('aria-busy','true')
   try {
-    const [person,flags]=await Promise.all([call('whoami'),call('features_list')])
+    // The page arrives with the first answer, so the shell is ready before the lists load.
+    const first=startData;startData=null
+    const [person,flags]=first?[first.person,first.flags]:await Promise.all([call('whoami'),call('features_list')])
     if(stamp!==revision)return false
     const active=key=>!flags.items.some(f=>f.feature===key && !f.enabled)
+    const identify=()=>{
+      me=person; features=flags.items; enabled=active
+      admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
+    }
+    if(first){identify();syncProfile()}
+    const extras=me?pageExtras():[]
     const data=await Promise.all([
       active('teams')?call('teams_list').then(d=>d.items):[],
       active('members')?call('members_find').then(d=>d.items):[],
@@ -151,11 +159,12 @@ async function refreshWorkspace() {
       active('tasks')&&active('projects')?readAll('tasks_find'):[],
       active('schedules')?call('schedules_list'):null
     ])
+    // The page opens complete instead of growing under the reader. A slow extra never holds it back for long.
+    await Promise.race([Promise.allSettled(extras),new Promise(done=>setTimeout(done,500))])
     if(stamp!==revision)return false
     ;[teams,members,projects,customers,tasks,schedule]=data
     report=active('reports')&&active('tasks')&&active('projects')
-    me=person; features=flags.items; enabled=active
-    admin=['owner','admin'].includes(me.role); manager=admin||me.role==='lead'; canEdit=me.role!=='viewer'
+    identify()
     byId('account').textContent=me.name
     byId('account-role').textContent=roles[me.role]||me.role
     syncProfile()

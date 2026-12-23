@@ -26,6 +26,10 @@ async function crmProfiles(args={}) {
   const owners=new Map(customers.map(c=>[c.ref,c.owner_ref]))
   return {...page,items:items.map(r=>({...r,owner_ref:owners.get(r.ref)}))}
 }
+const custProfiles=()=>loadOnce('profiles',()=>crmProfiles())
+const custTiers=()=>loadOnce('tiers',()=>Promise.all([readAll('sales_summary',{kind:'tier'}),readAll('sales_summary',{kind:'order',status:'fulfilled'})]))
+const custDuplicates=()=>loadOnce('duplicates',()=>readAll('customers_duplicates'))
+const custExtras=()=>[crmOn()&&custProfiles(),dirLead()&&enabled('sales')&&custTiers(),crmOn()&&dirAdmin()&&!custLater&&custDuplicates()].filter(Boolean)
 const custEditable=item=>dirLead()&&(admin||item.owner_ref===me.member_ref)&&!item.archived
 const custSales=item=>custEditable(item)&&enabled('sales')
 function custPlan(step,date,done) {
@@ -64,7 +68,7 @@ function dirCustomers(top) {
       }),['minmax(190px,2fr)',ready&&'1.1fr','1.1fr','minmax(150px,1.7fr)',withProjects&&'.8fr',tiers&&'.7fr'].filter(Boolean).join(' '),labels.customers))}
     }})
   main.append(banner,...[list.el,dirArchiveLink('customers')].filter(Boolean))
-  if(crmOn())crmProfiles().then(async data=>{
+  if(crmOn())custProfiles().then(async data=>{
     if(!list.el.isConnected)return
     for(const r of data.items)profiles.set(r.ref,r)
     ready=true
@@ -76,12 +80,12 @@ function dirCustomers(top) {
     if(data.segments.length)select.append(pick('segment',t('Phân nhóm','Segment'),[['',t('Mọi phân nhóm','All segments')],...data.segments.map(s=>[s.name,s.name])],()=>load().catch(e=>notice(e.message,'error'))))
     await load().catch(()=>setFilter('segment',''));list.redraw()
   }).catch(e=>{if(list.el.isConnected)banner.append(uiNote('amber',t('Chưa tải được giai đoạn và lịch hẹn','Stages and dates are unavailable'),e.message,button(t('Thử lại','Retry'),refresh)))})
-  if(dirLead()&&enabled('sales'))Promise.all([readAll('sales_summary',{kind:'tier'}),readAll('sales_summary',{kind:'order',status:'fulfilled'})]).then(([ranks,orders])=>{
+  if(dirLead()&&enabled('sales'))custTiers().then(([ranks,orders])=>{
     if(!ranks.length||!list.el.isConnected)return
     const spent=new Map();for(const r of orders)spent.set(r.customer_ref,(spent.get(r.customer_ref)||0)+r.amount_vnd)
     tiers=new Map([...spent].map(([ref,sum])=>[ref,ranks.filter(r=>r.amount_vnd<=sum).sort((a,b)=>b.amount_vnd-a.amount_vnd)[0]?.name]));list.redraw()
   }).catch(()=>{})
-  if(crmOn()&&dirAdmin()&&!custLater)readAll('customers_duplicates').then(groups=>{
+  if(crmOn()&&dirAdmin()&&!custLater)custDuplicates().then(groups=>{
     if(!groups.length||!list.el.isConnected)return
     const first=groups[0],names=first.records.slice(0,2).map(r=>'“'+r.name+'”').join(t(' và ',' and ')),field={name:t('cùng tên','share a name'),phone:t('cùng số điện thoại','share a phone number'),email:t('cùng email','share an email')}[first.matched_by]
     const later=button(t('Để sau','Later'),()=>{custLater=true;banner.replaceChildren();byId('search')?.focus()},'quiet')

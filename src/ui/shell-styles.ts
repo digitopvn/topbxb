@@ -126,7 +126,7 @@ export const shellStyles = String.raw`
    border-top:1px solid var(--line);box-shadow:0 -3px 16px #0d332407;background:var(--paper)}
  .rail .nav-primary,.nav-more{display:contents}
  .rail nav .nav-primary a,.rail #more-trigger{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center;
-   text-align:center;gap:4px;border:0;padding:4px 2px;font-size:.7188rem;color:var(--muted);font-weight:600;min-height:54px;background:transparent}
+   text-align:center;gap:4px;border:0;padding:4px 0;font-size:.7188rem;letter-spacing:-.01em;white-space:nowrap;color:var(--muted);font-weight:600;min-height:54px;background:transparent}
  .rail nav .nav-primary a[aria-current],.rail #more-trigger:is(.here,[aria-expanded=true]){color:var(--accent);font-weight:700;background:transparent}
  .rail nav .nav-primary a .ui-icon,.rail #more-trigger .ui-icon{box-sizing:content-box;padding:3px 14px;border-radius:999px}
  .rail nav .nav-primary a[aria-current] .ui-icon,.rail #more-trigger:is(.here,[aria-expanded=true]) .ui-icon{background:var(--soft)}

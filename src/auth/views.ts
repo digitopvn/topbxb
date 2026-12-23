@@ -218,7 +218,7 @@ export function permissionName(c: AuthContext, scope: string) {
   return Object.hasOwn(permissions, scope) ? translate(c)(...permissions[scope]) : scope
 }
 
-const roleNames: Record<Organization['role'], [string, string]> = {
+export const roleNames: Record<Organization['role'], [string, string]> = {
   owner: ['Chủ công ty', 'Owner'],
   admin: ['Quản trị viên', 'Admin'],
   lead: ['Trưởng nhóm', 'Team lead'],

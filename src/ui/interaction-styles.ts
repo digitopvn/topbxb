@@ -47,6 +47,7 @@ dialog.side[open]{animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 /* The placeholder keeps the shape of Today: heading, sentence, next task, then list rows. */
 .skeleton{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);animation:wait 1.35s ease-in-out infinite alternate}
 .skeleton div{height:52px;border-radius:12px;background:linear-gradient(var(--line) 0 0) 0 50%/24px 24px no-repeat,linear-gradient(var(--line) 0 0) 42px 50%/min(52%,420px) 14px no-repeat,linear-gradient(var(--line) 0 0) 100% 50%/72px 14px no-repeat}
+.top~.skeleton{position:absolute;inset-inline:var(--gutter)}
 .skeleton div:nth-of-type(-n+3){background:var(--line)}
 .skeleton div:nth-of-type(1){width:min(62%,420px);height:42px}
 .skeleton div:nth-of-type(2){width:min(88%,560px);height:14px;border-radius:999px}

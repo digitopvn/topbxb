@@ -56,9 +56,10 @@ function bConfirm(title,desc,action,op,args) {
  openForm(title,[group('b-detail',node('p',desc))],(_,write)=>write(op,args),action)
 }
 async function businessView(view,top){
- const root=group('biz'),loading=node('p',t('Đang tải…','Loading…'),'busy')
+ const root=group('biz'),loading=group('skeleton',node('span',t('Đang tải…','Loading…'),'sr-only'),...[1,2,3,4].map(()=>node('div')))
  loading.setAttribute('role','status')
- root.append(loading);root.setAttribute('aria-busy','true');main.append(root)
+ // The page stays out of sight until it is complete, so nothing jumps while its parts arrive.
+ root.setAttribute('aria-busy','true');main.append(loading,root)
  try{
   const pages={calendar:calendarPage,crm:crmPage,people:peoplePage,sales:salesPage,finance:financePage}
   await pages[view](root,top)
