@@ -1,161 +1,240 @@
 export const calendarView = String.raw`
+// Every item carries its type in words, never by colour alone.
+const calKinds={
+  meeting:[t('Lịch hẹn','Appointment'),t('Hẹn','Meet'),'blue'],
+  task:[t('Hạn công việc','Task deadline'),t('Hạn','Due'),'green'],
+  brief:[t('Lịch nội dung','Content plan'),t('Bài','Post'),'plum'],
+  own:[t('Riêng tư','Private'),t('Riêng','Private'),'']
+}
+const calHour=56
+const calShift=(day,n)=>new Date(Date.parse(day)+86400000*n).toISOString().slice(0,10)
+const calClock=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+const calMinutes=stamp=>{const [h,m]=opsTime(stamp).split(':');return h*60+Number(m)}
 async function calendarPage(root,top){
- const p=params(),today=bDay()
- const campaigns=enabled('campaigns')&&enabled('projects')
- const briefs=campaigns&&(!enabled('calendar')||p.get('tab')==='briefs')
- if(campaigns&&enabled('calendar'))root.append(bTabs([['week',t('Lịch tuần','Week')],['briefs',t('Lịch nội dung','Content calendar')]],briefs?'briefs':'week',k=>bParam('tab',k)))
- if(briefs)return contentPage(root,top)
- const parse=v=>v&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&bDay(v)===v?v:null
- const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
- const from=parse(p.get('from'))||shift(today,-((new Date(today).getUTCDay()+6)%7))
- const days=Array.from({length:7},(_,i)=>shift(from,i))
- const day=days.includes(p.get('day'))?p.get('day'):null
- const rows=await readAll('calendar_list',{from,days:7})
- const slot=(d,r)=>r.day<=d&&(r.last||r.day)>=d
- const week=group('b-week',...days.map(d=>{
- const count=rows.filter(r=>slot(d,r)).length
- const b=button('',()=>bParam('day',day===d?null:d))
- if(count)b.dataset.count=count
- b.setAttribute('aria-pressed',String(day===d))
- b.setAttribute('aria-label',bDate(d)+' · '+count+t(' mục',' items'))
- const label=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'short',timeZone:vnZone}).format(new Date(d))
- b.append(node('small',label.replace('Th ', 'T')),node('strong',Number(d.slice(-2))))
- if(d===today){b.setAttribute('aria-current','date');b.lastChild.style.color='var(--accent)'}
- return b
- }))
- const navigate=n=>bParam({from:shift(from,n),day:null})
- const when=day||(days.includes(today)?today:from)
- function meeting(r){
-  const base=when+'T09:00',start=r?bStamp(r.starts_at):base,end=r?bStamp(r.ends_at):when+'T10:00'
-  const f=field('starts_at',t('Bắt đầu · giờ Việt Nam','Start · Vietnam time'),'datetime-local',start)
-  const until=field('ends_at',t('Kết thúc','End'),'datetime-local',end)
-  f.lastChild.onchange=()=>{const s=f.lastChild.value;if(s&&s>=until.lastChild.value)until.lastChild.value=bStamp(Date.parse(bIso(s))+3600000)}
-  openForm(r?t('Sửa lịch hẹn','Edit appointment'):t('Tạo lịch hẹn','New appointment'),[
-   field('title',t('Tên cuộc hẹn','Title'),'text',r?.title),f,until,
-   !r&&field('weekly_count',t('Lặp lại','Repeat'),[['1',t('Một lần','Once')],...Array.from({length:11},(_,i)=>[String(i+2),t('Hằng tuần · ','Weekly · ')+(i+2)+t(' buổi',' occurrences')])],'1'),
-   field('location',t('Địa điểm hoặc liên kết','Place or link'),'text',r?.location||'',false),
-   !r&&field('project_ref',t('Ai được xem?','Who can see this?'),[['',t('Chỉ mình tôi','Just me')],...projects.map(x=>[x.ref,t('Người xem dự án ','People with access to ')+x.name])],'',false)
-  ],(v,w)=>w(r?'meetings_update':'meetings_create',{...v,starts_at:bIso(v.starts_at),ends_at:bIso(v.ends_at),...(r?{meeting_ref:r.ref,expected_version:r.version,location:v.location||null}:{weekly_count:+v.weekly_count})}))
- }
- if(canEdit)top.append(button(t('+ Tạo lịch hẹn','+ New appointment'),()=>meeting(),'primary'))
- root.append(group('spread',node('h2',bDate(from)+' – '+bDate(days[6])),group('b-tools',
-  button(t('Tuần trước','Previous'),()=>navigate(-7)),button(t('Hôm nay','Today'),()=>bParam({from:null,day:null})),button(t('Tuần sau','Next'),()=>navigate(7)))),week)
- const time=stamp=>bStamp(stamp).slice(11)
- const all=t('Cả ngày','All day'),show=(r,d)=>{
-  const task=r.kind==='task',mine=r.editable&&r.status==='scheduled'&&canEdit
-  const status=task?t('Hạn việc','Deadline'):r.status==='done'?statuses.done:r.project_name?t('Cuộc họp','Meeting'):t('Riêng tư','Private')
-  const span=task?(r.starts_at?time(r.starts_at):all):((d===r.day?time(r.starts_at):'00:00')+' – '+(r.last===d?time(r.ends_at):'24:00'))
-  const detail=()=> {
-   const mark=(title,status)=>button(title,()=>bConfirm(title,r.title+' · '+bDate(r.starts_at,true),title,'meetings_update',{meeting_ref:r.ref,expected_version:r.version,status}))
-   openForm(r.title,[node('p',bDate(r.starts_at,true)+' – '+bDate(r.ends_at,true)),
-    node('p',[r.location,r.project_name,r.owner].filter(Boolean).join(' · ')),
-    button(t('Thêm vào lịch cá nhân','Add to calendar'),()=>exportCalendar(r)),mine&&group('b-tools',button(t('Dời lịch','Reschedule'),()=>meeting(r),'primary'),mark(t('Hoàn tất','Complete'),'done'),mark(t('Hủy buổi này','Cancel occurrence'),'cancelled'))])
+  const p=params(),today=bDay()
+  const campaigns=enabled('campaigns')&&enabled('projects')
+  const briefs=campaigns&&(!enabled('calendar')||p.get('tab')==='briefs')
+  const plans=campaigns?await readAll('briefs_list'):[]
+  const waiting=plans.filter(r=>r.status==='review').length
+  const tabs=campaigns&&enabled('calendar')&&uiTabs([['week',t('Tuần','Week')],
+    ['briefs',t('Lịch nội dung','Content calendar')+(waiting?' · '+waiting+t(' chờ duyệt',' in review'):'')]],briefs?'briefs':'week',
+    key=>bParam({tab:key==='week'?null:key,brief:null,review:null,plan:null,version:null}),t('Loại lịch','Calendar type'))
+  if(briefs){await contentPage(root,top,tabs,plans);if(tabs)slShowTab(tabs);opsFocus();return}
+  const valid=v=>v&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&bDay(v)===v
+  const from=valid(p.get('from'))?p.get('from'):calShift(today,-((new Date(today).getUTCDay()+6)%7))
+  const days=Array.from({length:7},(_,i)=>calShift(from,i))
+  const rows=await readAll('calendar_list',{from,days:7})
+  const items=[...rows.map(calItem),...plans.filter(r=>r.scheduled_at&&r.status!=='cancelled').map(calPlan)]
+    .filter(r=>r.first<=days[6]&&r.last>=from)
+  const team=p.get('scope')==='team'&&(teams.find(x=>x.ref===p.get('team'))||teams[0])
+  const scope=team?'team':p.get('scope')==='mine'?'mine':'all'
+  const inTeam=r=>projects.some(x=>x.team_ref===team.ref&&(r.project_ref?x.ref===r.project_ref:x.name===r.project))
+  const shown=items.filter(r=>scope==='all'||(scope==='mine'?r.mine:inTeam(r)))
+  const create=(day,minutes)=>calForm(null,day||(days.includes(today)?today:from),minutes)
+  if(opsWrites())barAction(opsId('new-meeting',button(t('+ Thêm lịch hẹn','+ New appointment'),()=>create(),'primary')))
+  const last=days[6],span=from.slice(0,7)===last.slice(0,7)?Number(from.slice(8))+'–'+opsShort(last):opsShort(from)+' – '+opsShort(last)
+  uiHead(top,{title:t('Tuần ','Week ')+span,
+    text:t('Hạn việc và lịch hẹn trong một tuần · giờ Việt Nam · lịch hẹn trùng sẽ bị từ chối thay vì nhân đôi','Deadlines and appointments in one week · Vietnam time · a clashing appointment is refused, never doubled')})
+  const step=(id,symbol,label,n)=>{const b=opsId(id,button('',()=>bParam('from',calShift(from,n)),'ops-icon'));b.append(icon(symbol));b.setAttribute('aria-label',label);b.title=label;return b}
+  const teamPicker=scope==='team'&&teams.length>1&&select(choices(teams),team.ref)
+  if(teamPicker){teamPicker.id='cal-team';teamPicker.setAttribute('aria-label',labels.teams);teamPicker.onchange=()=>bParam('team',teamPicker.value)}
+  const save=opsId('cal-export',button('',()=>exportCalendar(shown,'topbxb-'+from),'with-icon'))
+  save.append(icon('download'),node('span',t('Xuất .ics','Export .ics')));save.disabled=!shown.length
+  root.append(group('ops-bar',tabs,group('ui-actions',
+    group('ops-nav',step('week-prev','prev',t('Tuần trước','Previous week'),-7),opsId('week-now',button(t('Hôm nay','Today'),()=>bParam('from',null))),step('week-next','next',t('Tuần sau','Next week'),7)),
+    uiSeg([['mine',t('Của tôi','Mine')],enabled('projects')&&teams.length&&['team',teams.length===1?t('Nhóm ','Team ')+teams[0].name:t('Theo nhóm','By team')],['all',t('Tất cả được xem','All I can see')]],scope,
+      key=>bParam({scope:key==='all'?null:key,team:null}),t('Phạm vi','Scope'),'cal-scope'),teamPicker,save)))
+  const legend=group('cal-legend',...Object.entries(calKinds).filter(([key])=>key!=='brief'||campaigns).map(([,[label,,tone]])=>{const el=node('span',label);el.prepend(node('i',null,tone));return el}))
+  root.append(legend,calGrid(days,today,shown,create),calList(days,today,shown))
+  if(!shown.length)root.append(uiNote('',items.length?t('Không có mục nào trong phạm vi này.','Nothing in this scope.'):t('Tuần này chưa có lịch hẹn hoặc hạn việc.','No appointments or deadlines this week.'),'',
+    items.length>0&&button(t('Xem tất cả','Show all'),()=>bParam({scope:null,team:null}))))
+  if(tabs)slShowTab(tabs)
+  opsFocus()
+}
+function calItem(r){
+  const task=r.kind==='task',match=task&&tasks.find(x=>x.ref===r.ref)
+  return {ref:r.ref,kind:task?'task':r.project_name?'meeting':'own',title:r.title,first:r.day,last:r.last||r.day,start:r.starts_at,end:r.ends_at,
+    project:r.project_name,project_ref:match?.project_ref,place:r.location,owner:r.owner,version:r.version,done:r.status==='done',
+    mine:task?match?.assignee_ref===me.member_ref:!!r.editable,
+    open:()=>match?editTask(match):calDetail(r)}
+}
+function calPlan(r){
+  const day=bDay(r.scheduled_at)
+  return {ref:r.ref,kind:'brief',title:r.title,first:day,last:day,start:r.scheduled_at,project:r.project_name,project_ref:r.project_ref,
+    place:r.destination,owner:r.assignee_name,version:r.version,done:r.status==='delivered',mine:!!r.mine,
+    open:()=>bParam({tab:'briefs',brief:r.ref})}
+}
+// The part of an item inside one day. Items without a time, or covering the whole day, sit in the all-day row.
+function calSlot(r,day){
+  if(!r.start)return {all:true}
+  const start=r.first===day?calMinutes(r.start):0
+  if(!r.end)return {start,end:start}
+  const end=r.last===day?calMinutes(r.end)||1440:1440
+  return start===0&&end===1440?{all:true}:{start,end}
+}
+const calWhen=(r,slot)=>slot.all?t('Cả ngày','All day'):calClock(slot.start)+(slot.end>slot.start?' – '+calClock(slot.end):'')
+const calLabel=(r,slot)=>[calKinds[r.kind][0],r.title,calWhen(r,slot),r.done&&statuses.done,r.place,r.project,r.owner].filter(Boolean).join(' · ')
+function calTile(r,slot,short){
+  const [label,brief,tone]=calKinds[r.kind],el=button('',r.open,'cal-item '+tone+(r.done?' done':''))
+  el.setAttribute('aria-label',calLabel(r,slot));el.title=calLabel(r,slot)
+  if(slot.all)el.append(node('strong',brief+': '+r.title))
+  else if(short)el.append(node('strong',brief+' '+calClock(slot.start)+' · '+r.title))
+  else el.append(node('strong',r.title),node('small',[calClock(slot.start),label,r.place||r.project].filter(Boolean).join(' · ')))
+  if(r.done)el.prepend(icon('check'))
+  return el
+}
+function calGrid(days,today,items,create){
+  const slots=days.map(day=>items.filter(r=>r.first<=day&&r.last>=day).map(r=>({r,...calSlot(r,day)})))
+  const timed=slots.flat().filter(s=>!s.all)
+  // The working day is the default. An early or late item widens it instead of disappearing.
+  const open=Math.min(8,...timed.map(s=>Math.floor(s.start/60))),close=Math.min(24,Math.max(19,...timed.map(s=>Math.ceil(Math.max(s.end,s.start+30)/60))))
+  const hours=Array.from({length:close-open},(_,i)=>open+i),lines=['all',...hours]
+  const grid=group('cal-grid'),cells=new Map(),stops=[]
+  grid.setAttribute('role','group')
+  grid.setAttribute('aria-label',t('Lịch tuần. Dùng mũi tên để đi giữa các ô, Enter để mở.','Week calendar. Use the arrow keys between cells and Enter to open.'))
+  const cell=(day,line,inside)=>{
+    const el=button('',e=>{
+      if(inside.length===1&&!e.detail)return inside[0].r.open()
+      if(inside.length&&!e.detail)return openForm(opsDay(day),[group('cal-choose',...inside.map(s=>calTile(s.r,s)))])
+      if(opsWrites())create(day,line==='all'?undefined:line*60)
+    },'cal-cell')
+    el.id='cal:'+day+'-'+line;el.dataset.day=day;el.dataset.line=line;el.tabIndex=-1
+    el.setAttribute('aria-label',[opsDay(day),line==='all'?t('Cả ngày','All day'):calClock(line*60),
+      inside.length?inside.map(s=>s.r.title).join(', '):opsWrites()?t('trống, Enter để thêm lịch hẹn','empty, Enter to add an appointment'):t('trống','empty')].join(' · '))
+    if(!inside.length&&!opsWrites())el.setAttribute('aria-disabled','true')
+    cells.set(day+line,el);stops.push(el)
+    return el
   }
-  const match=task&&tasks.find(x=>x.ref===r.ref)
-  return bRow(span+'　'+r.title,[r.project_name,r.owner,r.location].filter(Boolean).join(' · '),bPill(status,task?'amber':'green'),
-    !task?button(t('Chi tiết','Details'),detail):match&&button(match.can_update?t('Cập nhật','Update'):t('Chi tiết','Details'),()=>editTask(match)))
- }
- let shown=0
- for(const d of day?[day]:days){
-  const items=rows.filter(r=>slot(d,r))
-  if(!items.length)continue
-  shown+=items.length
-  root.append(bSection((today===d?t('Hôm nay · ','Today · '):'')+bDate(d),...items.map(r=>show(r,d))))
- }
- if(!shown)root.append(bEmpty(day?t('Ngày này chưa có lịch hẹn hoặc hạn việc.','No appointments or deadlines this day.'):t('Tuần này chưa có lịch hẹn hoặc hạn việc.','No appointments or deadlines this week.'),day&&button(t('Xem cả tuần','Show full week'),()=>bParam('day',null))))
- root.append(node('small',t('Giờ Việt Nam · Chọn một ngày để lọc. Lịch hẹn không tự gửi thư mời.','Vietnam time · Choose a day to filter. Appointments do not send invitations.')))
-}
-function exportCalendar(r){
- const clean=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n|\n|\r/g,'\\n').replace(/[,;]/g,m=>'\\'+m)
- const utc=s=>new Date(s).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TOPBXB//Calendar//EN','BEGIN:VEVENT','UID:'+r.ref+'@topbxb','SEQUENCE:'+r.version,'DTSTAMP:'+utc(Date.now()),'DTSTART:'+utc(r.starts_at),'DTEND:'+utc(r.ends_at),'SUMMARY:'+clean(r.title),'LOCATION:'+clean(r.location||''),'END:VEVENT','END:VCALENDAR','']
- const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
- const a=link('',url);a.download='topbxb.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-}
-function copyAction(label,value){
-  const status=node('small');status.setAttribute('role','status')
-  const control=button(label,async()=>{
-   try{await navigator.clipboard.writeText(value);status.textContent=t('Đã sao chép.','Copied.')}
-   catch{
-    const input=node('input');input.readOnly=true;input.value=value;input.setAttribute('aria-label',label)
-    status.replaceChildren(node('span',t('Chọn Sao chép trên thiết bị.','Use Copy on your device.')),input)
-    input.select()
-   }
+  grid.append(node('span',null,'cal-corner'))
+  for(const day of days){
+    const head=group('cal-day'+(day===today?' today':''),node('small',opsWeekday(day)),node('strong',Number(day.slice(8))))
+    if(day===today)head.setAttribute('aria-current','date')
+    grid.append(head)
+  }
+  grid.append(node('span',t('Cả ngày','All day'),'cal-all-label'))
+  days.forEach((day,i)=>{
+    const all=slots[i].filter(s=>s.all)
+    grid.append(group('cal-all',cell(day,'all',all),...all.map(s=>calTile(s.r,s))))
   })
-  return group('b-detail',control,status)
- }
-async function contentPage(root,top){
- const rows=await readAll('briefs_list')
- const channels=[['zernio','Zernio'],['studix','Studix'],['multix','Multix'],['google_workspace','Google Workspace'],['ak_render','AK Render']]
- const states={draft:t('Đang soạn','Draft'),review:t('Chờ duyệt','In review'),approved:t('Đã duyệt','Approved'),claimed:t('Đã nhận việc','Claimed'),delivered:t('Có biên nhận','Recorded'),cancelled:statuses.cancelled}
- const actions={submit:t('Gửi duyệt','Submit'),return:t('Trả lại','Return'),approve:t('Duyệt nội dung','Approve'),claim:t('Nhận việc','Claim'),record:t('Ghi biên nhận','Record receipt'),cancel:t('Hủy kế hoạch','Cancel plan')}
- const changes=r=>r?.feedback&&group('b-detail queue-note',node('strong',t('Góp ý cần sửa','Requested changes')),node('p',r.feedback))
- function feedbackField(){
-  const box=bText('feedback',t('Bạn muốn sửa điều gì?','What should change?'),'',false)
-  box.lastChild.maxLength=1000
-  box.append(node('small',t('Người soạn, người phụ trách và quản lý dự án có thể xem đến khi gửi duyệt lại hoặc đổi người.','The author, assignee and project managers can see this until resubmission or reassignment.')))
-  return box
- }
- function edit(r){
-  openForm(r?r.title:t('Lên lịch nội dung','Plan content'),[
-   changes(r),
-   !r&&field('project_ref',t('Dự án','Project'),choices(projects)),
-   field('title',t('Tiêu đề','Title'),'text',r?.title),
-   field('provider',t('Công cụ','Provider'),channels,r?.provider),
-   field('destination',t('Kênh hoặc nơi nhận','Destination'),'text',r?.destination),
-   field('scheduled_at',t('Dự kiến · giờ Việt Nam','Planned · Vietnam time'),'datetime-local',r?.scheduled_at?bStamp(r.scheduled_at):'',false),
-   !r&&manager&&members.length>0&&field('assignee_ref',t('Người thực hiện','Responsible person'),choices(members),me.member_ref),
-   bText('body',t('Nội dung cần duyệt','Content to approve'),r?.body),
-   node('p',t('Người xem dự án có thể đọc nội dung. TOPBXB không tự đăng bài.','People with project access can read this. TOPBXB does not publish automatically.'))
-  ],(v,w)=>w(r?'briefs_update':'briefs_create',{...v,scheduled_at:bIso(v.scheduled_at),...(r?{brief_ref:r.ref,expected_version:r.version}:{})}))
- }
- if(canEdit&&projects.length)top.append(button(t('+ Lên lịch','+ Plan content'),()=>edit(),'primary'))
- function recover(r){
-  const detail=group('b-detail')
-  const control=button(t('Kiểm tra bàn giao','Check handoff'),async()=>{
-   control.disabled=true
-   try{
-    const response=await call('briefs_resume',{brief_ref:r.ref})
-    const h=response.handoff
-    if(r.version!==response.version)throw Error(t('Kế hoạch đã thay đổi. Tải lại để kiểm tra.','The plan changed. Refresh before continuing.'))
-    detail.replaceChildren(node('strong',t('Chưa rõ kết quả gửi','Delivery unconfirmed')),node('p',response.next_step),
-     node('small',t('Nơi nhận · ','Destination · ')+h.destination),
-     copyAction(t('Sao chép mã đối chiếu','Copy delivery key'),h.deduplication_key))
-   }catch(e){detail.replaceChildren(node('p',e.message,'red'))}
-   finally{control.disabled=false}
+  const axis=group('cal-axis',...hours.map(h=>node('span',calClock(h*60))))
+  axis.setAttribute('aria-hidden','true');grid.append(axis)
+  days.forEach((day,i)=>{
+    const list=slots[i].filter(s=>!s.all).sort((a,b)=>a.start-b.start||b.end-a.end)
+    const column=group('cal-column',...hours.map(h=>cell(day,h,list.filter(s=>s.start<h*60+60&&Math.max(s.end,s.start+1)>h*60))))
+    column.style.height=hours.length*calHour+'px'
+    let cluster=[],until=-1
+    const place=()=>{const of=Math.max(...cluster.map(x=>x.lane))+1;for(const s of cluster){s.of=of;s.cluster=cluster}cluster=[]}
+    for(const s of list){
+      s.top=Math.min(s.start,close*60-30);s.bottom=Math.max(s.end,s.top+30)
+      if(s.top>=until)place()
+      const taken=new Set(cluster.filter(x=>x.bottom>s.top).map(x=>x.lane))
+      s.lane=0;while(taken.has(s.lane))s.lane++
+      cluster.push(s);until=Math.max(until,s.bottom)
+    }
+    place()
+    // Two readable lanes. A busier hour keeps the first item and lists the others behind one button.
+    const crowds=new Map()
+    for(const s of list)if(s.of>2&&s.lane>0){const key=s.cluster;crowds.set(key,[...(crowds.get(key)||[]),s])}
+    for(const crowd of crowds.values()){
+      const top=Math.min(...crowd.map(s=>s.top)),height=(Math.max(...crowd.map(s=>s.bottom))-top)/60*calHour-2
+      const more=button('',()=>openForm(opsDay(day),[group('cal-choose',...crowd.map(s=>calTile(s.r,s)))]),'cal-item')
+      more.append(node('strong',crowd.length+t(' mục',' items')),height<44?'':node('small',[...new Set(crowd.map(s=>calKinds[s.r.kind][0]))].join(' · ')))
+      more.setAttribute('aria-label',crowd.length+t(' mục cùng lúc: ',' items at the same time: ')+crowd.map(s=>s.r.title).join(', '))
+      more.dataset.day=day;more.dataset.line=Math.floor(Math.max(top,open*60)/60)
+      Object.assign(more.style,{top:(top-open*60)/60*calHour+1+'px',height:height+'px',left:'calc(50% + 3px)',width:'calc(50% - 6px)'});column.append(more)
+    }
+    for(const s of list){
+      if(s.of>2&&s.lane>0)continue
+      s.of=Math.min(s.of,2)
+      const height=(s.bottom-s.top)/60*calHour-2,el=calTile(s.r,s,height<44)
+      el.dataset.day=day;el.dataset.line=Math.floor(s.start/60)
+      Object.assign(el.style,{top:(s.top-open*60)/60*calHour+1+'px',height:height+'px',left:'calc('+100*s.lane/s.of+'% + 3px)',width:'calc('+100/s.of+'% - 6px)'})
+      column.append(el)
+    }
+    if(day===today){
+      const line=node('span',null,'cal-now');line.append(node('span',t('Bây giờ','Now'),'sr-only'))
+      const move=()=>{
+        const now=calMinutes(Date.now());line.hidden=now<open*60||now>close*60||bDay()!==today
+        line.style.top=(now-open*60)/60*calHour+'px'
+      }
+      move();column.append(line)
+      const timer=setInterval(()=>grid.isConnected?move():clearInterval(timer),60000)
+    }
+    grid.append(column)
   })
-  detail.setAttribute('aria-live','polite')
-  return group('b-detail',control,detail)
- }
- let review
- const show=r=>{
- const summary=[r.destination,channels.find(x=>x[0]===r.provider)[1],bDate(r.scheduled_at,true),r.assignee_name].filter(Boolean).join(' · ')
- const step=action=>button(actions[action],()=>openForm(actions[action],[group('b-detail',node('strong',r.title),node('p',summary),node('p',r.body)),
-  action==='return'&&feedbackField(),
-  action==='record'&&field('receipt',t('Mã biên nhận từ nơi gửi','Provider receipt')),
-  node('p',t('Bước này chỉ cập nhật kế hoạch, không gửi ra ngoài.','This only updates the plan. Nothing will be sent.'))],
-  async(v,w)=>{
-   const result=await w('briefs_advance',{brief_ref:r.ref,expected_version:r.version,action,...v,...(['approve','claim'].includes(action)?{confirm:true}:{})})
-   if(result.handoff)return {summary:t('Đã nhận việc. Mở kế hoạch và chọn “Kiểm tra bàn giao” trước khi gửi.','Claimed. Open the plan and check the handoff before sending.')}
-   if(result.review_url)return {summary:t('Đã gửi duyệt. Mở kế hoạch để sao chép liên kết duyệt.','Submitted. Open the plan to copy the review link.')}
-   return result
-  },actions[action]))
- const view=()=>openForm(r.title,[group('b-detail',node('small',r.project_name),node('p',summary),node('p',r.body),r.receipt&&node('small',r.receipt)),
-  changes(r),
-  r.review_url&&copyAction(t('Sao chép liên kết duyệt','Copy review link'),r.review_url),
-  canEdit&&r.mine&&r.status==='claimed'&&recover(r),
-  manager&&members.length>0&&!['delivered','cancelled'].includes(r.status)&&button(t('Bàn giao công việc','Reassign'),()=>openForm(r.title,[field('assignee_ref',t('Người tiếp nhận','Assign to'),choices(members)),node('p',r.status==='claimed'?t('Kiểm tra biên nhận trước khi thử gửi lại.','Check delivery before retrying.'):t('Cần duyệt lại sau khi đổi người.','This returns to draft for another review.'))],(v,w)=>w('briefs_reassign',{...v,brief_ref:r.ref,expected_version:r.version}))),
-  canEdit&&group('b-tools',r.status==='draft'&&(r.mine||r.created_by_me)&&button(t('Sửa','Edit'),()=>edit(r)),r.status==='draft'&&(r.mine||r.created_by_me)&&step('submit'),
-  manager&&r.status==='review'&&step('approve'),manager&&r.status==='review'&&step('return'),r.status==='approved'&&r.mine&&step('claim'),
-  r.status==='claimed'&&r.mine&&step('record'),manager&&['review','draft','approved'].includes(r.status)&&step('cancel'))])
- if((params().get('review')||params().get('plan'))===r.ref&&Number(params().get('version'))===r.version)review=view
- return bRow(r.title,summary,bPill(states[r.status],r.status==='review'?'amber':'green'),button(t('Xem','Open'),view))
- }
- rows.sort((a,b)=>(a.scheduled_at||'z').localeCompare(b.scheduled_at||'z'))
- root.append(bSection(t('Kế hoạch theo dự án','Project plans'),...rows.map(show)))
- if((params().has('review')||params().has('plan'))&&root.isConnected){
- if(review)review();else root.prepend(node('p',t('Kế hoạch đã thay đổi hoặc không còn khả dụng. Kiểm tra bản mới nhất.','This plan has changed or is unavailable. Check its latest version.')))
- }
- if(!rows.length)root.append(bEmpty(projects.length?t('Tạo bản nháp đầu tiên để nhóm cùng duyệt trước khi đăng.','Plan a first draft for the team to review.'):t('Tạo dự án để bắt đầu lên lịch nội dung.','Start with a project to plan content.'),!projects.length&&link(t('Mở dự án','Open projects'),'#projects')))
+  const start=cells.get((days.includes(today)?today:days[0])+Math.min(close-1,Math.max(open,days.includes(today)?Math.floor(calMinutes(Date.now())/60):open)))
+  const enter=el=>{for(const x of stops)x.tabIndex=-1;el.tabIndex=0}
+  enter(start)
+  grid.addEventListener('focusin',e=>{if(e.target.classList.contains('cal-cell'))enter(e.target)})
+  grid.addEventListener('keydown',e=>{
+    const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],at=e.target.closest('[data-day]')
+    if(!move||!at||e.ctrlKey||e.metaKey||e.altKey)return
+    e.preventDefault()
+    const day=days[days.indexOf(at.dataset.day)+move[0]],line=lines[lines.findIndex(x=>String(x)===at.dataset.line)+move[1]]
+    const target=day&&line!=null&&cells.get(day+line)
+    if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest',inline:'nearest'})}
+  })
+  return grid
+}
+// Phones read the same week as a list. The strip jumps to a day.
+function calList(days,today,items){
+  const list=group('cal-list'),strip=group('cal-strip')
+  strip.setAttribute('role','group');strip.setAttribute('aria-label',t('Chọn ngày','Choose a day'))
+  list.append(strip)
+  for(const day of days){
+    const inside=items.filter(r=>r.first<=day&&r.last>=day).map(r=>({r,...calSlot(r,day)})).sort((a,b)=>(b.all?1:0)-(a.all?1:0)||a.start-b.start)
+    const title=node('h2',(day===today?t('Hôm nay · ','Today · '):'')+opsDay(day));title.tabIndex=-1
+    const jump=button('',()=>{title.scrollIntoView({block:'start'});title.focus({preventScroll:true})},day===today?'today':'')
+    jump.append(node('small',opsWeekday(day)),node('strong',Number(day.slice(8))),inside.length&&node('i')||'')
+    jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',' items'));strip.append(jump)
+    list.append(uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
+      const row=button('',s.r.open,'cal-row '+calKinds[s.r.kind][2])
+      row.append(node('span',calWhen(s.r,s),'cal-when'),uiTwo(s.r.title,[calKinds[s.r.kind][0],s.r.done&&statuses.done,s.r.place,s.r.project,s.r.owner].filter(Boolean).join(' · ')))
+      return row
+    }):[node('p',t('Chưa có gì trong ngày này.','Nothing on this day.'),'cal-free')])))
+  }
+  return list
+}
+function calDetail(r){
+  const task=r.kind==='task',mine=!task&&r.editable&&r.status==='scheduled'&&opsWrites()
+  const [label,,tone]=calKinds[calItem(r).kind]
+  const mark=(title,status)=>button(title,()=>bConfirm(title,r.title+' · '+bDate(r.starts_at,true),title,'meetings_update',{meeting_ref:r.ref,expected_version:r.version,status}),status==='cancelled'?'danger':'')
+  openForm(r.title,[group('ui-actions',uiChip(label,tone),r.status==='done'&&uiChip(statuses.done,'green','check')),
+    opsFacts([[t('Thời gian','Time'),task?r.starts_at?bDate(r.starts_at,true):opsDay(r.day):bDate(r.starts_at,true)+' – '+(bDay(r.starts_at)===bDay(r.ends_at)?opsTime(r.ends_at):bDate(r.ends_at,true))],
+      [t('Địa điểm hoặc liên kết','Place or link'),r.location],[t('Dự án','Project'),r.project_name],[t('Người phụ trách','Owner'),r.owner],
+      !task&&[t('Ai xem được','Who can see it'),r.project_name?t('Người xem được dự án','People with access to the project'):t('Chỉ mình bạn','Only you')]]),
+    mine&&group('ui-actions',button(t('Sửa hoặc dời lịch','Edit or reschedule'),()=>calForm(r),'primary'),mark(t('Hoàn tất','Complete'),'done'),mark(t('Hủy buổi này','Cancel occurrence'),'cancelled'))],
+    undefined,undefined,{extra:[button(t('Thêm vào lịch cá nhân','Add to calendar'),()=>exportCalendar([calItem(r)]))]})
+}
+function calForm(r,day,minutes=540){
+  const start=r?bStamp(r.starts_at):day+'T'+calClock(minutes)
+  const f=field('starts_at',t('Bắt đầu · giờ Việt Nam','Start · Vietnam time'),'datetime-local',start)
+  const until=field('ends_at',t('Kết thúc','End'),'datetime-local',r?bStamp(r.ends_at):bStamp(Date.parse(bIso(start))+3600000))
+  f.lastChild.onchange=()=>{const s=f.lastChild.value;if(s&&s>=until.lastChild.value)until.lastChild.value=bStamp(Date.parse(bIso(s))+3600000)}
+  openForm(r?t('Sửa lịch hẹn','Edit appointment'):t('Thêm lịch hẹn','New appointment'),[
+    field('title',t('Tên cuộc hẹn','Title'),'text',r?.title),f,until,
+    !r&&field('weekly_count',t('Lặp lại','Repeat'),[['1',t('Một lần','Once')],...Array.from({length:11},(_,i)=>[String(i+2),t('Hằng tuần · ','Weekly · ')+(i+2)+t(' buổi',' occurrences')])],'1'),
+    field('location',t('Địa điểm hoặc liên kết','Place or link'),'text',r?.location||'',false),
+    !r&&field('project_ref',t('Ai được xem?','Who can see this?'),[['',t('Chỉ mình tôi','Just me')],...projects.map(x=>[x.ref,t('Người xem dự án ','People with access to ')+x.name])],'',false)
+  ],(v,w)=>{
+    if(v.starts_at>=v.ends_at)throw Error(t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
+    return w(r?'meetings_update':'meetings_create',{...v,starts_at:bIso(v.starts_at),ends_at:bIso(v.ends_at),...(r?{meeting_ref:r.ref,expected_version:r.version,location:v.location||null}:{weekly_count:+v.weekly_count})})
+  },undefined,{side:true,hint:t('Lịch hẹn không tự gửi thư mời ra ngoài.','Appointments do not send invitations.')})
+}
+function exportCalendar(items,name='topbxb'){
+  const clean=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n|\n|\r/g,'\\n').replace(/[,;]/g,m=>'\\'+m)
+  const utc=s=>new Date(s).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')
+  // Lines longer than 75 octets continue on the next line after a space.
+  const fold=line=>{
+    let out='',size=0
+    for(const char of line){const n=new TextEncoder().encode(char).length;if(size+n>74){out+='\r\n ';size=1}out+=char;size+=n}
+    return out
+  }
+  const events=items.flatMap(r=>['BEGIN:VEVENT','UID:'+r.ref+'@topbxb','SEQUENCE:'+r.version,'DTSTAMP:'+utc(Date.now()),
+    ...(r.start?['DTSTART:'+utc(r.start),...(r.end?['DTEND:'+utc(r.end)]:[])]:['DTSTART;VALUE=DATE:'+r.first.replace(/-/g,'')]),
+    'SUMMARY:'+clean((r.kind==='task'||r.kind==='brief'?calKinds[r.kind][1]+': ':'')+r.title),'LOCATION:'+clean(r.place||''),'END:VEVENT'])
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TOPBXB//Calendar//EN',...events,'END:VCALENDAR','']
+  const url=URL.createObjectURL(new Blob([lines.map(fold).join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+  const a=link('',url);a.download=name+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 `

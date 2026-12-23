@@ -1,9 +1,9 @@
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import { z } from 'zod'
-import { digest } from '../shared.js'
-import { account } from './identity.js'
+import { digest, type Env } from '../shared.js'
+import { account, type Organization } from './identity.js'
 import { provider, origin, providers } from './provider.js'
-import { choose, login, requestedAccess } from './views.js'
+import { choose, consentForm, login, requestedAccess } from './views.js'
 import { translate, type AuthContext } from './page.js'
 
 // Only the hosted forms can request a session or approve an OAuth grant. Forward cookies,
@@ -37,6 +37,12 @@ async function social(c: AuthContext, name: string, query: string, link = false)
   return c.redirect(result.next || '/login?failed=1', 303)
 }
 
+// Shows when the server will accept another request. The limit itself is enforced below.
+function resendWait(sent: unknown) {
+  const left = Number(sent) + 60_000 - Date.now()
+  return left > 0 && left <= 60_000 ? Math.ceil(left / 1000) : 0
+}
+
 export async function signIn(c: AuthContext) {
   const t = translate(c)
   const query = c.req.query('sig') ? new URL(c.req.url).search.slice(1) : ''
@@ -61,7 +67,7 @@ export async function signIn(c: AuthContext) {
       c.status(result.status === 429 ? 429 : 400)
       return login(
         c,
-        email,
+        { email, otp: /^\d{1,6}$/.test(otp) ? otp : undefined, wait: resendWait(body.sent) },
         t(
           'Mã sai hoặc đã hết hạn. Thử lại hoặc xin mã mới.',
           'The code is invalid or expired. Retry or request a new code.',
@@ -80,7 +86,7 @@ export async function signIn(c: AuthContext) {
     .first()
   if (!slot) {
     c.status(429)
-    return login(c, email, t('Chờ một phút trước khi gửi lại.', 'Wait one minute before resending.'))
+    return login(c, { email, wait: 60 }, t('Chờ một phút trước khi gửi lại.', 'Wait one minute before resending.'))
   }
   const result = await invoke(c, 'email-otp/send-verification-otp', { email, type: 'sign-in' })
   if (!result.ok) {
@@ -91,7 +97,25 @@ export async function signIn(c: AuthContext) {
       t('Chưa gửi được mã. Hãy thử lại sau một phút.', 'Could not send a code. Try again in one minute.'),
     )
   }
-  return login(c, email)
+  return login(c, { email, wait: 60 })
+}
+
+// Only facts about companies the verified person already belongs to.
+async function companies(env: Env, authId: string, sessionId: string, orgs: Organization[]) {
+  const [session, linked, members] = await env.DB.batch<Record<string, unknown>>([
+    env.DB.prepare('SELECT org_id FROM auth_organizations WHERE session_id=?').bind(sessionId),
+    env.DB.prepare('SELECT DISTINCT providerId FROM account WHERE userId=?').bind(authId),
+    env.DB.prepare(
+      `SELECT org_id,COUNT(*) people FROM memberships
+      WHERE active=1 AND org_id IN (SELECT value FROM json_each(?)) GROUP BY org_id`,
+    ).bind(JSON.stringify(orgs.map((o) => o.id))),
+  ])
+  const current = session.results[0]?.org_id
+  return {
+    current: orgs.some((o) => o.id === current) ? String(current) : null,
+    linked: linked.results.map((r) => String(r.providerId)).filter((p) => ['google', 'github'].includes(p)),
+    people: new Map(members.results.map((r) => [String(r.org_id), Number(r.people)])),
+  }
 }
 
 export async function select(c: AuthContext) {
@@ -103,8 +127,9 @@ export async function select(c: AuthContext) {
   const { organizations, email, sessionId } = person
   const body = c.req.method === 'POST' ? await c.req.parseBody() : null
   if (!consent && body && typeof body.provider === 'string') return social(c, body.provider, '', true)
-  if (!body && (consent || organizations.length !== 1 || c.req.query('manage')))
-    return choose(c, email, organizations, consent ? new URLSearchParams(query) : undefined)
+  if (!body && consent) return consentForm(c, email, organizations, new URLSearchParams(query))
+  if (!body && (organizations.length !== 1 || c.req.query('manage')))
+    return choose(c, email, organizations, await companies(c.env, person.id, sessionId, organizations))
   const org = body ? organizations.find((o) => o.id === body.org) : organizations[0]
   if (consent) {
     const allow = body?.decision === 'allow'

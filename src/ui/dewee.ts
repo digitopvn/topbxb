@@ -1,0 +1,208 @@
+import { deweeCore } from './dewee-core.js'
+
+export const dewee = String.raw`
+${deweeCore}
+const dwTrigger=byId('dewee-trigger')
+let dwBox,dwLog,dwInput,dwForm,dwTips,dwWatching,dwReturn,dwOwner,dwBusy=false,dwPending=null
+function dwState(){
+  return {me:me.member_ref,today:bDay(),tasks,projects,customers,members,manager,dueToday,on:enabled,
+    write:canEdit&&me.scopes.includes('work:write'),finance:admin&&enabled('finance')&&me.scopes.includes('org:admin')}
+}
+// Runs after every refresh: the trigger follows the current role and features.
+function syncDewee(){
+  dwTrigger.hidden=!dwExamples(dwState()).ask.length
+  dwTrigger.title=t('Hỏi Dewee','Ask Dewee')+' ('+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl')+' J)'
+  dwTrigger.setAttribute('aria-label',t('Hỏi Dewee','Ask Dewee'))
+  if(dwTrigger.hidden&&dwBox?.open)dwClose()
+}
+function dwBuild(){
+  dwBox=node('dialog');dwBox.id='dewee';dwBox.setAttribute('aria-labelledby','dewee-title')
+  const title=node('h2',t('Hỏi Dewee','Ask Dewee')),close=button('',dwClose,'dw-close')
+  title.id='dewee-title'
+  close.append(icon('close'));close.setAttribute('aria-label',t('Đóng','Close'))
+  dwLog=group('dw-log');dwLog.id='dewee-log';dwLog.tabIndex=0
+  dwLog.setAttribute('role','log');dwLog.setAttribute('aria-label',t('Câu hỏi và kết quả','Requests and results'))
+  dwWatching=group('dw-context')
+  dwInput=node('input');dwInput.id='dewee-input';dwInput.type='text';dwInput.maxLength=400;dwInput.autocomplete='off';dwInput.enterKeyHint='send'
+  dwInput.placeholder=t('Hỏi hoặc nhờ Dewee làm…','Ask or tell Dewee…');dwInput.setAttribute('aria-label',t('Yêu cầu cho Dewee','Request for Dewee'))
+  const send=button('',()=>{},'primary dw-send')
+  send.type='submit';send.append(icon('send'));send.setAttribute('aria-label',t('Gửi yêu cầu','Send request'))
+  dwForm=node('form',null,'dw-form');dwForm.append(dwInput,send)
+  dwForm.onsubmit=event=>{event.preventDefault();const text=dwInput.value.trim();if(text&&!dwBusy){dwInput.value='';dwRun(text)}}
+  dwTips=group('dw-tips')
+  const lead=node('p',t('Tra cứu và đổi việc bằng câu ngắn, theo mẫu có sẵn','Look up and change work with short set phrases'))
+  dwBox.append(group('dw-head',group('',title,lead),close),dwLog,
+    group('dw-foot',dwTips,dwForm,node('small',t('Chỉ thay đổi dữ liệu khi bạn bấm Xác nhận. Không gửi tin cho khách hàng.','Data changes only when you press Confirm. Nothing is sent to customers.'))))
+  dwBox.addEventListener('cancel',event=>{event.preventDefault();dwClose()})
+  dwBox.addEventListener('pointerdown',event=>{if(event.target===dwBox)dwClose()})
+  dwBox.addEventListener('close',()=>{const back=dwReturn;dwReturn=null;if(back?.isConnected&&!dialog.open)back.focus({preventScroll:true})})
+  document.body.append(dwBox)
+}
+function deweeOpen(text=''){
+  if(!me||dwTrigger.hidden||dialog.open)return
+  if(!dwBox)dwBuild()
+  closePanels();closeQuickFinder()
+  // Another company or person never sees an earlier exchange in this page.
+  const owner=me.organization+'/'+me.member_ref
+  if(dwOwner!==owner){dwOwner=owner;dwPending=null;dwLog.replaceChildren()}
+  const here=main.querySelector('h1')?.textContent||''
+  dwWatching.replaceChildren(uiChip(t('Đang xem: ','Viewing: ')+here,'',current()),uiChip(t('Dùng quyền của bạn','Uses your access'),'green','lock'))
+  if(!dwLog.contains(dwWatching))dwLog.prepend(dwWatching)
+  if(dwLog.children.length===1)dwHelp(true)
+  dwTips.replaceChildren(...dwExamples(dwState()).ask.slice(0,3).map(dwTip))
+  if(!dwBox.open){
+    dwReturn=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:dwTrigger
+    dwBox.showModal();dwFit()
+  }
+  dwInput.focus({preventScroll:true})
+  if(text)dwRun(text)
+}
+function dwClose(){if(dwBox?.open)dwBox.close()}
+function dwTip(text){return button(text,()=>{if(!dwBusy)dwRun(text)},'dw-tip')}
+// Keep the input above an on-screen keyboard.
+function dwFit(){
+  if(dwBox?.open&&window.visualViewport)dwBox.style.setProperty('--dw-height',Math.round(visualViewport.height)+'px')
+}
+function dwScroll(el){el.scrollIntoView({block:'nearest',behavior:'smooth'})}
+function dwReply(...content){
+  const mark=node('span',null,'dw-mark');mark.append(icon('spark'))
+  const body=group('dw-body',...content),line=group('dw-reply',mark,body)
+  dwLog.append(line);dwScroll(line)
+  return body
+}
+function dwHelp(first){
+  const {ask,doing}=dwExamples(dwState())
+  dwReply(node('p',first===true?t('Dewee ở đây hiểu một số câu theo mẫu, không phải trò chuyện tự do. Bấm thử một câu hoặc gõ tương tự:','Here Dewee understands a set of phrases, not free conversation. Try one or type something similar:')
+      :first||t('Dewee ở đây làm được những việc này:','Here is what Dewee can do on this page:')),
+    group('dw-set',node('strong',t('Tra cứu','Look up')),...ask.map(dwTip)),
+    doing.length>0&&group('dw-set',node('strong',t('Thay đổi, luôn hỏi lại trước khi lưu','Change, always asks before saving')),...doing.map(dwTip)),
+    node('small',t('Muốn hỏi tự do, hãy nhắn riêng cho Dewee trong kênh bạn đã kết nối.','For free-form questions, message Dewee privately in the channel you connected.')))
+}
+async function dwRun(text){
+  dwDrop()
+  const ask=node('p',text,'dw-ask');dwLog.append(ask);dwScroll(ask)
+  await dwStep(()=>dwAsk(text,dwState()),text)
+}
+// Run one planning step. Nothing here writes.
+async function dwStep(plan,text){
+  dwBusy=true;dwLog.setAttribute('aria-busy','true')
+  try{
+    let result=plan()
+    if(result.kind==='read'){
+      const data=result.all?{items:await readAll(result.op,result.args)}:await call(result.op,result.args)
+      result=dwAnswer(result.intent,data,dwState())
+    }
+    if(result.kind==='propose')result=dwChange(result.intent,await call(...result.read),dwState())
+    dwShow(result,text)
+  }catch(err){
+    const again=button(t('Thử lại','Retry'),()=>{if(!dwBusy){again.disabled=true;dwStep(plan,text)}})
+    const body=dwReply(node('p',err.message,'red'),again);body.setAttribute('role','alert')
+  }finally{dwBusy=false;dwLog.removeAttribute('aria-busy')}
+}
+function dwShow(result,text){
+  if(result.kind==='help')return dwHelp()
+  if(result.kind==='unknown')return dwHelp(t('Dewee chưa hiểu câu này nên chưa làm gì cả. Bạn có thể thử:','Dewee did not understand that, so nothing was done. You can try:'))
+  if(result.kind==='change')return dwPropose(result,text)
+  if(result.kind==='choose'){
+    const box=group('dw-options')
+    for(const option of result.options){
+      const pick=button('',()=>{if(dwBusy)return;for(const b of box.children)b.disabled=true;pick.setAttribute('aria-pressed','true');dwStep(()=>dwPlan(option.intent,dwState()),text)})
+      pick.append(uiTwo(option.label,option.hint));box.append(pick)
+    }
+    dwReply(node('p',result.text),box,result.more>0&&node('small',t('Còn '+result.more+' mục khác. Gõ tên đầy đủ hơn để thu hẹp.',result.more+' more. Type a longer name to narrow it down.')))
+    box.tabIndex=-1;box.focus({preventScroll:true});return
+  }
+  if(result.kind==='missing'){dwReply(node('p',result.text));dwEdit(result.draft);return}
+  if(result.kind==='say'){dwReply(node('p',result.text));return}
+  const list=group('dw-rows',...result.rows.map(dwRow)),rest=result.total-result.rows.length
+  const [key,href]=result.link||[]
+  dwReply(node('p',result.text),list,rest>0&&node('small',t('Còn '+rest+' mục nữa.',rest+' more.')),
+    key&&byId('nav-'+key)&&!byId('nav-'+key).hidden&&dwGo(link('',href),t('Mở ','Open ')+byId('nav-'+key).textContent.trim()))
+}
+function dwGo(a,label){a.append(node('span',label),icon('next'));a.className='dw-go';a.onclick=dwClose;return a}
+function dwRow(row){
+  const id=encodeURIComponent(row.ref)
+  const href={project:'#projects?project='+id,customer:'#customers?customer='+id,
+    invoice:'#finance?tab=invoice&invoice='+id,person:enabled('members')&&'#team?member='+id,calendar:'#calendar'}[row.kind]
+  const el=row.kind==='task'?button('',()=>dwOpenTask(row.ref)):href?link('',href):node('div')
+  if(href)el.onclick=dwClose
+  el.classList.add('dw-row')
+  const mark=['customer','person'].includes(row.kind)?uiAvatar(row.label,28):node('span',null,'dw-kind')
+  if(mark.className==='dw-kind')mark.append(icon({task:'work',project:'projects',invoice:'finance',calendar:'calendar'}[row.kind]))
+  el.append(mark,uiTwo(row.label,row.hint),row.right?node('span',row.right,'dw-right '+(row.tone||'')):'')
+  return el
+}
+async function dwOpenTask(ref){
+  try{
+    const task=await call('tasks_get',{task_ref:ref})
+    dwReturn=null;dwClose();editTask(task)
+  }catch(err){dwReply(node('p',err.message,'red'))}
+}
+function dwEdit(text){
+  if(!text)return dwInput.focus()
+  dwInput.value=text;dwInput.focus();dwInput.setSelectionRange(text.length,text.length)
+}
+// Only the newest proposal can be confirmed.
+function dwDrop(){dwPending?.(t('Đã bỏ qua, chưa lưu gì','Skipped, nothing was saved'))}
+function dwPropose(change,text){
+  dwDrop()
+  const head=node('header',null,'dw-card-head');head.append(icon('edit'),node('strong',t('Đề xuất thay đổi · chưa lưu','Proposed change · not saved')))
+  const list=node('dl')
+  for(const [label,before,after] of change.rows){
+    const value=node('dd')
+    if(before!=null){const old=node('del',before);old.setAttribute('aria-label',t('Trước: ','Before: ')+before);value.append(old,node('span',' → '))}
+    value.append(node(before==null?'span':'strong',after));list.append(node('dt',label),value)
+  }
+  const problem=node('p',null,'red');problem.setAttribute('role','alert')
+  const key=crypto.randomUUID()
+  let unsure=false
+  const yes=button(t('Xác nhận','Confirm'),save,'primary'),edit=button(t('Sửa','Edit'),()=>{settle(t('Đã chuyển lại vào ô nhập để sửa','Moved back to the input for editing'));dwEdit(text)}),no=button(t('Hủy','Cancel'),()=>{settle(t('Đã hủy, chưa lưu gì','Cancelled, nothing was saved'));dwInput.focus()},'quiet')
+  yes.prepend(icon('check'));edit.prepend(icon('edit'))
+  const actions=group('dw-actions',yes,edit,no)
+  const foot=node('small',change.version?t('Lưu theo bản '+change.version+'. Nếu có người vừa sửa, Dewee cho bạn xem bản mới trước.','Saves over version '+change.version+'. If someone just edited it, Dewee shows you the new version first.')
+    :t('Tạo mới một công việc. Bạn sửa hoặc lưu trữ được sau đó.','Creates one task. You can edit or archive it later.'))
+  const card=group('dw-card',head,group('dw-card-body',uiTwo(node('h3',change.title),change.context),list,problem,actions,foot))
+  function settle(state,tone=''){
+    dwPending=null
+    // A lost answer may have been saved, so never claim that nothing happened.
+    if(unsure&&tone!=='saved')state=t('Chưa rõ đã lưu hay chưa · mở mục để kiểm tra','Outcome unknown · open the record to check')
+    head.querySelector('strong').textContent=state;card.className='dw-card settled '+tone;actions.remove();foot.remove();problem.textContent=''
+  }
+  dwPending=settle
+  async function save(){
+    if(dwBusy||!yes.isConnected)return
+    dwBusy=true;yes.disabled=edit.disabled=no.disabled=true;card.setAttribute('aria-busy','true');problem.textContent=''
+    let next
+    try{
+      const done=await dwCommit(change,key,call)
+      settle(t('Đã lưu','Saved'),'saved');head.firstChild.replaceWith(icon('check'))
+      dwReply(node('p',done?.summary||t('Đã lưu thay đổi.','Changes saved.')))
+      dwInput.focus({preventScroll:true})
+      refresh()
+    }catch(err){
+      if(err.code==='VERSION_CONFLICT'){
+        settle(t('Chưa lưu · đã có bản mới hơn','Not saved · a newer version exists'),'stale')
+        dwReply(node('p',t('Có người vừa sửa mục này. Đây là giá trị mới nhất, bạn xem lại rồi xác nhận nhé.','Someone just changed this record. Here are the latest values to review and confirm.')))
+        next=()=>({kind:'propose',intent:change.intent,read:change.op==='customers_update'?['customers_get',{customer_ref:change.args.customer_ref}]:['tasks_get',{task_ref:change.args.task_ref}]})
+      }else{
+        // The same key makes this button safe to press again when the answer was lost.
+        // Once an answer is lost, a later refusal says nothing about the first attempt.
+        unsure||=!err.code||err.http>=500
+        if(unsure)head.querySelector('strong').textContent=t('Chưa rõ đã lưu hay chưa','Outcome unknown')
+        problem.textContent=err.message;yes.disabled=edit.disabled=no.disabled=false;yes.focus()
+      }
+    }finally{dwBusy=false;card.removeAttribute('aria-busy')}
+    if(next)await dwStep(next,text)
+  }
+  dwReply(node('p',t('Dewee hiểu yêu cầu như sau. Bạn kiểm tra rồi xác nhận nhé:','This is what Dewee understood. Check it, then confirm:')),card)
+  // Focus the card, not the button, so a held Enter key can never confirm.
+  card.tabIndex=-1;card.setAttribute('role','group');card.setAttribute('aria-label',t('Đề xuất thay đổi: ','Proposed change: ')+change.title)
+  card.focus({preventScroll:true});dwScroll(card)
+}
+dwTrigger.onclick=()=>deweeOpen()
+window.visualViewport?.addEventListener('resize',dwFit)
+window.addEventListener('hashchange',()=>{if(dwBox?.open){dwReturn=null;dwClose()}})
+document.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='j'&&!dwTrigger.hidden&&!document.querySelector('dialog[open]')){event.preventDefault();deweeOpen()}
+})
+`

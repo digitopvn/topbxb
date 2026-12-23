@@ -64,6 +64,27 @@ after the original change advanced the record version. The lookup never
 applies a new change or reissues private review links. Reminder connection remains in a
 verified private Dewee DM and never falls back to a group or email destination.
 
+## Ask Dewee in the workspace
+
+**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer that turns set phrases into the same typed operations as the rest of the page. It is a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
+
+It understands Vietnamese, with or without accents, and English:
+
+| Look up | For example |
+| --- | --- |
+| Work | `Tóm tắt ngày của tôi`, `Việc nào đang kẹt?`, `việc quá hạn của Minh Trần`, `tasks in YEP ACB 2026` |
+| People and projects | `Ai đang nhiều việc nhất?`, `Tiến độ dự án YEP`, `tìm khách ACB` |
+| Customers, calendar, money | `Khách nào cần gọi lại?`, `Lịch tuần sau`, `Hóa đơn đến hạn` (owners and administrators) |
+
+| Change | For example |
+| --- | --- |
+| Deadline or assignee | `Dời hạn báo giá backdrop sang thứ 4 17:30`, `Giao đặt hoa cho Hà Vũ` |
+| Progress | `Đặt hoa lên 60%`, `Hoàn tất đặt hoa`, `Đặt hoa bị kẹt vì chưa có báo giá` |
+| New task | `Tạo việc Gọi nhà cung cấp trong dự án YEP giao cho Minh hạn ngày mai` |
+| Customer | `Bước tiếp theo của khách ACB là gửi hợp đồng` |
+
+Names resolve only against records the person can already see. Several matches become buttons; nothing is guessed. A change first reads the current record, then shows a card with the value before and after. Only **Confirm** writes, with the version just read and one idempotency key per card, so repeating it after a lost answer cannot write twice. A version conflict shows the latest value and asks again. A new request retires the previous card. A weekday means its next occurrence after today, times are Vietnam time, and a deadline keeps its time of day when the request names only a date. The server applies the usual role, grant, feature and record checks. Add a phrase in the [request parser](../../src/ui/dewee-core.ts) together with its [regression](../../tests/dewee.test.ts).
+
 ## Private department reads
 
 After `whoami`, pass an intent to `guide_find`. Run just the advertised `suggested_read` when it fits the request. The MCP prompts `follow-up`, `design-handoff`, `content-review` and `open-invoices` use the same [access-filtered catalog](../../src/catalog.ts) as the [Today queues](work.md#today-and-department-queues). A paused or denied read requires recovery. Never turn it into a zero balance or a cleared queue.

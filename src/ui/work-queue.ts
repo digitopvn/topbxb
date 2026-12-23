@@ -10,34 +10,20 @@ function dayQueueRoutes(){
   admin&&me.scopes.includes('org:admin')&&enabled('finance')&&['invoices',t('Công nợ','Invoices'),'finance_due']
  ].filter(Boolean)
 }
-function dayQueues(top){
- const routes=dayQueueRoutes()
- if(!routes.length||routes.length===1&&routes[0][0]==='tasks')return false
- const chosen=routes.find(([k])=>k===params().get('queue'))||routes.find(([k])=>k==='tasks')
- if(!chosen){
-   const launch=group('b-tools',...routes.map(([k,label])=>button(label,()=>bParam('queue',k))))
-   main.append(group('panel',node('h2',t('Chọn danh sách cần xem','Choose a list to review')),launch))
-   return true
- }
- const [key,label,tool]=chosen
- const options=routes.map(([k,title])=>[k,title])
- const change=k=>bParam({queue:k==='tasks'?null:k})
- const tabs=bTabs(options,key,change)
- const mode=select(options,key),name=t('Danh sách hôm nay','Today view')
- mode.id='today-queue'
- ;[...tabs.children].forEach((b,i)=>b.id='queue-'+options[i][0])
- tabs.setAttribute('role','group');tabs.setAttribute('aria-label',name)
- mode.setAttribute('aria-label',name);mode.onchange=()=>change(mode.value)
- const nav=group('day-queues',tabs,mode)
- nav.setAttribute('aria-label',name)
- main.append(nav)
- if(!tool)return false
- const title=node('h2',label),hint=node('p','','queue-summary'),list=group('queue-list'),tail=group('b-tools')
- const kicker=node('small',t('Cần xử lý trong ngày','Needs attention today'),'queue-kicker')
+function dayQueue(top,[key,label,tool],routes){
+ const about={
+  handoffs:t('Việc của bạn có đầu vào hoặc người đang chờ. Xem ghi chú và tệp trước khi làm tiếp.','Your tasks with inputs or people waiting on them. Check the notes and files before you continue.'),
+  clients:t('Khách hàng đến hẹn, chưa có người phụ trách hoặc chưa có bước tiếp theo.','Customers due for contact, without an owner or without a next step.'),
+  content:t('Nội dung đang chờ bạn viết, duyệt hoặc ghi biên nhận.','Content waiting for you to write, review or record a receipt.'),
+  invoices:t('Khoản phải thu và phải trả còn mở, xếp theo hạn.','Open amounts to collect and to pay, by deadline.')
+ }[key]
+ uiHead(top,{title:label,text:about,actions:[button(t('Làm mới','Refresh'),refresh)]})
+ main.append(dayTabs(routes,key)||'')
+ const hint=node('p','','queue-summary'),list=group('queue-list'),tail=group('b-tools')
  hint.setAttribute('role','status')
- const content=group('queue-sheet',group('queue-heading',kicker,title,hint),list,tail)
+ const content=uiCard(t('Cần xử lý','To handle'),{flush:true,right:hint},list,tail)
+ content.classList.add('queue-sheet')
  main.append(content)
- top.append(button(t('Làm mới','Refresh'),refresh))
  async function load(cursor){
    content.setAttribute('aria-busy','true')
    if(!cursor)hint.textContent=t('Đang tải…','Loading…')
@@ -55,19 +41,17 @@ function dayQueues(top){
         content:[t('Mở lịch nội dung','Open content calendar'),'#calendar?tab=briefs'],
         handoffs:[t('Xem công việc','View tasks'),'#work']
        }[key]
-       list.append(group('queue-none',dayIcon('check'),node('strong',key==='handoffs'?t('Bạn chưa có việc mở nào cần bàn giao.','No open handoffs assigned to you.'):t('Đã xử lý hết.','You’re all caught up.')),link(...empty)))
+       list.append(group('queue-none',icon('check'),node('strong',key==='handoffs'?t('Bạn chưa có việc mở nào cần bàn giao.','No open handoffs assigned to you.'):t('Đã xử lý hết.','You’re all caught up.')),link(...empty)))
      }
      if(data.next_cursor)tail.append(button(t('Xem thêm','Show more'),()=>load(data.next_cursor)))
      if(cursor&&rows.length){ rows[0].tabIndex=-1;rows[0].focus() }
    }catch(e){
      // A revoked grant or a stale cursor invalidates all earlier pages.
      list.replaceChildren();hint.textContent=''
-     const message=node('p',e.message,'red');message.setAttribute('role','alert')
-     tail.replaceChildren(message,button(t('Tải lại','Reload'),refresh))
+     tail.replaceChildren(uiNote('amber',t('Chưa tải được danh sách','Could not load this list'),e.message,button(t('Tải lại','Reload'),refresh)))
    }finally{content.removeAttribute('aria-busy')}
  }
  load()
- return true
 }
 
 function queueItem(key,r){
@@ -126,8 +110,7 @@ function queueItem(key,r){
     },'queue-relations'))
  }
  for(const a of actions.children)a.setAttribute('aria-label',a.textContent+' · '+r.title)
- const due=node('span',null,past?'queue-date red':'queue-date')
- due.append(dayIcon(past?'late':'calendar'),node('span',tag||t('Chưa có hạn','No deadline')))
+ const due=uiChip(tag||t('Chưa có hạn','No deadline'),past?'amber':'',past?'late':'calendar')
  if(time)due.title=t('Giờ Việt Nam','Vietnam time')
  const line=group('queue-line',info,due,actions)
  line.setAttribute('role','group')

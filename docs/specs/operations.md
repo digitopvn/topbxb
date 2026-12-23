@@ -21,6 +21,13 @@ projects, sales or vendor history. `customers_tree` reads visible company relati
 subsidiary links cannot form a cycle. The server rechecks customer visibility and feature
 state for every operation.
 
+The **Customer care** tabs separate the follow-up queue, funnel, saved segments, possible
+duplicates and custom fields. The last two are for administrators. Every customer opens the
+same profile at `#customers?customer=REF`; older `#crm?customer=REF` links lead there. The
+90-day and yearly funnels count leads by the date they were added. Phone screens hide the
+middle digits of a number until someone chooses to show it. A lead sees sales amounts and
+support cases only for customers they manage.
+
 ## Content briefs and handoffs
 
 In a private conversation, ask “What needs my review, and which posts have no receipt?” or
@@ -51,6 +58,9 @@ a private hosted review; the assignee confirms before claiming it. Record only t
 receipt after completion. Use **Copy review link** to share a specific version privately with an authorized reviewer. An assignee can reopen a claimed plan and use **Check handoff** (`briefs_resume`) to recover the original delivery key. A lost claim is **unknown delivery**: check the provider using the
 delivery key before retrying, then record an existing receipt if it was delivered.
 
+The page lists the riskiest plan first and shows one plan with its five steps. Its address keeps
+the plan, so a manager can approve one exact version or return it with feedback there.
+
 Editing destination or release copy requires returning the brief to draft and reviewing it
 again. Reassignment returns open unclaimed work to draft; a claimed handoff stays claimed.
 This feature records a plan and receipt. It does not post, publish, contact a provider or send
@@ -62,7 +72,14 @@ Open **Calendar → Week** or call `calendar_list`. The week combines visible pr
 with appointments. Personal appointments remain private; a project appointment is visible to
 people who can see that project. Create a one-off or weekly recurring meeting with a local
 timezone, then move, complete or cancel it using the current version. A conflicting meeting is
-refused rather than duplicated. The UI can export an `.ics` file for a personal calendar.
+refused rather than duplicated. The UI can export the shown week as an `.ics` file for a personal
+calendar.
+
+The week grid starts at 08:00–18:00 and grows to include any earlier or later appointment.
+Deadlines without a time sit in an all-day row. Two overlapping items share a column; more open
+from a count. Arrow keys move between half hours and Enter opens an item or starts an appointment
+there. Narrow screens show a list by day. The filter offers your own items, one team or all you can
+see. The address keeps the week and the filter.
 
 The calendar is a record and planning surface. It does not send invitations or external
 notifications. The UI labels dates and entry forms in Vietnam time by default; retain the
@@ -80,6 +97,7 @@ approved value remains visible while the new value waits for an administrator's 
 rejection. Re-read the goal and send its current version on each change. Members see their own
 goals; administrators can review an allowed member or the organization. Automatic task counts
 use only tasks the requester is allowed to see and are not a payroll or compliance measure.
+**On pace** means the approved share is at least the share of the month that has passed.
 
 ## Boundaries and release status
 
