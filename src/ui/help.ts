@@ -187,6 +187,21 @@ function guideTile(topic){
     node('small',t(topic.steps.length+' bước',topic.steps.length+(topic.steps.length===1?' step':' steps')),'guide-count'))
   return tile
 }
+// People ask in whole sentences, so the words of the question itself never have to match.
+const guideAsk=new Set('lam sao the nao cach de toi minh muon can o dau cho la gi khi ban how do does i to a an the can where what is my in on it'.split(' '))
+function guideFind(text,topics=guideTopics()){
+  const typed=dayFold(text).split(/[^a-z0-9]+/).filter(Boolean),words=typed.filter(word=>!guideAsk.has(word)),wanted=words.length?words:typed
+  if(!wanted.length)return topics
+  const scored=topics.map(topic=>{
+    const count=(...texts)=>{const text=' '+dayFold(texts.join(' ')).replace(/[^a-z0-9]+/g,' ');return wanted.filter(word=>text.includes(' '+word)).length}
+    const named=count(topic.title,labels[topic.key],topic.words),steps=topic.steps.flatMap(step=>[step.title,step.text])
+    return {topic,named,hits:count(topic.title,labels[topic.key],topic.words,topic.lead,...steps,...topic.tips)}
+  })
+  // Every word first. Only a question that matches nothing completely falls back to its closest topics.
+  const full=scored.filter(x=>x.hits===wanted.length),close=full.length||wanted.length<2?full:scored.filter(x=>x.hits>=wanted.length/2)
+  return close.sort((a,b)=>b.hits-a.hits||b.named-a.named).map(x=>x.topic)
+}
+const guideAsked=text=>/(^| )(lam sao|the nao|cach|o dau|how|where)( |$)/.test(dayFold(text).trim())
 function guideView(top){
   const topics=guideTopics(),topic=topics.find(x=>x.key===params().get('topic'))
   if(!canEdit&&!helpState().guide)helpKeep({guide:1})
@@ -199,12 +214,8 @@ function guideView(top){
   search.placeholder=t('Tìm trong hướng dẫn','Search the guide');search.setAttribute('aria-label',search.placeholder)
   count.setAttribute('role','status')
   function draw(){
-    const words=dayFold(search.value).split(/\s+/).filter(Boolean)
-    const found=topics.filter(x=>{
-      const text=dayFold([x.title,x.lead,x.words,labels[x.key],...x.steps.flatMap(step=>[step.title,step.text]),...x.tips].join(' '))
-      return words.every(word=>text.includes(word))
-    })
-    count.textContent=words.length?t(found.length+' mục',found.length+(found.length===1?' topic':' topics')):''
+    const found=guideFind(search.value,topics)
+    count.textContent=search.value.trim()?t(found.length+' mục',found.length+(found.length===1?' topic':' topics')):''
     grid.replaceChildren(...found.length?found.map(guideTile):[group('guide-none',node('strong',t('Chưa có mục nào khớp','No matching topic')),
       node('p',t('Thử một từ ngắn hơn, ví dụ “mời”, “hạn” hoặc “báo giá”.','Try a shorter word, such as “invite”, “due” or “quote”.')),button(t('Xem tất cả','Show all'),()=>{search.value='';setFilter('q','');draw();search.focus()}))])
   }

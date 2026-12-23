@@ -4,6 +4,23 @@
 
 Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu nghiệm thu cho hai công ty](acceptance.vi.md).
 
+## Lần đầu đăng nhập
+
+Trang **Hôm nay** mở đầu bằng thẻ **Bắt đầu với TOPBXB**. Thẻ này chỉ liệt kê những bước vai trò của bạn làm được, và tự đánh dấu khi bước đó đã xong thật.
+
+| Vai trò | Các bước đầu tiên |
+| --- | --- |
+| Chủ công ty, quản trị viên | Tạo nhóm, mời đồng nghiệp, tạo dự án từ mẫu, giao việc đầu tiên, bật nhắc việc buổi sáng |
+| Trưởng nhóm | Tạo dự án từ mẫu, giao việc đầu tiên, bật nhắc việc buổi sáng |
+| Nhân viên | Cập nhật một việc, hoàn tất một việc, bật nhắc việc buổi sáng |
+| Người xem | Đọc hướng dẫn xem dự án và tiến độ |
+
+- **Xem giới thiệu** chỉ từng nút ngay trên màn hình trong khoảng một phút và không thay đổi dữ liệu.
+- **Dấu hỏi** ở góc trên giải thích trang đang mở. Trên điện thoại, chạm ảnh đại diện rồi chọn **Hướng dẫn trang này**.
+- Trang **Hướng dẫn** có hình cho từng việc, kèm nút mở đúng biểu mẫu để làm thử. Có thể gõ cả câu, ví dụ “làm sao tạo công việc”.
+
+Chọn **Ẩn mục này** nếu không cần. Danh sách vẫn còn trong trang **Hướng dẫn**.
+
 ## Điều hướng và tìm nhanh
 
 Thanh điều hướng tự điều chỉnh theo công ty, vai trò, quyền và tính năng đang bật. Trên màn hình rộng, **Hôm nay**, **Dự án**, **Khách hàng** và **Nhóm** nằm ở khu vực chính. Nghiệp vụ khác nằm trong nhóm **Nghiệp vụ**. Trên màn hình hẹp, các mục chính chuyển xuống thanh dưới và nghiệp vụ mở từ **Mở rộng**.

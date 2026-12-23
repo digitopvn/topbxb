@@ -7,9 +7,9 @@ import { manage } from './manage.js'
 
 const name = z.string().trim().min(1).max(120)
 export const organizationTools: Record<string, Tool> = {
-  whoami: tool('', 'Show your current organization, name, role and permissions.', {}, false, async ({ DB }, a) => {
+  whoami: tool('', 'Show your current organization, name, role and permissions. newcomer stays true until this person records a first change here.', {}, false, async ({ DB }, a) => {
     const row = await DB.prepare(
-      'SELECT u.name,o.name organization,EXISTS(SELECT 1 FROM commands c WHERE c.org_id=o.id AND c.user_id=u.id) worked FROM users u,organizations o WHERE u.id=? AND o.id=?',
+      'SELECT u.name,o.name organization,EXISTS(SELECT 1 FROM audit_events e WHERE e.org_id=o.id AND e.user_id=u.id) worked FROM users u,organizations o WHERE u.id=? AND o.id=?',
     )
       .bind(a.userId, a.orgId)
       .first<{ name: string; organization: string; worked: number }>()

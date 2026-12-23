@@ -47,7 +47,7 @@ Terminate HTTPS at a reverse proxy for the configured origin. Preserve authoriza
 
 ## Upgrade from 0.1
 
-Apply the additive migrations through [0020](../migrations/0020-reminder-followups.sql) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+Apply every additive [migration](../migrations) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
 
 Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. Pause the scheduler **before** rolling back to any version older than 0.2.2. Older runtimes cannot see a private channel selection and may send an email or use an outdated destination. Keep the destination and private route tables. Reconcile receipts before resuming a compatible release. Leave additive schema in place. Restoring an old database can discard intervening work.
 

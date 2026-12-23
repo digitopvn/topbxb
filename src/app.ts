@@ -92,6 +92,7 @@ app.get('/llms.txt', (c) => {
       '',
       '## For people',
       '- [Open the workspace](' + base + '/app): sign in with the invited email',
+      '- [Guide with pictures](' + base + '/app#guide): how each page works, after signing in',
     ].join('\n'),
   )
 })

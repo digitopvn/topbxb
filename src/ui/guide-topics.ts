@@ -22,10 +22,12 @@ function guideTopics(){
   const ask=byId('dewee-trigger').hidden?'':'1',mac=/Mac|iPhone|iPad/.test(navigator.platform),keys=mac?'⌘':'Ctrl'
   const sample={task:t('Đặt in phông nền','Order the backdrop'),project:t('Tiệc cuối năm','Year-end party'),client:t('Cửa hàng Hoa Mai','Hoa Mai Store'),quote:t('Gửi báo giá','Send the quote')}
   const primary=()=>document.querySelector('#bar-actions .primary')?.click()
+  // An empty page moves its main button into the middle.
+  const mainButton=['#bar-actions .primary','.ui-empty .primary']
   const list=[
-    {key:'work',title:t('Xem và cập nhật việc hôm nay','See and update today’s work'),
+    {key:'work',title:writes?t('Xem và cập nhật việc hôm nay','See and update today’s work'):t('Xem việc hôm nay','See today’s work'),
       lead:t('Mở trang này đầu ngày để biết việc nào cần làm trước.','Open this page first each day to see what comes next.'),
-      words:'todo task status progress undo hoàn tất kẹt vướng tiến độ trạng thái hạn deadline kanban gantt',
+      words:'todo tạo giao công việc create assign task change status progress undo đổi dời hạn chót due hoàn tất kẹt vướng tiến độ trạng thái hạn deadline kanban gantt',
       steps:[
         [writes,t('Bắt đầu từ thẻ xanh đậm','Start with the dark green card'),t('Đó là việc của bạn đến hạn hôm nay hoặc đã quá hạn. Bấm “Cập nhật tiến độ” để mở việc.','It holds your task that is due today or overdue. Press “Update progress” to open it.'),
           ()=>scene(group('scene-hero',node('small',t('Việc tiếp theo','Next up')),node('strong',sample.task),uiBar(40),group('scene-line',sceneHot(sceneButton(t('Cập nhật tiến độ','Update progress'),'bright','edit')),sceneButton(t('Hoàn tất','Complete'),'','check'))))],
@@ -42,11 +44,12 @@ function guideTopics(){
       tips:[writes&&t('“Việc của tôi” chỉ giữ lại việc giao cho bạn.','“My tasks” keeps only what is assigned to you.'),t('Bấm vào một ngày trong dải tuần để xem việc đến hạn ngày đó.','Pick a day in the week strip to see what is due that day.')],
       go:leads&&createAction('work')||mine&&button(t('Mở việc của tôi','Open my task'),()=>editTask(mine)),
       show:[
+        {at:['.start'],title:t('Các bước đầu tiên','The first steps'),text:t('Làm từng bước ở đây. Bước nào xong sẽ tự đánh dấu.','Work through them here. Finished steps tick themselves.')},
         {at:['.day-hero','.day-lead>.ui-note'],title:t('Việc cần làm trước','What comes first'),text:writes?t('Việc của bạn đến hạn hôm nay hoặc quá hạn nằm ở đây. Cập nhật hoặc hoàn tất ngay tại chỗ.','Your task that is due or overdue sits here. Update or complete it in place.'):t('Việc đến hạn sẽ nằm ở đây.','Work that is due appears here.')},
         {at:['#task-mine'],title:t('Chỉ xem việc của bạn','See only your tasks'),text:t('Bấm để lọc. Bên cạnh là lọc theo dự án và theo hạn trong tuần.','Press to filter. Next to it are filters by project and by this week’s deadlines.')},
         {at:['.day-item button.day-check'],title:t('Đánh dấu đã xong','Mark it done'),text:t('Đánh dấu vào ô này là xong việc. Nếu bấm nhầm, chọn “Hoàn tác” trong thông báo.','Tick this box to finish a task. Press “Undo” in the message if it was a mistake.')},
         {at:['#task-view-board'],title:t('Danh sách, Bảng hoặc Tiến độ','List, Board or Timeline'),text:t('Cùng một danh sách việc, ba cách nhìn.','The same tasks, seen in three ways.')}]},
-    {key:'projects',title:t('Tạo và theo dõi dự án','Create and follow projects'),
+    {key:'projects',title:leads?t('Tạo và theo dõi dự án','Create and follow projects'):t('Theo dõi dự án','Follow projects'),
       lead:t('Mỗi dự án gom việc, tệp và người tham gia vào một chỗ.','A project keeps its tasks, files and people in one place.'),
       words:'template mẫu sự kiện event social brief tệp files quyền access share chia sẻ báo cáo report',
       steps:[
@@ -62,13 +65,13 @@ function guideTopics(){
       tips:[t('Lọc “Cần chú ý” để thấy ngay dự án có việc kẹt hoặc trễ.','Filter by “Needs attention” to see projects with blocked or late tasks.'),leads&&t('Dự án xong thì lưu trữ. Lịch sử vẫn giữ và khôi phục được.','Archive a finished project. Its history stays and it can be restored.')],
       go:createAction('projects'),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Bắt đầu ở đây. Mẫu Sự kiện hoặc Social có sẵn việc để giao ngay.','Start here. The Event and Social templates come with tasks ready to assign.')},
+        {at:mainButton,title:el=>el.textContent,text:teams.length?t('Bắt đầu ở đây. Mẫu Sự kiện hoặc Social có sẵn việc để giao ngay.','Start here. The Event and Social templates come with tasks ready to assign.'):t('Mỗi dự án thuộc về một nhóm, nên hãy tạo nhóm trước.','Every project belongs to a team, so create one first.')},
         {at:['.ui-metrics'],title:t('Tình hình chung','The overall picture'),text:t('Bấm một ô để chỉ xem các dự án thuộc ô đó.','Press a tile to see only those projects.')},
         {at:['.dir-card'],title:t('Mỗi thẻ là một dự án','Each card is a project'),text:t('Thẻ cho biết số việc đã xong, người tham gia và hạn cuối. Bấm vào để mở.','It shows finished tasks, people and the last deadline. Press it to open.')},
         {at:['#layout-table'],title:t('Thẻ hoặc bảng','Cards or a table'),text:t('Chọn Bảng khi muốn so nhiều dự án cùng lúc.','Choose Table to compare many projects at once.')}]},
-    {key:'customers',title:t('Lưu khách hàng và bước tiếp theo','Keep customers and their next step'),
+    {key:'customers',title:writes?t('Lưu khách hàng và bước tiếp theo','Keep customers and their next step'):t('Xem khách hàng và bước tiếp theo','See customers and their next step'),
       lead:t('Mỗi khách có một người phụ trách và một việc cần làm tiếp.','Every customer has an owner and one thing to do next.'),
-      words:'client contact điện thoại email csv nhập import excel trùng duplicate gộp merge',
+      words:'client customer contact điện thoại email csv nhập import excel trùng duplicate gộp merge',
       steps:[
         [leads,t('Thêm khách, chỉ cần tên','Add a customer with just a name'),t('Bấm “Thêm khách hàng”. Điện thoại và email bổ sung sau cũng được.','Press “New customer”. Phone and email can follow later.'),
           ()=>scene(group('scene-paper',sceneHot(sceneField(t('Tên khách hàng','Name'),sample.client)),group('scene-pair',sceneField(t('Điện thoại','Phone'),t('Để sau','Later')),sceneField('Email',t('Để sau','Later')))))],
@@ -81,7 +84,7 @@ function guideTopics(){
       tips:[t('Tìm được theo tên, số điện thoại hoặc email, không cần gõ dấu.','Search by name, phone or email, with or without accents.')],
       go:createAction('customers'),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Chỉ cần tên khách. Các mục khác thêm sau.','Only the name is needed. Add the rest later.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Chỉ cần tên khách. Các mục khác thêm sau.','Only the name is needed. Add the rest later.')},
         {at:['.dir-seg'],title:t('Khách nào cần bạn','Who needs you'),text:t('“Cần theo dõi” và “Thiếu bước” cho thấy khách sắp bị bỏ sót.','“Needs follow-up” and “No next step” show customers about to be missed.')},
         {at:['.dir-found .ui-tr.can-open','.dir-found .ui-tr:not(.ui-th)'],title:t('Mở hồ sơ','Open a record'),text:t('Bấm vào một dòng để xem liên hệ, dự án và lịch sử của khách.','Press a row to see contacts, projects and history.')},
         {at:['#csv-customers'],title:t('Nhập từ CSV','Import from CSV'),text:t('Đưa cả danh sách khách vào một lần, xem trước rồi mới lưu.','Bring in a whole list at once and review it before saving.')}]},
@@ -100,13 +103,13 @@ function guideTopics(){
       tips:[runs&&t('Khi có người nghỉ, chọn “Cho nghỉ và bàn giao” để chuyển việc và khách hàng của họ trước.','When someone leaves, use “Offboard and hand over” to move their tasks and customers first.'),t('Không ai tự đổi được vai trò của mình.','Nobody can change their own role.')],
       go:runs&&(!teams.length&&enabled('teams')?button(t('Tạo nhóm','New team'),()=>newTeam()):enabled('members')&&button(t('Mời thành viên','Invite teammate'),()=>invite())),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Bạn xem lại trước khi thư mời được gửi.','You review the invitation before it is sent.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Bạn xem lại trước khi thư mời được gửi.','You review the invitation before it is sent.')},
         {at:['.team-list'],title:t('Các nhóm','Teams'),text:t('Chọn một nhóm để chỉ xem người trong nhóm đó.','Choose a team to see only its people.')},
         {at:['.team-table'],title:t('Từng người','Each person'),text:runs?t('Đổi vai trò, thêm vào nhóm hoặc cho nghỉ ngay trên dòng này.','Change a role, add to a team or offboard from the row.'):t('Vai trò và số việc đang mở của từng người.','Role and open tasks for each person.')},
         {at:['.team-lower .ui-card'],title:t('Vai trò làm được gì','What each role can do'),text:t('Xem ở đây trước khi chọn vai trò cho ai đó.','Check here before you choose a role for someone.')}]},
     {key:'calendar',title:t('Xếp lịch hẹn và duyệt nội dung','Plan appointments and review content'),
       lead:t('Lịch hẹn, hạn việc và lịch đăng bài nằm trên cùng một tuần.','Appointments, deadlines and planned posts share one week.'),
-      words:'meeting họp hẹn cuộc họp bài đăng content brief duyệt review ics google calendar',
+      words:'meeting đặt lịch họp hẹn cuộc họp bài đăng content brief duyệt review ics google calendar',
       steps:[
         [writes&&enabled('calendar'),t('Thêm lịch hẹn','Add an appointment'),t('Bấm “Thêm lịch hẹn” hoặc bấm vào ô trống trong tuần. Giờ là giờ Việt Nam, và lịch trùng giờ sẽ được báo ngay.','Press “New appointment” or an empty slot in the week. Times are Vietnam time and overlaps are flagged.'),
           ()=>scene(group('scene-week',...['T2','T3','T4','T5'].map((day,i)=>group('',node('small',vi?day:['Mon','Tue','Wed','Thu'][i]),i===1?node('span','09:00','blue'):i===2?sceneHot(node('span','+','new')):node('span')))))],
@@ -117,7 +120,7 @@ function guideTopics(){
       tips:[enabled('calendar')&&t('“Xuất .ics” đưa lịch sang Google Calendar hoặc Outlook.','“Export .ics” takes your calendar to Google Calendar or Outlook.'),t('Lịch hẹn không tự gửi thư mời ra ngoài.','An appointment never sends invitations outside.')],
       go:writes&&enabled('calendar')&&button(t('Thêm lịch hẹn','New appointment'),primary),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Đặt tên, giờ và ai được xem.','Set a name, a time and who can see it.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Đặt tên, giờ và ai được xem.','Set a name, a time and who can see it.')},
         {at:['.ops-bar .ui-tabs'],title:t('Tuần và nội dung','Week and content'),text:t('Chuyển giữa lịch tuần và lịch đăng bài.','Switch between the week and planned posts.')},
         {at:['.ops-bar .ui-seg'],title:t('Lịch của ai','Whose calendar'),text:t('Chọn của bạn, theo nhóm hoặc tất cả lịch bạn được xem.','Choose yours, a team or everything you can see.')},
         {at:['#cal-export'],title:t('Mang lịch đi','Take it with you'),text:t('Tải tệp .ics để mở trong Google Calendar hoặc Outlook.','Download an .ics file for Google Calendar or Outlook.')}]},
@@ -134,12 +137,12 @@ function guideTopics(){
       tips:[t('Mục Phễu cho thấy khách đang dừng ở giai đoạn nào nhiều nhất.','The Funnel tab shows where customers stop most often.')],
       go:leads&&button(t('Thêm khách tiềm năng','Add lead'),primary),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Ghi tên, cách liên hệ và ngày cần gọi lại.','Add a name, a contact and when to call back.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Ghi tên, cách liên hệ và ngày cần gọi lại.','Add a name, a contact and when to call back.')},
         {at:['.biz>.ui-tabs'],title:t('Các mục chăm sóc','Care sections'),text:t('Theo dõi để làm hằng ngày, Phễu để nhìn tổng thể.','Follow-ups for every day, Funnel for the whole picture.')},
         {at:['.biz .ui-tr:not(.ui-th)'],title:t('Một khách cần liên hệ','A customer to contact'),text:t('Bấm “Xong” khi đã liên hệ, hoặc đặt bước mới.','Press “Done” once you have made contact, or set a new step.')}]},
     {key:'sales',title:t('Theo dõi cơ hội đến khi giao đơn','Follow a deal until it is delivered'),
       lead:t('Một cơ hội đi từ lúc khách quan tâm đến báo giá, hợp đồng và đơn hàng.','A deal goes from first interest to quote, contract and order.'),
-      words:'deal quote báo giá hợp đồng contract order đơn hàng dự báo forecast pipeline',
+      words:'deal quote tạo báo giá hợp đồng contract order đơn hàng dự báo forecast pipeline',
       steps:[
         [true,t('Tạo cơ hội','Create a deal'),t('Chọn khách hàng, đặt tên, giá trị dự kiến và ngày dự kiến chốt.','Choose the customer, then add a name, an expected value and a closing date.'),
           ()=>scene(group('scene-paper',sceneField(t('Khách hàng','Customer'),sample.client),sceneHot(sceneField(t('Giá trị dự kiến (đ)','Expected value (VND)'),'120.000.000'))))],
@@ -150,7 +153,7 @@ function guideTopics(){
       tips:[t('Thêm sản phẩm ở mục Bảng giá trước khi lập báo giá đầu tiên.','Add products under Price list before the first quote.')],
       go:writes&&customers.length>0&&button(t('Tạo cơ hội','New deal'),primary),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Mỗi cơ hội gắn với một khách hàng.','Every deal belongs to a customer.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Mỗi cơ hội gắn với một khách hàng.','Every deal belongs to a customer.')},
         {at:['.sl-nav .ui-tabs'],title:t('Theo từng chặng','Stage by stage'),text:t('Từ cơ hội, báo giá, hợp đồng đến đơn hàng và hỗ trợ.','From deals and quotes to contracts, orders and support.')},
         {at:['.sl-board','.sl-block'],title:t('Cơ hội theo giai đoạn','Deals by stage'),text:t('Kéo thẻ sang cột mới khi khách tiến thêm một bước.','Drag a card to a new column when the customer moves on.')}]},
     {key:'finance',title:t('Ghi thu chi và theo dõi công nợ','Record cash and follow invoices'),
@@ -171,7 +174,7 @@ function guideTopics(){
         {at:['.fin-due-list .ui-tr:not(.ui-th)','.fin-due-list'],title:t('Hóa đơn cần xử lý','Invoices to act on'),text:t('Mở hóa đơn để ghi thu, ghi chi hoặc xem đã trả bao nhiêu.','Open one to record a payment or see what was paid.')}]},
     {key:'people',title:t('Chấm công, mục tiêu và phiếu lương','Time, goals and pay statements'),
       lead:runs?t('Duyệt giờ làm, theo dõi mục tiêu và tính lương gộp nội bộ.','Approve hours, follow goals and draft internal gross pay.'):t('Ghi giờ làm, cập nhật mục tiêu và xem phiếu lương của riêng bạn.','Record your hours, update your goals and see your own pay statement.'),
-      words:'attendance chấm công ca làm shift lương payroll kpi okr goal mục tiêu',
+      words:'attendance chấm công ca làm shift xem lương payroll payslip salary kpi okr goal mục tiêu',
       steps:[
         [writes&&enabled('attendance'),t('Ghi ca làm','Record a shift'),t('Bấm “Ghi ca làm”, chọn giờ bắt đầu và kết thúc. Ca qua đêm cũng ghi được.','Press “Record shift” and set the start and end. Overnight shifts work too.'),
           ()=>scene(group('scene-paper',group('scene-pair',sceneField(t('Bắt đầu','Start'),'08:30'),sceneHot(sceneField(t('Kết thúc','End'),'17:30')))))],
@@ -184,12 +187,12 @@ function guideTopics(){
       tips:[t('Đổi tháng ở góc trên để xem kỳ trước.','Change the month at the top to see an earlier period.')],
       go:writes&&enabled('attendance')&&button(t('Ghi ca làm','Record shift'),primary),
       show:[
-        {at:['#bar-actions .primary'],title:el=>el.textContent,text:t('Ghi giờ bắt đầu và kết thúc, rồi chờ duyệt.','Set the start and end, then wait for approval.')},
+        {at:mainButton,title:el=>el.textContent,text:t('Ghi giờ bắt đầu và kết thúc, rồi chờ duyệt.','Set the start and end, then wait for approval.')},
         {at:['.biz>.ui-tabs'],title:t('Ba mục nhân sự','Three sections'),text:t('Chấm công, mục tiêu và phiếu lương.','Attendance, goals and pay statements.')},
         {at:['#month'],title:t('Chọn tháng','Choose a month'),text:t('Mọi số liệu trên trang theo tháng này.','Everything on the page follows this month.')}]},
     {key:'settings',title:t('Nhắc việc và giao diện của bạn','Your reminders and appearance'),
       lead:t('Chọn giờ nhận bản tin sáng, kênh nhận và giao diện sáng hoặc tối.','Choose when the morning brief arrives, where it goes and a light or dark look.'),
-      words:'reminder nhắc email zalo discord telegram dark tối sáng ngôn ngữ language mcp chatgpt claude kết nối',
+      words:'reminder nhắc việc giờ yên lặng email mật khẩu password sign in đăng nhập mode zalo discord telegram dark tối sáng ngôn ngữ language mcp chatgpt claude kết nối',
       steps:[
         [writes&&enabled('schedules'),t('Chọn giờ nhận bản tin sáng','Choose the morning brief time'),t('Bấm “Chọn giờ và bật”. Bản tin liệt kê việc đến hạn trong ngày và chỉ gửi cho bạn.','Press “Choose times and turn on”. The brief lists what is due and goes only to you.'),
           ()=>scene(group('scene-paper',group('scene-line',icon('bell'),uiTwo(t('Bản tin buổi sáng','Morning brief'),t('Thứ Hai – Thứ Sáu','Monday – Friday')),sceneHot(node('b','08:30','scene-time')))))],
@@ -199,7 +202,7 @@ function guideTopics(){
           ()=>scene(sceneSeg([modeLabels.light,modeLabels.dark,modeLabels.system],1))],
         [runs,t('Tắt phần công ty chưa dùng','Turn off what you do not use'),t('Mục Tính năng công ty ẩn các trang chưa cần. Dữ liệu vẫn giữ, bật lại là thấy đủ.','Company features hides pages you do not need. The data stays and returns when you turn them on.'),
           ()=>scene(group('scene-paper',sceneRow(labels.sales,t('Đang ẩn với mọi người','Hidden from everyone'),sceneHot(node('span',null,'scene-toggle')))))]],
-      tips:[t('Muốn hỏi TOPBXB từ ChatGPT hoặc Claude, xem mục Tài liệu cho trợ lý (MCP).','To ask TOPBXB from ChatGPT or Claude, see For assistants (MCP).')],
+      tips:[t('TOPBXB không dùng mật khẩu. Mỗi lần đăng nhập, bạn nhận một mã qua email.','TOPBXB has no password. Each time you sign in, a code arrives by email.'),t('Muốn hỏi TOPBXB từ ChatGPT hoặc Claude, xem mục Tài liệu cho trợ lý (MCP).','To ask TOPBXB from ChatGPT or Claude, see For assistants (MCP).')],
       go:writes&&enabled('schedules')&&schedule&&schedule.destination?.effective!=='unavailable'&&button(schedule.active?t('Chỉnh giờ nhắc','Edit reminder times'):t('Chọn giờ nhắc','Choose reminder times'),()=>chooseSchedule()),
       show:[
         {at:['#reminder-edit','.set-grid .ui-card:nth-child(2)'],title:t('Nhắc việc riêng','Private reminders'),text:t('Chọn giờ nhận bản tin sáng và khoảng yên lặng buổi tối.','Choose the morning brief time and quiet hours for the evening.')},

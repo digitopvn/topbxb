@@ -44,7 +44,7 @@ function tourShow(){
   tourPlace()
   tourNext.focus({preventScroll:true})
 }
-const tourSmall=()=>innerWidth<=680
+const tourSmall=()=>innerWidth<=680||innerHeight<=560
 // Bring the control into the part of the screen that the card leaves free.
 function tourReveal(target){
   for(let el=target;el&&el!==document.body;el=el.parentElement)if(['fixed','sticky'].includes(getComputedStyle(el).position))return
@@ -62,7 +62,7 @@ function tourPlace(){
   const w=tourCard.offsetWidth,h=tourCard.offsetHeight
   const fit=(value,size,limit)=>Math.max(gap,Math.min(value,limit-size-gap))
   let x=fit((left+right-w)/2,w,wide),y
-  // On a phone the card docks at an edge, and a long control is lit only as far as the card.
+  // On a phone or in a short window the card docks at an edge, and a long control is lit only as far as the card.
   let low=bottom
   if(tourSmall()){
     y=bottom>tall-h-gap*2&&top>h+gap*2?gap:tall-h-gap

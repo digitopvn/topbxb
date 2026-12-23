@@ -6,6 +6,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ### Features
 
+- **onboarding:** Today opens with a short list of first steps for each role, which tick themselves as the work gets done and can be hidden at any time (#48)
+- **onboarding:** a one-minute tour points at the real buttons on the screen, and the question mark on every page shows how that page works (#48)
+- **guide:** a Guide page with pictures for each job, a button that opens the real form, and answers to whole questions there and in Quick find (#48)
+- **agents:** `whoami` returns `newcomer`, a `getting-started` prompt and a `guide_find` path suggest the first step for the person’s role (#48)
 - **workspace:** a dropped connection keeps the loaded page and refreshes by itself, signing in again returns to the page that was open, and unknown addresses offer a way back (#46)
 - **forms:** each invalid field explains itself in the page language, and an expired session keeps the text and links to sign-in (#46)
 - **ui:** one short way to write dates, wide tables become cards on tablets, shorter phone headers and filters, and very long names stay inside their card (#46)

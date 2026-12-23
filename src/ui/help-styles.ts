@@ -71,7 +71,7 @@ export const helpStyles = String.raw`
 .scene-line,.scene-row,.scene-pair,.scene-tabs,.scene-seg,.scene-tiles,.scene-lanes,.scene-week,.scene-toast{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-width:0}
 .scene-row>.ui-two{flex:1 1 120px}.scene-row>b,.scene-line>b{white-space:nowrap}
 .scene-pair>*{flex:1 1 110px}
-.scene-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:650}
+.scene-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:650;white-space:nowrap}
 .scene-button .ui-icon{width:15px;height:15px}
 .scene-button.primary{border-color:var(--accent);background:var(--accent);color:var(--light)}
 .scene-button.bright{border-color:var(--heroaccent);background:var(--heroaccent);color:var(--heroon)}
@@ -120,6 +120,7 @@ dialog#tour,dialog#tour[open]{position:fixed;inset:0;width:100vw;max-width:none;
 @media(max-width:680px){
  .start-intro{padding:18px}.start-list{padding:6px}.start-more{padding-left:12px}
  .guide-step{padding:16px}.scene{padding:16px 14px}
+ .scene-tiles{gap:8px}.scene-button.tile{flex-direction:column;gap:3px;padding:8px 6px}
  .guide-tile{padding:16px}.guide-search{max-width:none}
 }
 @media(forced-colors:active){.hot,.tour-spot{outline-color:Highlight}.start-step.done .ui-step{forced-color-adjust:none;background:Highlight;color:HighlightText}}

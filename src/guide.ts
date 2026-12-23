@@ -135,8 +135,15 @@ const paths = [
     'members',
     'Thành viên và quyền truy cập',
     'Members and access',
-    'mời invite người mới onboarding nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
+    'mời invite người mới nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
     'teams_list teams_create teams_update teams_set_member members_find members_invites members_invite members_cancel_invite members_set_role members_reassign members_deactivate access_inspect access_grant access_revoke',
+  ],
+  [
+    'start',
+    'Bắt đầu cho người mới',
+    'Getting started',
+    'tôi là người mới vào làm bắt đầu làm quen onboarding hướng dẫn sử dụng cách dùng trợ giúp i am new here first steps first day tutorial welcome help how to use',
+    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite projects_create tasks_create',
   ],
   [
     'archive',
@@ -186,7 +193,9 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
             ? { name: 'reports_render', arguments: { view: 'standup' } }
             : key === 'reply' && allowed.has('deliveries_status')
               ? { name: 'deliveries_status', arguments: { include_task: true } }
-              : undefined
+              : key === 'start' && allowed.has('my_day')
+                ? { name: 'my_day', arguments: {} }
+                : undefined
       return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
     })
     .filter((r) => r.steps.length)
@@ -194,7 +203,7 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
     .filter(
       (r) =>
         (!terms.length || r.rank > 0) &&
-        (!['standup', 'reply', 'handoff'].includes(r.key) || (terms.length && r.suggested_read)),
+        (!['standup', 'reply', 'handoff', 'start'].includes(r.key) || (terms.length && r.suggested_read)),
     )
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)

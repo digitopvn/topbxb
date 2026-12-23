@@ -49,7 +49,7 @@ export function assetFile(requested: string, name: string) {
   }
 }
 export type Start = {
-  person: { name: string; organization: string; role: Actor['role']; scopes: string[] }
+  person: { name: string; organization: string; role: Actor['role']; scopes: string[]; newcomer?: boolean }
   flags: { items: { feature: string; enabled: boolean }[] }
 } | null
 const text = (value: string) => value.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`)

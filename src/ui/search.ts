@@ -86,7 +86,9 @@ function finderFollowUps(query){
 function renderQuickFinder(query=''){
   if(!finderResults)return
   const typed=!!query.trim()
-  let scored=getQuickFinderTargets().map(target=>({...target,score:finderScore(target,query)})).filter(target=>target.score>=(typed?0:460))
+  // A question such as “how do I invite someone” answers with the page that shows it.
+  const answers=guideAsked(query)?guideFind(query).slice(0,3).map(topic=>topic.title):[]
+  let scored=getQuickFinderTargets().map(target=>({...target,score:Math.max(finderScore(target,query),target.group==='guide'&&answers.includes(target.label)?600-answers.indexOf(target.label):-1)})).filter(target=>target.score>=(typed?0:460))
   if(scored.some(target=>target.score>=500))scored=scored.filter(target=>target.score>=460)
   scored.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label,vi?'vi':'en'))
   // Groups follow their best match, so an exact name stays first and Enter opens it.

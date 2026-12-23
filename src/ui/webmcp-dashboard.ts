@@ -7,7 +7,8 @@ function webDashboardTools(scope,add){
     calendar:['week','briefs'],
     sales:['deals','quotes','contracts','orders','catalog','docs','service','forecast'],
     finance:['cash','invoice','purchase','budget','vendor'],
-    people:['attendance','goals','payroll']
+    people:['attendance','goals','payroll'],
+    guide:['basics','work','projects','customers','team','calendar','crm','sales','finance','people','settings']
   }
   const fail=(code,vn,en)=>({ok:false,error:code,message:t(vn,en)})
   const fold=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d').trim()
@@ -21,9 +22,10 @@ function webDashboardTools(scope,add){
     if(page==='calendar')return section==='briefs'?enabled('campaigns')&&enabled('projects'):enabled('calendar')
     if(page==='sales')return section!=='forecast'||enabled('insights')
     if(page==='people')return enabled(section)
+    if(page==='guide')return section==='basics'||allowedPage(section)
     return true
   }
-  const sectionParam=page=>page==='work'?'queue':'tab'
+  const sectionParam=page=>page==='work'?'queue':page==='guide'?'topic':'tab'
   const openPage=(page,section)=>{
     const param=sectionParam(page)
     const value=page==='work'&&section==='tasks'?'':section
