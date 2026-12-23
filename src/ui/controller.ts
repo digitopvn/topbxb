@@ -269,7 +269,7 @@ async function refreshWorkspace() {
 }
 function syncBarDate(){
   const today=new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
-  byId('bar-date').textContent=today+' · '+t('Giờ Việt Nam','Vietnam time')
+  byId('bar-date').replaceChildren(today,node('span',' · '+t('Giờ Việt Nam','Vietnam time'),'date-zone'))
 }
 // A link to a paused or restricted area explains itself instead of opening another page.
 function renderUnavailable(key){

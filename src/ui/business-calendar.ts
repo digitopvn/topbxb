@@ -1,4 +1,6 @@
 export const calendarView = String.raw`
+// The team view needs a team and its projects. The guide names the same button.
+const calTeamLabel=()=>enabled('projects')&&teams.length?teams.length===1?t('Nhóm ','Team ')+teams[0].name:t('Theo nhóm','By team'):''
 // Every item carries its type in words, never by colour alone.
 const calKinds={
   meeting:[t('Lịch hẹn','Appointment'),t('Hẹn','Meet'),'blue'],
@@ -42,7 +44,7 @@ async function calendarPage(root,top){
   save.append(icon('download'),node('span',t('Xuất .ics','Export .ics')));save.disabled=!shown.length
   root.append(group('ops-bar',tabs,group('ui-actions',
     group('ops-nav',step('week-prev','prev',t('Tuần trước','Previous week'),-7),opsId('week-now',button(t('Hôm nay','Today'),()=>bParam('from',null))),step('week-next','next',t('Tuần sau','Next week'),7)),
-    uiSeg([['mine',t('Của tôi','Mine')],enabled('projects')&&teams.length&&['team',teams.length===1?t('Nhóm ','Team ')+teams[0].name:t('Theo nhóm','By team')],['all',t('Tất cả được xem','All I can see')]],scope,
+    uiSeg([['mine',t('Của tôi','Mine')],calTeamLabel()&&['team',calTeamLabel()],['all',t('Tất cả được xem','All I can see')]],scope,
       key=>bParam({scope:key==='all'?null:key,team:null}),t('Phạm vi','Scope'),'cal-scope'),teamPicker,save)))
   const legend=group('cal-legend',...Object.entries(calKinds).filter(([key])=>key!=='brief'||campaigns).map(([,[label,,tone]])=>{const el=node('span',label);el.prepend(node('i',null,tone));return el}))
   root.append(legend,calGrid(days,today,shown,create),calList(days,today,shown))

@@ -48,7 +48,7 @@ const finderGroups={tasks:labels.tasks,projects:labels.projects,customers:labels
 function getQuickFinderTargets(){
   const destinations=[...document.querySelectorAll('nav a[id^="nav-"]')]
     .filter(a=>!a.hidden&&a.textContent.trim())
-    .map(a=>({label:a.textContent.trim(),hint:t('Trang','Page'),kind:a.id.slice(4),group:'page',priority:500,run:()=>{location.hash=a.getAttribute('href').slice(1)}}))
+    .map(a=>({label:a.textContent.trim(),hint:t('Trang','Page'),kind:a.id.slice(4),group:'page',priority:500,also:a.id==='nav-guide'?'help tro giup ho tro tutorial':'',run:()=>{location.hash=a.getAttribute('href').slice(1)}}))
   for(const [key,label,tool] of dayQueueRoutes()){
     if(tool)destinations.push({label,hint:byId('nav-work').textContent.trim(),kind:key,group:'page',priority:460,run:()=>{location.hash='#work?queue='+key}})
   }

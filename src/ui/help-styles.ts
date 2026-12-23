@@ -66,7 +66,7 @@ export const helpStyles = String.raw`
 .scene strong{font-weight:650}
 .scene .day-check{width:25px;height:25px;margin:0}
 .scene-paper,.scene-bar,.scene-search{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--shadow);min-width:0}
-.scene-bar{display:flex;align-items:center;justify-content:space-between}.scene-bar>strong{font-size:1.0625rem}
+.scene-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.scene-bar>strong{font-size:1.0625rem;overflow-wrap:normal}
 .scene-search{display:flex;align-items:center;gap:10px;padding:10px 12px}.scene-search>.ui-icon:first-child{width:16px;height:16px;color:var(--muted)}.scene-search kbd{margin-left:auto}
 .scene-line,.scene-row,.scene-pair,.scene-tabs,.scene-seg,.scene-tiles,.scene-lanes,.scene-week,.scene-toast{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-width:0}
 .scene-row>.ui-two{flex:1 1 120px}.scene-row>b,.scene-line>b{white-space:nowrap}

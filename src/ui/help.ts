@@ -32,7 +32,8 @@ function startPlan(s){
     {key:'tour',done:!!s.seen.tour},
     s.runs&&s.on('teams')&&{key:'team',done:s.teams.length>0,setup:true},
     s.runs&&s.on('members')&&{key:'people',done:others.length>0||s.invites>0},
-    s.runs&&s.on('members')&&s.on('teams')&&{key:'join',done:others.some(r=>r.teams.length>0),locked:!others.length||!s.teams.length},
+    // Administrators see every project, so they need no team.
+    s.runs&&s.on('members')&&s.on('teams')&&{key:'join',done:others.some(r=>r.teams.length>0||['owner','admin'].includes(r.role)),locked:!others.length||!s.teams.length},
     leads&&s.on('projects')&&{key:'project',done:s.projects.length>0,setup:true,locked:!s.teams.length},
     leads&&work&&{key:'task',done:s.tasks.some(r=>r.assignee_ref),setup:true,locked:!s.projects.length},
     !s.manager&&s.writes&&work&&{key:'update',done:acted&&mine.some(r=>r.progress>0||r.status!=='todo'),locked:!mine.some(r=>r.open&&r.can_update)},
@@ -57,13 +58,13 @@ function startCopy(key){
     tour:[t('Làm quen màn hình','Get to know the screen'),t('Xem các nút chính nằm ở đâu, trong khoảng 1 phút. Không có gì bị thay đổi.','See where the main buttons are, in about a minute. Nothing changes.'),t('Xem giới thiệu','Take the tour'),()=>tourHome()],
     team:[t('Tạo nhóm đầu tiên','Create the first team'),t('Mỗi dự án thuộc về một nhóm, ví dụ Thiết kế hoặc Sự kiện. Chỉ cần đặt tên.','Every project belongs to a team, such as Design or Events. It only needs a name.'),t('Tạo nhóm','New team'),()=>newTeam()],
     people:[t('Mời đồng nghiệp','Invite a colleague'),t('Nhập email và chọn vai trò. Bạn xem lại trước khi thư được gửi.','Enter an email and choose a role. You review the invitation before it is sent.'),t('Mời thành viên','Invite teammate'),()=>invite()],
-    join:[t('Thêm đồng nghiệp vào nhóm','Add your colleague to a team'),t('Người trong nhóm mới thấy dự án của nhóm và nhận được việc.','Only people in a team see its projects and can be given its tasks.'),t('Thêm vào nhóm','Add to a team'),()=>teams.length===1?addMember(teams[0]):location.hash='#team',
+    join:[t('Thêm đồng nghiệp vào nhóm','Add your colleague to a team'),t('Khi ở trong nhóm, họ thấy dự án của nhóm và nhận được việc.','In a team they see its projects and can be given its tasks.'),t('Thêm vào nhóm','Add to a team'),()=>teams.length===1?addMember(teams[0]):location.hash='#team',
       teams.length?t('Khi đồng nghiệp đăng nhập lần đầu, bạn thêm họ vào nhóm ở đây.','Once your colleague has signed in, you can add them to a team here.'):t('Tạo nhóm trước, rồi thêm đồng nghiệp vào nhóm đó.','Create a team first, then add your colleague to it.')],
     project:[t('Tạo dự án từ mẫu','Create a project from a template'),t('Mẫu Sự kiện hoặc Social có sẵn 5 việc khởi đầu. Bạn bỏ bớt việc không cần.','The Event and Social templates come with 5 starter tasks. Leave out what you do not need.'),t('Tạo dự án','New project'),()=>newProject(),
       !enabled('teams')?t('Tính năng Nhóm đang tạm dừng. Quản trị viên bật lại trong Cài đặt, mục Tính năng công ty.','Teams are paused. An administrator can turn them on under Settings, Company features.'):dirAdmin()?t('Tạo nhóm trước, vì mỗi dự án thuộc về một nhóm.','Create a team first, because every project belongs to one.'):t('Nhờ quản trị viên thêm bạn vào một nhóm trước.','Ask an administrator to add you to a team first.')],
     task:[t('Giao việc đầu tiên','Assign the first task'),t('Chọn một người trong nhóm của dự án và hạn chót. Việc hiện ngay trên trang Hôm nay của người đó.','Choose someone from the project’s team and a due date. It appears on that person’s Today page.'),t('Tạo công việc','New task'),()=>newTask(),
       t('Tạo dự án trước, vì mỗi việc nằm trong một dự án.','Create a project first, because every task belongs to one.')],
-    update:[t('Cập nhật một việc của bạn','Update one of your tasks'),t('Mở việc, chọn “Đang làm”, kéo thanh tiến độ rồi bấm “Lưu thay đổi”. Nếu bị kẹt, chọn “Bị kẹt” và ghi rõ đang vướng gì.','Open the task, choose “In progress”, set how far you are and press “Save changes”. If you are stuck, choose “Blocked” and say what is in the way.'),t('Mở việc của tôi','Open my task'),
+    update:[t('Cập nhật một việc của bạn','Update one of your tasks'),t('Mở việc, chọn “Đang làm”, kéo thanh tiến độ rồi bấm “'+taskSaveLabel()+'”. Nếu bị kẹt, chọn “Bị kẹt” và ghi rõ đang vướng gì.','Open the task, choose “In progress”, set how far you are and press “'+taskSaveLabel()+'”. If you are stuck, choose “Blocked” and say what is in the way.'),t('Mở việc của tôi','Open my task'),
       ()=>editTask(tasks.find(r=>r.open&&r.assignee_ref===me.member_ref&&r.can_update)),t('Chưa có việc nào giao cho bạn. Việc được giao sẽ hiện ngay trên trang này.','Nothing is assigned to you yet. Your tasks will appear on this page.')],
     finish:[t('Hoàn tất một việc','Finish a task'),t('Đánh dấu vào ô vuông trước tên việc. Nếu bấm nhầm, chọn “Hoàn tác” trong thông báo.','Tick the box before the task name. Press “Undo” in the message if it was a mistake.'),t('Xem chỗ bấm','Show me where'),
       ()=>guideGo('work',()=>tourStart(guideTopics().find(x=>x.key==='work').show.filter(step=>step.at.includes('.day-item button.day-check')))),t('Khi có việc giao cho bạn, đánh dấu vào ô vuông trước tên việc là xong.','Once a task is assigned to you, tick the box before its name to finish it.')],
@@ -195,18 +196,21 @@ function guideTile(topic){
   return tile
 }
 // People ask in whole sentences, so the words of the question itself never have to match.
-const guideAsk=new Set('lam sao the nao cach de toi minh muon can o dau cho la gi khi ban how do does i to a an the can where what is my in on it'.split(' '))
+// Without accents “án” reads like the English “an”, so each language drops only its own words.
+const guideEnglish=/(^| )(how|what|where|when|which|who|can i|do i)( |$)/
+const guideAsk=text=>new Set((guideEnglish.test(text)?'how do does i to a an the can where what when which who is my in on it':'lam sao the nao cach de toi minh muon can o dau cho la gi khi ban').split(' '))
 function guideFind(text,topics=guideTopics()){
-  const typed=dayFold(text).split(/[^a-z0-9]+/).filter(Boolean),words=typed.filter(word=>!guideAsk.has(word)),wanted=words.length?words:typed
+  const asks=guideAsk(dayFold(text)),typed=dayFold(text).split(/[^a-z0-9]+/).filter(Boolean),words=typed.filter(word=>!asks.has(word)),wanted=words.length?words:typed
   if(!wanted.length)return topics
   const scored=topics.map(topic=>{
-    const count=(...texts)=>{const text=' '+dayFold(texts.join(' ')).replace(/[^a-z0-9]+/g,' ');return wanted.filter(word=>text.includes(' '+word)).length}
-    const named=count(topic.title,labels[topic.key],topic.words),steps=topic.steps.flatMap(step=>[step.title,step.text])
-    return {topic,named,hits:count(topic.title,labels[topic.key],topic.words,topic.lead,...steps,...topic.tips)}
+    const fold=texts=>' '+dayFold(texts.join(' ')).replace(/[^a-z0-9]+/g,' ')+' ',count=(text,end='')=>wanted.filter(word=>text.includes(' '+word+end)).length
+    const names=fold([topic.title,labels[topic.key],topic.words]),all=fold([names,topic.lead,...topic.steps.flatMap(step=>[step.title,step.text]),...topic.tips])
+    // The start of a word is enough to find a topic. Whole words in its name decide which one comes first.
+    return {topic,hits:count(all),order:[count(all),count(names,' '),count(all,' '),count(names)]}
   })
   // Every word first. Only a question that matches nothing completely falls back to its closest topics.
   const full=scored.filter(x=>x.hits===wanted.length),close=full.length||wanted.length<2?full:scored.filter(x=>x.hits>=wanted.length/2)
-  return close.sort((a,b)=>b.hits-a.hits||b.named-a.named).map(x=>x.topic)
+  return close.sort((a,b)=>{const at=b.order.findIndex((n,i)=>n!==a.order[i]);return at<0?0:b.order[at]-a.order[at]}).map(x=>x.topic)
 }
 const guideAsked=text=>/(^| )(lam sao|the nao|cach|o dau|how|where)( |$)/.test(dayFold(text).trim())
 function guideView(top){

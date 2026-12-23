@@ -43,9 +43,8 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
   }
   const next = await taskState(env, a, args, current)
   const target = args.assignee_ref ? await member(env, a, args.assignee_ref) : undefined
-  const person = async (key: string) => (await member(env, a, key)).id as string
-  const collaborators =
-    args.collaborator_refs && new Set<string>(await Promise.all(args.collaborator_refs.map(person)))
+  const helpers: Row[] = await Promise.all((args.collaborator_refs ?? []).map((key: string) => member(env, a, key)))
+  const collaborators = args.collaborator_refs && new Set<string>(helpers.map((r) => r.id))
   const assignee = target?.id ?? args.assignee_ref
   const parent = args.parent_ref ? await taskId(args.parent_ref) : args.parent_ref
   const title = args.title ?? current?.title
@@ -57,9 +56,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
     parent_id: parent,
     archived: action === 'archive' ? 1 : 0,
   }
-  const recipients = [...(collaborators ?? [])]
-  if (target) recipients.push(target.id)
-  const guard = manage ? await guardRecipients(env, a, project.id, id, recipients, target ? 'assignee_ref' : 'collaborator_refs') : undefined
+  const guard = manage ? await guardRecipients(env, a, project.id, id, target, helpers) : undefined
   const batch = [
     current
       ? patch(env, a, 'task', id, args.expected_version, data, guard)

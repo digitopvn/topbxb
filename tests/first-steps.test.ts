@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
-import { invoke } from '../src/catalog.js'
+import { failure, invoke } from '../src/catalog.js'
 import { help } from '../src/ui/help.js'
 import { quickFinder } from '../src/ui/search.js'
 import { setup } from './fixtures.js'
@@ -63,6 +63,8 @@ test('A step is done only when the work itself is done', () => {
   assert.deepEqual(owner({ invites: 1 }), ['people'])
   assert.deepEqual(owner({ members: [me, { ref: 'lan', teams: [] }] }), ['people'])
   assert.deepEqual(owner({ members: [me, { ref: 'lan', teams: ['Events'] }] }), ['people', 'join'])
+  // An administrator already sees every project.
+  assert.deepEqual(owner({ members: [me, { ref: 'lan', role: 'admin', teams: [] }] }), ['people', 'join'])
   assert.deepEqual(owner({ schedule: { active: true } }), ['remind'])
 })
 
@@ -106,18 +108,56 @@ test('A new person is recognized until a first change, and finds steps for their
     assert.equal(found.items[0].key, key, query)
     assert.ok(!found.items.some((item: { key: string }) => item.key === 'start'), query)
   }
+  // “Start” next to a real subject is about that subject. Someone talking about themselves gets the first steps.
+  for (const [query, key] of [
+    ['bat dau du an moi', 'projects'],
+    ['hướng dẫn sử dụng báo giá', 'sales'],
+    ['getting started with invoices', 'cash'],
+    ['ngày bắt đầu hợp đồng', 'sales'],
+    ['giao việc cho người mới', 'day'],
+    ['my first day at this company', 'start'],
+    ['bắt đầu từ đâu', 'start'],
+  ])
+    assert.equal(((await invoke(env, owner, 'guide_find', { query })) as any).items[0].key, key, query)
+})
+
+test('Guide search reads Vietnamese without accents as Vietnamese', () => {
+  const code = help.slice(help.indexOf('const guideEnglish='), help.indexOf('const guideAsked='))
+  const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+  const find = runInNewContext(`${code};guideFind`, { dayFold: fold, labels: {} }) as (
+    text: string,
+    topics: object[],
+  ) => { key: string }[]
+  const topic = (key: string, title: string, words: string, text: string) => ({ key, title, words, lead: '', steps: [{ title: '', text }], tips: [] })
+  const topics = [
+    topic('work', 'Xem và cập nhật việc hôm nay', 'tạo giao công việc create task due', 'Chọn dự án và người phụ trách.'),
+    topic('customers', 'Lưu khách hàng', 'customer trùng duplicate', 'Hồ sơ gom dự án của khách.'),
+    topic('sales', 'Theo dõi cơ hội', 'tạo báo giá dự báo lưu', 'Dự kiến chốt, trữ'),
+    topic('projects', 'Tạo và theo dõi dự án', 'template mẫu', 'Dự án xong thì lưu trữ.'),
+  ]
+  for (const query of ['Cách tạo dự án', 'cach tao du an', 'cách lưu trữ dự án'])
+    assert.equal(find(query, topics)[0]!.key, 'projects', query)
 })
 
 test('Giving a task to someone outside the team says whose access is missing', async () => {
   const { env, owner, member } = await setup()
+  const { name } = (await env.DB.prepare('SELECT name FROM users WHERE id=?').bind(member.userId).first()) as any
   const { ref: team_ref } = (await invoke(env, owner, 'teams_create', { name: 'Events' })) as any
   const { ref: project_ref } = (await invoke(env, owner, 'projects_create', { name: 'Gala', team_ref })) as any
   const task = { title: 'Backdrop', project_ref, assignee_ref: member.userId }
   await assert.rejects(invoke(env, owner, 'tasks_create', task), {
     code: 'FORBIDDEN',
-    message: /nhóm của dự án/,
+    message: new RegExp(`^${name} .*Thêm họ vào nhóm của dự án`),
     details: [{ field: 'assignee_ref' }],
   })
+  // A valid assignee is never blamed for a collaborator.
+  const refused = await invoke(env, owner, 'tasks_create', {
+    ...task,
+    assignee_ref: 'me',
+    collaborator_refs: [member.userId],
+  }).catch((error) => failure(error))
+  assert.deepEqual((refused as any).details, [{ field: 'collaborator_refs' }])
+  assert.match((refused as any).next_step, /teams_set_member/)
   await invoke(env, owner, 'teams_set_member', { team_ref, member_ref: member.userId })
   assert.ok(((await invoke(env, owner, 'tasks_create', task)) as any).ref)
 })

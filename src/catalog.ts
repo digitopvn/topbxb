@@ -235,6 +235,9 @@ export async function invoke(
 const recovery: Record<string, string> = {
   SIGN_IN_REQUIRED: 'Complete OAuth as the person making the request, then retry.',
   FORBIDDEN: 'Call whoami to see the current role and scopes. Tell the person who can help. Do not retry through another account.',
+  // FORBIDDEN that names a field: the requester may act, but the colleague they chose may not.
+  PERSON_REFUSED:
+    'The person named in the message cannot work in this project yet. Ask whether to choose someone else, or let an owner or admin add them with teams_set_member, then retry.',
   FEATURE_DISABLED: 'An administrator paused this feature. Say so and do not retry. features_list shows what is available.',
   NOT_FOUND: 'For an unknown tool, refresh the tool list. Otherwise find the record again by name with a read tool. It may be archived or outside this person’s access.',
   AMBIGUOUS_MATCH: 'Ask the person to choose using the names in details, then retry with that reference.',
@@ -282,7 +285,9 @@ export const failure = ({ code, message, details }: AppError) => ({
   code,
   message,
   details,
-  ...nextStep(code),
+  ...(code === 'FORBIDDEN' && Array.isArray(details) && details[0]?.field
+    ? { next_step: recovery.PERSON_REFUSED }
+    : nextStep(code)),
 })
 // Every more specific input refusal is corrected the same way.
 function nextStep(code: string) {

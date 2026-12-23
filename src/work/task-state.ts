@@ -80,27 +80,42 @@ function taskDates(a: Actor, args: Row, current?: Row) {
   return { ...due, start_on: start }
 }
 
-export async function guardRecipients(env: Env, a: Actor, projectId: string, id: string, people: string[], field: string) {
+export async function guardRecipients(
+  env: Env,
+  a: Actor,
+  projectId: string,
+  id: string,
+  assignee: Row | undefined,
+  collaborators: Row[],
+) {
   const guard = guardProject(a, projectId)
+  const people = [...(assignee ? [assignee] : []), ...collaborators]
   if (!people.length) return guard
   // Model each proposed participant as the assignee. Check the same predicate again at commit.
-  const sql = `NOT EXISTS (SELECT 1 FROM
-    (SELECT ? org_id,? project_id,? id,value assignee_id FROM json_each(?)) candidate
-    WHERE NOT ${assigneeCanWork('candidate')})`
-  const params = [a.orgId, projectId, id, JSON.stringify(people)]
-  const allowed = await env.DB.prepare('SELECT 1 WHERE ' + sql)
+  const refused = `FROM (SELECT ? org_id,? project_id,? id,value assignee_id FROM json_each(?)) candidate
+    WHERE NOT ${assigneeCanWork('candidate')}`
+  const params = [a.orgId, projectId, id, JSON.stringify(people.map((r) => r.id))]
+  const { results } = await env.DB.prepare('SELECT assignee_id id ' + refused)
     .bind(...params)
-    .first()
-  if (!allowed)
+    .all<Row>()
+  if (results.length) {
+    const runs = ['owner', 'admin'].includes(a.role)
+    const ids = new Set(results.map((r) => r.id))
+    const field = assignee && ids.has(assignee.id) ? 'assignee_ref' : 'collaborator_refs'
+    const names =
+      field === 'assignee_ref'
+        ? assignee!.name
+        : [...new Map(collaborators.filter((r) => ids.has(r.id)).map((r) => [r.id, r.name])).values()].join(', ')
     throw new AppError(
       'FORBIDDEN',
       local(
         a,
-        'This person cannot work in the project yet. Check that they are in its team or choose someone else.',
-        'Người này chưa làm việc được trong dự án. Kiểm tra họ đã ở trong nhóm của dự án chưa, hoặc chọn người khác.',
+        `${names} cannot work in this project yet. ${runs ? 'Add' : 'Ask an administrator to add'} them to its team, or choose someone else.`,
+        `${names} chưa làm việc được trong dự án này. ${runs ? 'Thêm' : 'Nhờ quản trị viên thêm'} họ vào nhóm của dự án, hoặc chọn người khác.`,
       ),
       403,
       [{ field }],
     )
-  return { sql: guard.sql + ' AND ' + sql, params: [...guard.params, ...params] }
+  }
+  return { sql: `${guard.sql} AND NOT EXISTS (SELECT 1 ${refused})`, params: [...guard.params, ...params] }
 }

@@ -81,6 +81,7 @@ function setWeekend(){
   },saveText,{hint:t('Áp dụng cho người phụ trách việc trong dự án. Giờ yên lặng vẫn giữ nguyên.','Applies to people with tasks in the project. Quiet hours still apply.')})
 }
 
+const remindLabel=()=>schedule?.schedule?t('Chỉnh lịch','Edit schedule'):t('Chọn giờ và bật','Choose times and turn on')
 function setReminders(){
   const {active,schedule:plan,destination:d}=schedule
   const toggle=uiToggle(active,t('Nhắc việc riêng','Private reminders'),()=>plan?change(toggle,'schedules_pause',{paused:active}):chooseSchedule())
@@ -89,7 +90,7 @@ function setReminders(){
     active?t('Đang bật cho ','On for ')+me.organization:plan?t('Đang tạm dừng','Paused'):t('Chưa bật','Off'),
     active?t('Mỗi tin đều ghi tên công ty','Every message names the company'):plan?t('Lịch và kênh nhận vẫn được giữ','Your schedule and channel are kept'):t('Nhận bản tin sáng và nhắc hạn trong tin riêng','Get a morning brief and deadline reminders privately')),toggle)
   const shown=plan||{brief_at:'08:30',quiet_start:'18:30',quiet_end:'08:00',weekends:0,timezone:vnZone}
-  const edit=button(plan?t('Chỉnh lịch','Edit schedule'):t('Chọn giờ và bật','Choose times and turn on'),chooseSchedule,plan?'':'primary')
+  const edit=button(remindLabel(),chooseSchedule,plan?'':'primary')
   edit.id='reminder-edit'
   const times=group('set-times',
     group('set-field',node('strong',t('Bản tin buổi sáng','Morning brief')),node('span',shown.brief_at,'set-value'),node('small',shown.weekends?t('Mỗi ngày','Every day'):t('Thứ Hai – Thứ Sáu','Monday – Friday'))),

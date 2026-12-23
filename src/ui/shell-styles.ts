@@ -9,7 +9,10 @@ export const shellStyles = String.raw`
 .stage{min-width:0;display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:14px;width:100%;max-width:1520px;margin:0 auto;padding:22px var(--gutter) 0}
 .bar .date{font-size:.875rem;font-weight:600;color:var(--muted);white-space:nowrap}
-.bar .finder-trigger{margin-left:auto;width:min(340px,30vw)}
+.bar .finder-trigger{margin-left:auto;flex:0 1 340px;min-width:120px}
+.bar>:not(.finder-trigger){flex:none}
+/* A record page shows its path here. A long name gives way like the search box. */
+.bar .date:has(.dir-crumb){flex:0 1 auto;min-width:0}#bar-date{min-width:0}
 .bar>button,.finder-trigger{display:flex;align-items:center;gap:10px;font-size:.875rem;white-space:nowrap}
 .finder-trigger{padding-inline:14px;color:var(--muted);font-weight:450}
 .finder-trigger .ui-icon{width:17px;height:17px}
@@ -94,7 +97,8 @@ export const shellStyles = String.raw`
 @media(min-width:881px) and (max-height:455px){
  .rail{display:block;overflow:auto}.rail .org{margin-bottom:8px}
 }
-@media(max-width:1240px){.bar .finder-trigger{width:min(260px,26vw)}.bar .date{font-size:.8125rem}}
+@media(max-width:1300px){.bar .date{font-size:.8125rem}.date-zone{display:none}}
+@media(max-width:960px){.bar .date:not(:has(.dir-crumb)){display:none}}
 @media(max-width:1100px){
  :root{--side:220px;--gutter:24px}
  #dewee-trigger span,.finder-trigger kbd{display:none}
@@ -111,7 +115,7 @@ export const shellStyles = String.raw`
  .rail .org{grid-row:1;grid-column:1;justify-self:start;width:auto;max-width:100%;min-height:var(--hit);margin:14px 0 0 var(--gutter);padding:5px 10px 5px 6px;gap:8px}
  #company{display:block;white-space:nowrap;text-overflow:ellipsis}
  .bar{grid-row:1;grid-column:2;width:auto;margin:14px 0 0;padding:0;gap:8px}
- .bar .finder-trigger,.bar #dewee-trigger{width:var(--hit);padding:0;justify-content:center;margin:0;color:var(--ink)}
+ .bar .finder-trigger,.bar #dewee-trigger{flex:none;min-width:0;width:var(--hit);padding:0;justify-content:center;margin:0;color:var(--ink)}
  .rail footer{position:relative;grid-row:1;grid-column:3;display:block;margin:14px var(--gutter) 0 0;z-index:4}
  #account-link{width:var(--hit);padding:0;justify-content:center}
  main{grid-row:2;grid-column:1/-1}

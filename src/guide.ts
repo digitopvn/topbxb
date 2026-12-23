@@ -9,7 +9,7 @@ const paths = [
     'day',
     'Việc hôm nay',
     'My day',
-    'deadline hạn chót hạn việc nhắc lịch nhắc nhở công việc progress schedule',
+    'deadline hạn chót hạn việc giao việc nhắc lịch nhắc nhở công việc assign progress schedule',
     'my_day tasks_find tasks_get tasks_create tasks_update tasks_complete tasks_reopen schedules_list',
   ],
   [
@@ -168,30 +168,41 @@ const queueReads = new Map([
 ])
 // Newcomers use everyday words, so only whole phrases lead here. “Mời người mới” asks for an invitation instead.
 const starting =
-  /(?<!(moi|them) )nguoi moi|bat dau|lam quen|onboarding|huong dan su dung|getting started|get started|first (steps?|day)|new here|tutorial|^(help|tro giup|huong dan|how to use|cach dung|cach su dung)( topbxb)?$/
+  /(?<!(moi|them) )nguoi moi|bat dau|lam quen|onboarding|huong dan su dung|getting started|get started|first (steps?|day)|new here|tutorial|^(help|tro giup|huong dan|how to use|cach dung|cach su dung)( topbxb)?$/g
+// People who say this about themselves need the first steps, whatever else they mention.
+const newHere = /first day|ngay dau( tien| di lam)|lam quen|new here|(toi|minh|em|i am|i m) (la |a )?(nguoi )?(moi|new)\b/
+const filler = new Set(
+  'toi minh em la cho voi ve cua trong tu dau nhu the nao gi giup hay lam topbxb with for me my the to in on of about from do is am at this and please help'.split(' '),
+)
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
   const asked = normalize(input.query ?? '').trim()
   // “Cách dùng voucher” asks about vouchers. The words of the question would match other workflows.
   const topic = asked.replace(/\b(cach dung|cach|lam sao|lam the nao|how (do i|to))\b/g, ' ').trim()
-  const terms = (topic || asked)
-    .split(/[^a-z0-9_]+/)
-    .filter((x) => x.length > 1)
+  const split = (text: string) => text.split(/[^a-z0-9_]+/).filter((x) => x.length > 1)
+  const begins = asked.search(starting) >= 0
+  // “Bắt đầu dự án mới” is about a project. What is left after the phrase decides.
+  const rest = begins ? split(topic.replace(starting, ' ')).filter((x) => !filler.has(x)) : []
+  const terms = rest.length ? rest : split(topic || asked)
   const ranked = paths
     .map(([key, vi, en, tags, names]) => {
       const steps = names
         .split(' ')
         .filter((n) => allowed.has(n))
         .map((name) => ({ name, write: !!allowed.get(name)!.write }))
-      const words = new Set(
-        normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).split(/[^a-z0-9]+/),
-      )
+      const text = normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).replace(/[^a-z0-9]+/g, ' ')
+      const words = new Set(text.split(' '))
+      // Most Vietnamese words are two syllables, so “hợp đồng” must not match “họp” as well as a real pair.
       const matched = terms.reduce(
-        (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
+        (s, x, i) =>
+          s +
+          Number(words.has(x)) +
+          (words.has(x) && ` ${text} `.includes(` ${x} ${terms[i + 1]} `) ? 0.5 : 0) +
+          (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
-      const rank = key !== 'start' ? matched : starting.test(asked) ? terms.length : 0
+      const rank = key === 'start' ? Number(begins) : matched
       const queue = queueReads.get(key)
       const hint =
         queue && allowed.has(queue)
@@ -206,6 +217,10 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
       return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
     })
     .filter((r) => r.steps.length)
+  // First steps lead unless one workflow covers at least half of what else was said.
+  const best = Math.max(...ranked.filter((r) => r.key !== 'start').map((r) => r.rank))
+  const first = ranked.find((r) => r.key === 'start')
+  if (first && begins && (!rest.length || newHere.test(asked) || best < rest.length / 2)) first.rank = Infinity
   const items = ranked
     .filter(
       (r) =>

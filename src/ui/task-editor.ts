@@ -5,6 +5,7 @@ function taskWhen(task){
 }
 // Everything but the name is optional here, so the labels stay short.
 function taskOptional(label){label.lastChild.required=false;return label}
+const taskSaveLabel=()=>compactNav.matches?t('Lưu cập nhật','Save update'):t('Lưu thay đổi','Save changes')
 function editTask(task,draft={}) {
   const phone=compactNav.matches
   const context=group('task-detail')
@@ -96,11 +97,16 @@ function editTask(task,draft={}) {
         // The write may have landed. The same draft keeps its request key, so a retry cannot record it twice.
         if(err instanceof TypeError)throw Error(t('Chưa chắc cập nhật đã được lưu. Nháp vẫn còn: bấm Lưu để kiểm tra và gửi lại, không tạo bản ghi trùng.',
           'We could not confirm the update was saved. Your draft is still here: press Save to check and resend without creating a duplicate.'))
+        // The chosen colleague was refused, not this person. Keep the form and explain it beside that choice.
+        if(err.code==='FORBIDDEN'&&err.field){
+          if(err.field==='collaborator_refs')err.control=together?.querySelector('select')||together?.querySelector('button')
+          throw err
+        }
         if(err.code!=='VERSION_CONFLICT'&&!taskUnavailable(err))throw err
         await reviewTaskChanges(task,changes,err.code)
         return false
       } finally {controls.forEach(c=>c.inert=false)}
-    },phone?t('Lưu cập nhật','Save update'):t('Lưu thay đổi','Save changes'),
+    },taskSaveLabel(),
     {side:true,hint:taskWhen(task)+t(' · bản ',' · version ')+task.version+(phone?'':t(' · Ctrl Enter để lưu, Esc để đóng',' · Ctrl Enter to save, Esc to close')),extra:[!phone&&archive]})
   if(Object.keys(draft).length)formClean=''
   taskDetail(task,context,{together,draft,alerts})
