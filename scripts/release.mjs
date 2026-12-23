@@ -23,8 +23,14 @@ const above = (a, b) =>
 const raised = !stable || above(version, stable.slice(1));
 
 // Before the first stable tag, main marks what is already released.
-const read = (from) =>
-  git("log", "--no-merges", "--format=%h%x1f%s%x1f%b%x1e", `${from}..HEAD`)
+const read = (from, ...without) =>
+  git(
+    "log",
+    "--no-merges",
+    "--format=%h%x1f%s%x1f%b%x1e",
+    `${from}..HEAD`,
+    ...without,
+  )
     .split("\x1e")
     .map((entry) => entry.trim().split("\x1f"))
     .filter(([sha]) => sha)
@@ -42,6 +48,16 @@ const read = (from) =>
 const releasable = (commits) =>
   commits.some((c) => c.breaking || ["feat", "fix", "perf"].includes(c.type));
 
+// Squashes leave released work outside the stable tag's history, but its betas still mark it.
+const released = tags
+  .filter(
+    (t) => stable && beta.test(t) && !above(t.match(beta)[1], stable.slice(1)),
+  )
+  .map((t) => `^${t}`);
+// A patch on the last stable version may ship while a later version is in beta.
+const hotfix =
+  stable && version === stable.slice(1).replace(/\d+$/, (patch) => +patch + 1);
+
 let tag, commits;
 if (channel === "stable") {
   tag = `v${version}`;
@@ -53,15 +69,19 @@ if (channel === "stable") {
     .map((t) => t.match(beta)?.[1])
     .filter(Boolean)
     .reduce((a, b) => (a && !above(b, a) ? a : b), "");
-  if (!raised || (tested && !tags.includes(`v${tested}`) && tested !== version))
+  if (
+    !raised ||
+    (!hotfix && tested && !tags.includes(`v${tested}`) && tested !== version)
+  )
     throw Error(
       `Set the tested version ${tested || "above " + stable} in package.json and the server responses first.`,
     );
   commits = read(
     stable ?? git("rev-list", "--max-parents=0", "HEAD").split("\n")[0],
+    ...released,
   );
 } else {
-  const pending = read(stable ?? "origin/main");
+  const pending = read(stable ?? "origin/main", ...released);
   const previous = git(
     "tag",
     "--list",
