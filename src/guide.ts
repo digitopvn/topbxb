@@ -79,7 +79,7 @@ const paths = [
     'sales',
     'Báo giá và bán hàng',
     'Sales and quotes',
-    'deal báo giá hợp đồng đơn hàng sản phẩm voucher',
+    'deal quote contract order product báo giá hợp đồng đơn hàng sản phẩm voucher',
     'sales_summary sales_get products_create products_update vouchers_create loyalty_tiers_create documents_create documents_update deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
   ],
   [
@@ -142,8 +142,8 @@ const paths = [
     'start',
     'Bắt đầu cho người mới',
     'Getting started',
-    'tôi là người mới vào làm bắt đầu làm quen onboarding hướng dẫn sử dụng cách dùng trợ giúp i am new here first steps first day tutorial welcome help how to use',
-    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite projects_create tasks_create',
+    'người mới bắt đầu làm quen onboarding hướng dẫn sử dụng tutorial welcome',
+    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite teams_set_member projects_create tasks_create',
   ],
   [
     'archive',
@@ -166,10 +166,16 @@ const queueReads = new Map([
   ['customers', 'account_followups'],
   ['content', 'briefs_queue'],
 ])
+// Newcomers use everyday words, so only whole phrases lead here. “Mời người mới” asks for an invitation instead.
+const starting =
+  /(?<!(moi|them) )nguoi moi|bat dau|lam quen|onboarding|huong dan su dung|getting started|get started|first (steps?|day)|new here|tutorial|^(help|tro giup|huong dan|how to use|cach dung|cach su dung)( topbxb)?$/
 export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
-  const terms = normalize(input.query ?? '')
+  const asked = normalize(input.query ?? '').trim()
+  // “Cách dùng voucher” asks about vouchers. The words of the question would match other workflows.
+  const topic = asked.replace(/\b(cach dung|cach|lam sao|lam the nao|how (do i|to))\b/g, ' ').trim()
+  const terms = (topic || asked)
     .split(/[^a-z0-9_]+/)
     .filter((x) => x.length > 1)
   const ranked = paths
@@ -181,10 +187,11 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
       const words = new Set(
         normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).split(/[^a-z0-9]+/),
       )
-      const rank = terms.reduce(
+      const matched = terms.reduce(
         (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
+      const rank = key !== 'start' ? matched : starting.test(asked) ? terms.length : 0
       const queue = queueReads.get(key)
       const hint =
         queue && allowed.has(queue)

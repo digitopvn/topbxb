@@ -80,7 +80,7 @@ function taskDates(a: Actor, args: Row, current?: Row) {
   return { ...due, start_on: start }
 }
 
-export async function guardRecipients(env: Env, a: Actor, projectId: string, id: string, people: string[]) {
+export async function guardRecipients(env: Env, a: Actor, projectId: string, id: string, people: string[], field: string) {
   const guard = guardProject(a, projectId)
   if (!people.length) return guard
   // Model each proposed participant as the assignee. Check the same predicate again at commit.
@@ -96,10 +96,11 @@ export async function guardRecipients(env: Env, a: Actor, projectId: string, id:
       'FORBIDDEN',
       local(
         a,
-        'Choose someone who can work on this task and project.',
-        'Hãy chọn người có quyền làm việc này trong dự án.',
+        'This person cannot work in the project yet. Check that they are in its team or choose someone else.',
+        'Người này chưa làm việc được trong dự án. Kiểm tra họ đã ở trong nhóm của dự án chưa, hoặc chọn người khác.',
       ),
       403,
+      [{ field }],
     )
   return { sql: guard.sql + ' AND ' + sql, params: [...guard.params, ...params] }
 }

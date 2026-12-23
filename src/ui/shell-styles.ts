@@ -8,7 +8,7 @@ export const shellStyles = String.raw`
 .skip:focus{top:12px}
 .stage{min-width:0;display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:14px;width:100%;max-width:1520px;margin:0 auto;padding:22px var(--gutter) 0}
-.bar .date{font-size:.875rem;font-weight:600;color:var(--muted)}
+.bar .date{font-size:.875rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .bar .finder-trigger{margin-left:auto;width:min(340px,30vw)}
 .bar>button,.finder-trigger{display:flex;align-items:center;gap:10px;font-size:.875rem;white-space:nowrap}
 .finder-trigger{padding-inline:14px;color:var(--muted);font-weight:450}

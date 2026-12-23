@@ -19,6 +19,7 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ### Fixes
 
+- **tasks:** choosing someone outside the project’s team is explained beside the assignee instead of as a missing permission (#48)
 - **workspace:** a saved change stays reported as saved, with its Undo, when the connection drops before the list reloads, and unsent feedback on a post survives any reload (#46)
 - **team:** the invite form describes the selected role (#46)
 - **tables:** buttons, amounts and team names no longer break or get cut off on small laptops and tablets (#46)

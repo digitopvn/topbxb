@@ -26,14 +26,17 @@ function helpKeep(change){
 // Which first steps apply to a role, and whether the workspace already shows each one done.
 function startPlan(s){
   const mine=s.tasks.filter(r=>r.assignee_ref===s.me.member_ref),work=s.on('projects')&&s.on('tasks'),leads=s.manager&&s.writes
+  // Someone else may have moved a task along before handing it over. That is not this person's first change.
+  const acted=!s.me.newcomer,others=s.members.filter(r=>r.ref!==s.me.member_ref)
   return [
     {key:'tour',done:!!s.seen.tour},
     s.runs&&s.on('teams')&&{key:'team',done:s.teams.length>0,setup:true},
-    s.runs&&s.on('members')&&{key:'people',done:s.members.length>1||s.invites>0},
+    s.runs&&s.on('members')&&{key:'people',done:others.length>0||s.invites>0},
+    s.runs&&s.on('members')&&s.on('teams')&&{key:'join',done:others.some(r=>r.teams.length>0),locked:!others.length||!s.teams.length},
     leads&&s.on('projects')&&{key:'project',done:s.projects.length>0,setup:true,locked:!s.teams.length},
     leads&&work&&{key:'task',done:s.tasks.some(r=>r.assignee_ref),setup:true,locked:!s.projects.length},
-    !s.manager&&s.writes&&work&&{key:'update',done:mine.some(r=>r.progress>0||r.status!=='todo'),locked:!mine.some(r=>r.open&&r.can_update)},
-    !s.manager&&s.writes&&work&&{key:'finish',done:mine.some(r=>r.status==='done'),locked:!mine.some(r=>r.open&&r.can_update&&r.leaf)},
+    !s.manager&&s.writes&&work&&{key:'update',done:acted&&mine.some(r=>r.progress>0||r.status!=='todo'),locked:!mine.some(r=>r.open&&r.can_update)},
+    !s.manager&&s.writes&&work&&{key:'finish',done:acted&&mine.some(r=>r.status==='done'),locked:!mine.some(r=>r.open&&r.can_update&&r.leaf)},
     s.writes&&s.on('schedules')&&{key:'remind',done:!!s.schedule?.active},
     !s.writes&&{key:'guide',done:!!s.seen.guide}
   ].filter(Boolean)
@@ -54,13 +57,15 @@ function startCopy(key){
     tour:[t('Làm quen màn hình','Get to know the screen'),t('Xem các nút chính nằm ở đâu, trong khoảng 1 phút. Không có gì bị thay đổi.','See where the main buttons are, in about a minute. Nothing changes.'),t('Xem giới thiệu','Take the tour'),()=>tourHome()],
     team:[t('Tạo nhóm đầu tiên','Create the first team'),t('Mỗi dự án thuộc về một nhóm, ví dụ Thiết kế hoặc Sự kiện. Chỉ cần đặt tên.','Every project belongs to a team, such as Design or Events. It only needs a name.'),t('Tạo nhóm','New team'),()=>newTeam()],
     people:[t('Mời đồng nghiệp','Invite a colleague'),t('Nhập email và chọn vai trò. Bạn xem lại trước khi thư được gửi.','Enter an email and choose a role. You review the invitation before it is sent.'),t('Mời thành viên','Invite teammate'),()=>invite()],
+    join:[t('Thêm đồng nghiệp vào nhóm','Add your colleague to a team'),t('Người trong nhóm mới thấy dự án của nhóm và nhận được việc.','Only people in a team see its projects and can be given its tasks.'),t('Thêm vào nhóm','Add to a team'),()=>teams.length===1?addMember(teams[0]):location.hash='#team',
+      teams.length?t('Khi đồng nghiệp đăng nhập lần đầu, bạn thêm họ vào nhóm ở đây.','Once your colleague has signed in, you can add them to a team here.'):t('Tạo nhóm trước, rồi thêm đồng nghiệp vào nhóm đó.','Create a team first, then add your colleague to it.')],
     project:[t('Tạo dự án từ mẫu','Create a project from a template'),t('Mẫu Sự kiện hoặc Social có sẵn 5 việc khởi đầu. Bạn bỏ bớt việc không cần.','The Event and Social templates come with 5 starter tasks. Leave out what you do not need.'),t('Tạo dự án','New project'),()=>newProject(),
-      dirAdmin()?t('Tạo nhóm trước, vì mỗi dự án thuộc về một nhóm.','Create a team first, because every project belongs to one.'):t('Nhờ quản trị viên thêm bạn vào một nhóm trước.','Ask an administrator to add you to a team first.')],
-    task:[t('Giao việc đầu tiên','Assign the first task'),t('Chọn người phụ trách và hạn chót. Việc hiện ngay trên trang Hôm nay của người đó.','Choose an assignee and a due date. It appears on that person’s Today page.'),t('Tạo công việc','New task'),()=>newTask(),
+      !enabled('teams')?t('Tính năng Nhóm đang tạm dừng. Quản trị viên bật lại trong Cài đặt, mục Tính năng công ty.','Teams are paused. An administrator can turn them on under Settings, Company features.'):dirAdmin()?t('Tạo nhóm trước, vì mỗi dự án thuộc về một nhóm.','Create a team first, because every project belongs to one.'):t('Nhờ quản trị viên thêm bạn vào một nhóm trước.','Ask an administrator to add you to a team first.')],
+    task:[t('Giao việc đầu tiên','Assign the first task'),t('Chọn một người trong nhóm của dự án và hạn chót. Việc hiện ngay trên trang Hôm nay của người đó.','Choose someone from the project’s team and a due date. It appears on that person’s Today page.'),t('Tạo công việc','New task'),()=>newTask(),
       t('Tạo dự án trước, vì mỗi việc nằm trong một dự án.','Create a project first, because every task belongs to one.')],
-    update:[t('Cập nhật một việc của bạn','Update one of your tasks'),t('Mở việc, kéo thanh tiến độ rồi bấm “Lưu thay đổi”. Nếu bị kẹt, ghi rõ đang vướng gì.','Open the task, set its progress and press “Save changes”. If you are blocked, say what is in the way.'),t('Mở việc của tôi','Open my task'),
+    update:[t('Cập nhật một việc của bạn','Update one of your tasks'),t('Mở việc, chọn “Đang làm”, kéo thanh tiến độ rồi bấm “Lưu thay đổi”. Nếu bị kẹt, chọn “Bị kẹt” và ghi rõ đang vướng gì.','Open the task, choose “In progress”, set how far you are and press “Save changes”. If you are stuck, choose “Blocked” and say what is in the way.'),t('Mở việc của tôi','Open my task'),
       ()=>editTask(tasks.find(r=>r.open&&r.assignee_ref===me.member_ref&&r.can_update)),t('Chưa có việc nào giao cho bạn. Việc được giao sẽ hiện ngay trên trang này.','Nothing is assigned to you yet. Your tasks will appear on this page.')],
-    finish:[t('Hoàn tất một việc','Finish a task'),t('Đánh dấu vào ô vuông trước tên việc. Nếu bấm nhầm, chọn “Hoàn tác” trong thông báo.','Tick the box before the task name. Press “Undo” in the message if it was a mistake.'),t('Chỉ cho tôi','Show me'),
+    finish:[t('Hoàn tất một việc','Finish a task'),t('Đánh dấu vào ô vuông trước tên việc. Nếu bấm nhầm, chọn “Hoàn tác” trong thông báo.','Tick the box before the task name. Press “Undo” in the message if it was a mistake.'),t('Xem chỗ bấm','Show me where'),
       ()=>guideGo('work',()=>tourStart(guideTopics().find(x=>x.key==='work').show.filter(step=>step.at.includes('.day-item button.day-check')))),t('Khi có việc giao cho bạn, đánh dấu vào ô vuông trước tên việc là xong.','Once a task is assigned to you, tick the box before its name to finish it.')],
     remind:[t('Bật nhắc việc buổi sáng','Turn on the morning brief'),reminders?t('Kết nối email hoặc tin riêng Dewee trước, rồi chọn giờ nhận.','Connect email or a private Dewee chat first, then choose a time.'):t('Chọn giờ nhận danh sách việc trong ngày. Chỉ mình bạn nhận.','Choose when to receive the day’s tasks. Only you receive it.'),
       reminders?t('Mở cài đặt','Open settings'):t('Chọn giờ nhắc','Choose reminder times'),()=>reminders?location.hash='#settings':chooseSchedule()],
@@ -121,7 +126,7 @@ function startCard(guide=false){
 async function startCheckInvites(card){
   const stamp=revision
   try{
-    const sent=(await call('members_invites',{},undefined,true)).items.length
+    const sent=(await call('members_invites',{},undefined,true)).items.filter(r=>!r.expired).length
     if(!sent||stamp!==revision||!card.isConnected)return
     startInvites=sent
     const held=card.contains(document.activeElement)&&document.activeElement.id,fresh=startCard(page()==='guide')
@@ -156,6 +161,8 @@ async function helpRendered(){
   const next=helpPending,stamp=revision
   helpPending=null
   if(!next||next.view!==page())return
+  // The page change still scrolls to the top and moves focus after this render.
+  await new Promise(done=>setTimeout(done))
   for(let wait=0;wait<60&&main.querySelector('[aria-busy=true],.skeleton');wait++)await new Promise(done=>setTimeout(done,80))
   if(page()===next.view&&stamp===revision&&!document.querySelector('dialog[open]'))next.run()
 }
@@ -163,7 +170,7 @@ async function helpRendered(){
 const guideShow=topic=>button('',()=>topic.show?guideGo(topic.key,()=>tourStart(topic.show)||tourStart([{at:['main .ui-empty','main h1'],title:topic.title,text:topic.lead}])):tourHome())
 function guideActions(topic,panel){
   const go=topic.go,show=guideShow(topic)
-  show.append(icon('pin'),node('span',t('Chỉ trên màn hình','Show me on the page')));show.classList.add('with-icon');show.id='guide-show'
+  show.append(icon('pin'),node('span',t('Xem ngay trên trang','Show me on the page')));show.classList.add('with-icon');show.id='guide-show'
   if(go){
     const run=go.onclick
     go.replaceChildren(node('span',go.textContent),icon('arrow'));go.className='primary with-icon';go.id='guide-go'

@@ -40,7 +40,7 @@ Use the same hierarchy in English and Vietnamese. Keep diacritics, permit line w
 
 - Nothing opens by itself. A new person sees the first steps on Today and decides what to press. Someone who already works here never sees them, unless the company still lacks a team, a project or an assigned task. The rules live in [`startPlan` and `startMode`](../src/ui/help.ts).
 - A step is done when the real data says so, never because a button was pressed. A step that must wait names what comes first. Hiding the list is final on Today, and the Guide keeps it.
-- The tour lights up controls that are on the page for this person. A missing control is skipped. Never describe a button that someone cannot see, and never change data during a tour.
+- The tour lights up controls that are on the page for this person. A missing control is skipped. Never describe a button that someone cannot see, and never change data during a tour. The light follows its control when the page moves, so start a tour only after the page change has settled.
 - [Guide topics](../src/ui/guide-topics.ts) follow the navigation, role and paused features. Pictures are built from the shared kit, so they follow the theme and language. They use invented names and say so. When a label changes in the product, change it in the topic as well.
 - Progress through the guide stays in this browser, separately for each person and company. The guide works when storage is blocked.
 

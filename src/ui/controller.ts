@@ -105,6 +105,8 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
     if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
     if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code,field})
+    // The person saving may act here, but the colleague they chose may not. Say so beside that choice.
+    if(e.code==='FORBIDDEN'&&Array.isArray(e.details)&&e.details[0]?.field&&e.message)throw Object.assign(Error(e.message),{code:e.code,field:e.details[0].field,http:response.status})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
     // Conflicts also cover closed periods and repeated numbers, which only the service can explain.
     throw Object.assign(Error(e.code==='VERSION_CONFLICT'&&e.message||messages[e.code]||e.message||t('Thử lại sau.','Please try again.')),{code:e.code,http:response.status})

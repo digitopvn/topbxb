@@ -59,7 +59,7 @@ async function save(env: Env, a: Actor, args: Row, action = 'update') {
   }
   const recipients = [...(collaborators ?? [])]
   if (target) recipients.push(target.id)
-  const guard = manage ? await guardRecipients(env, a, project.id, id, recipients) : undefined
+  const guard = manage ? await guardRecipients(env, a, project.id, id, recipients, target ? 'assignee_ref' : 'collaborator_refs') : undefined
   const batch = [
     current
       ? patch(env, a, 'task', id, args.expected_version, data, guard)

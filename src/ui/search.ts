@@ -83,6 +83,20 @@ function finderFollowUps(query){
     rows.push({label:t('Hỏi Dewee về “','Ask Dewee about “')+text+'”',hint:t('Trả lời riêng, chỉ dữ liệu bạn được xem','A private answer from data you can see'),kind:'dewee',group:'action',plain:true,run:()=>deweeOpen(text)})
   return rows
 }
+// Groups follow their best match, so an exact name stays first and Enter opens it.
+function finderSections(scored,typed,asked,more){
+  const sections=new Map()
+  for(const target of scored){
+    const rows=sections.get(target.group)||[]
+    if(rows.length<(typed?6:target.group==='tasks'?4:12))rows.push(target)
+    sections.set(target.group,rows)
+  }
+  const last=(key,extra=[])=>{const rows=[...(sections.get(key)||[]),...extra];sections.delete(key);if(rows.length)sections.set(key,rows)}
+  if(more.length)last('action',more)
+  // Help never comes before a record or an action the person named, unless they asked a question.
+  if(typed&&!asked)last('guide')
+  return sections
+}
 function renderQuickFinder(query=''){
   if(!finderResults)return
   const typed=!!query.trim()
@@ -91,18 +105,8 @@ function renderQuickFinder(query=''){
   let scored=getQuickFinderTargets().map(target=>({...target,score:Math.max(finderScore(target,query),target.group==='guide'&&answers.includes(target.label)?600-answers.indexOf(target.label):-1)})).filter(target=>target.score>=(typed?0:460))
   if(scored.some(target=>target.score>=500))scored=scored.filter(target=>target.score>=460)
   scored.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label,vi?'vi':'en'))
-  // Groups follow their best match, so an exact name stays first and Enter opens it.
-  const sections=new Map()
-  for(const target of scored){
-    const rows=sections.get(target.group)||[]
-    if(rows.length<(typed?6:target.group==='tasks'?4:12))rows.push(target)
-    sections.set(target.group,rows)
-  }
-  const found=[...sections.values()].reduce((n,rows)=>n+rows.length,0),more=finderFollowUps(query)
-  if(more.length){
-    const actions=sections.get('action')||[]
-    sections.delete('action');sections.set('action',[...actions,...more])
-  }
+  const more=finderFollowUps(query),sections=finderSections(scored,typed,answers.length>0,more)
+  const found=[...sections.values()].reduce((n,rows)=>n+rows.length,0)-more.length
   finderResults.scrollTop=0
   finderMatches=[...sections.values()].flat();finderActive=finderMatches.length?Math.min(Math.max(finderActive,0),finderMatches.length-1):-1
   finderResults.replaceChildren()

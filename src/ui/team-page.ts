@@ -57,6 +57,7 @@ function teamPage(top) {
     table.classList.add('team-table');body.append(table)
   }else body.append(uiNote('blue',t('Thành viên đang tạm dừng','Members are paused'),t('Danh sách thành viên sẽ trở lại khi quản trị viên bật lại.','The member list returns when an administrator enables it.')),...(tools?[group('ui-actions',tools)]:[]))
   const roleCard=uiCard(t('Vai trò làm được gì','What each role can do'),{},...Object.keys(roles).map(key=>{const line=node('p',null,'team-role');line.append(node('b',roles[key]),' · '+teamRoleHelp[key]);return line}),node('small',t('Không ai tự đổi vai trò hay gỡ chính mình.','Nobody can change or remove their own membership.')))
+  roleCard.id='team-roles'
   const lower=group('team-lower',roleCard);body.append(lower)
   if(on&&manage)teamInvites(lower)
   main.append(group(side?'team-layout':'',side,body))

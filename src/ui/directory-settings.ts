@@ -102,11 +102,13 @@ function setReminders(){
     :d.preferred!==d.effective&&uiNote('amber',null,t('Bạn đã chọn ','You chose ')+channelLabel[d.preferred]+t(', đang tạm gửi qua ',', sending by ')+channelLabel[d.effective]+t(' đến khi kênh sẵn sàng.',' until it is ready.'))
   const weekend=manager&&enabled('projects')&&projects.length&&button(t('Ngày cuối tuần có sự kiện','Event on a weekend'),setWeekend)
   if(weekend){weekend.id='weekend-event';weekend.prepend(icon('calendar'));weekend.classList.add('with-icon')}
-  return uiCard(labels.schedules+t(' riêng',''),{},banner,times,group('set-tools',edit,weekend),
+  const card=uiCard(labels.schedules+t(' riêng',''),{},banner,times,group('set-tools',edit,weekend),
     group('set-field',node('strong',t('Nhận ở đâu','Where to receive them')),list),warning,
     node('small',t('Kênh riêng bạn tự kết nối không tự chuyển sang kênh khác khi lỗi. Việc có giờ được nhắc trong 2 giờ trước hạn và khi quá hạn.','A private channel you connected never switches to another one. Timed tasks are reminded within 2 hours of the deadline and once overdue.')),
     !personal&&node('small',t('Để thêm Discord, Telegram hoặc Zalo, nhắn riêng cho Dewee “Kết nối nhắc việc TOPBXB tại đây” rồi xác nhận.','To add Discord, Telegram or Zalo, send Dewee “Connect TOPBXB reminders here” in a direct message and confirm.')),
     unlink.length>0&&group('set-tools',...unlink))
+  card.id='set-reminders'
+  return card
 }
 
 function setDeliveries(){

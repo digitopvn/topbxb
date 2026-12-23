@@ -23,7 +23,7 @@ function tourStart(steps,finish){
   const back=document.activeElement
   closePanels()
   tourNow={steps:ready,at:0,finish,back,whole:false}
-  tourBox.showModal();tourShow()
+  tourBox.showModal();tourShow();tourWatch.observe(main)
   return true
 }
 function tourGo(by){
@@ -47,7 +47,10 @@ function tourShow(){
 const tourSmall=()=>innerWidth<=680||innerHeight<=560
 // Bring the control into the part of the screen that the card leaves free.
 function tourReveal(target){
-  for(let el=target;el&&el!==document.body;el=el.parentElement)if(['fixed','sticky'].includes(getComputedStyle(el).position))return
+  const held=place=>{for(let el=target;el&&el!==document.body;el=el.parentElement)if(getComputedStyle(el).position===place)return true}
+  // A pinned bar stays where it is while it shows. On a phone the top bar scrolls away with its page.
+  const pin=target.getBoundingClientRect()
+  if(held('fixed')||held('sticky')&&pin.top>=0&&pin.bottom<=innerHeight)return
   target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   const box=target.getBoundingClientRect(),room=tourSmall()?innerHeight-tourCard.offsetHeight-24:innerHeight
   if(box.top>=20&&box.bottom<=room-20)return
@@ -81,11 +84,19 @@ tourBox.addEventListener('keydown',e=>{
 })
 tourBox.addEventListener('close',()=>{
   const {finish,back,whole}=tourNow||{}
-  tourNow=null
+  tourNow=null;tourWatch.disconnect()
   finish?.(whole)
   if(back?.isConnected&&back!==document.body&&back.getClientRects().length)back.focus({preventScroll:true})
   else (main.querySelector('h1')||main).focus({preventScroll:true})
 })
-window.addEventListener('resize',()=>{if(tourNow){const target=tourFind(tourNow.steps[tourNow.at]);if(target)tourReveal(target);tourPlace()}})
+function tourFollow(){
+  if(!tourNow)return
+  const target=tourFind(tourNow.steps[tourNow.at])
+  if(target)tourReveal(target)
+  tourPlace()
+}
+// A note that arrives late moves the page, and the light has to move with it.
+const tourWatch=new ResizeObserver(tourFollow)
+window.addEventListener('resize',tourFollow)
 window.addEventListener('hashchange',()=>{if(tourBox.open)tourBox.close()})
 `

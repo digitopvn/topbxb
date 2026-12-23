@@ -6,11 +6,11 @@ Nếu phụ trách triển khai, xem [hướng dẫn cấu hình và phiếu ngh
 
 ## Lần đầu đăng nhập
 
-Trang **Hôm nay** mở đầu bằng thẻ **Bắt đầu với TOPBXB**. Thẻ này chỉ liệt kê những bước vai trò của bạn làm được, và tự đánh dấu khi bước đó đã xong thật.
+Trang **Hôm nay** mở đầu bằng thẻ **Bắt đầu với TOPBXB**. Thẻ này chỉ liệt kê những bước vai trò của bạn làm được và tự đánh dấu khi bước đó xong.
 
 | Vai trò | Các bước đầu tiên |
 | --- | --- |
-| Chủ công ty, quản trị viên | Tạo nhóm, mời đồng nghiệp, tạo dự án từ mẫu, giao việc đầu tiên, bật nhắc việc buổi sáng |
+| Chủ công ty, quản trị viên | Tạo nhóm, mời đồng nghiệp, thêm họ vào nhóm, tạo dự án từ mẫu, giao việc đầu tiên, bật nhắc việc buổi sáng |
 | Trưởng nhóm | Tạo dự án từ mẫu, giao việc đầu tiên, bật nhắc việc buổi sáng |
 | Nhân viên | Cập nhật một việc, hoàn tất một việc, bật nhắc việc buổi sáng |
 | Người xem | Đọc hướng dẫn xem dự án và tiến độ |
