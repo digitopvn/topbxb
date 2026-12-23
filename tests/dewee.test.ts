@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { invoke } from '../src/catalog.js'
+import { business } from '../src/ui/business.js'
 import { deweeCore } from '../src/ui/dewee-core.js'
 import { setup } from './fixtures.js'
+
+const dates = business.slice(business.indexOf('const vnZone='), business.indexOf('const cash='))
 
 // Exercise the functions the page serves inline, with the same few names they borrow from it.
 const load = (vi: boolean) =>
   new Function(
     'vi',
-    `const t=(vn,en)=>vi?vn:en,vnZone='Asia/Ho_Chi_Minh',roles={},cash=String,due=r=>r.due_date||''
+    `const t=(vn,en)=>vi?vn:en;${dates};const roles={},cash=String,due=r=>r.due_date||''
     const statuses={todo:'To do',in_progress:'In progress',blocked:'Blocked',done:'Done',cancelled:'Cancelled'}
     const labels={tasks:'Tasks',calendar:'Calendar',crm:'Customer care'}
     ${deweeCore}

@@ -34,7 +34,7 @@ async function calendarPage(root,top){
   if(opsWrites())barAction(opsId('new-meeting',button(t('+ Thêm lịch hẹn','+ New appointment'),()=>create(),'primary')))
   const last=days[6],span=from.slice(0,7)===last.slice(0,7)?Number(from.slice(8))+'–'+opsShort(last):opsShort(from)+' – '+opsShort(last)
   uiHead(top,{title:t('Tuần ','Week ')+span,
-    text:t('Hạn việc và lịch hẹn trong một tuần · giờ Việt Nam · lịch hẹn trùng sẽ bị từ chối thay vì nhân đôi','Deadlines and appointments in one week · Vietnam time · a clashing appointment is refused, never doubled')})
+    text:t('Hạn việc và lịch hẹn theo giờ Việt Nam. Lịch hẹn trùng giờ sẽ bị từ chối.','Deadlines and appointments in Vietnam time. A clashing appointment is refused.')})
   const step=(id,symbol,label,n)=>{const b=opsId(id,button('',()=>bParam('from',calShift(from,n)),'ops-icon'));b.append(icon(symbol));b.setAttribute('aria-label',label);b.title=label;return b}
   const teamPicker=scope==='team'&&teams.length>1&&select(choices(teams),team.ref)
   if(teamPicker){teamPicker.id='cal-team';teamPicker.setAttribute('aria-label',labels.teams);teamPicker.onchange=()=>bParam('team',teamPicker.value)}
@@ -73,15 +73,16 @@ function calSlot(r,day){
   return start===0&&end===1440?{all:true}:{start,end}
 }
 const calWhen=(r,slot)=>slot.all?t('Cả ngày','All day'):calClock(slot.start)+(slot.end>slot.start?' – '+calClock(slot.end):'')
-const calLabel=(r,slot)=>[calKinds[r.kind][0],r.title,calWhen(r,slot),r.done&&statuses.done,r.place,r.project,r.owner].filter(Boolean).join(' · ')
+const calDetails=(r,slot)=>[calKinds[r.kind][0],r.title,calWhen(r,slot),r.done&&statuses.done,r.place,r.project,r.owner].filter(Boolean)
+const calLabel=(r,slot)=>calDetails(r,slot).join(' · ')
 function calTile(r,slot,short){
   const [label,brief,tone]=calKinds[r.kind],el=button('',r.open,'cal-item '+tone+(r.done?' done':''))
-  el.setAttribute('aria-label',calLabel(r,slot));el.title=calLabel(r,slot)
+  el.title=calLabel(r,slot)
   if(slot.all)el.append(node('strong',brief+': '+r.title))
   else if(short)el.append(node('strong',brief+' '+calClock(slot.start)+' · '+r.title))
   else el.append(node('strong',r.title),node('small',[calClock(slot.start),label,r.place||r.project].filter(Boolean).join(' · ')))
   if(r.done)el.prepend(icon('check'))
-  return el
+  return uiNamed(el,...calDetails(r,slot).filter(x=>!el.textContent.includes(x)))
 }
 function calGrid(days,today,items,create){
   const slots=days.map(day=>items.filter(r=>r.first<=day&&r.last>=day).map(r=>({r,...calSlot(r,day)})))
@@ -138,7 +139,7 @@ function calGrid(days,today,items,create){
     for(const crowd of crowds.values()){
       const top=Math.min(...crowd.map(s=>s.top)),height=(Math.max(...crowd.map(s=>s.bottom))-top)/60*calHour-2
       const more=button('',()=>openForm(opsDay(day),[group('cal-choose',...crowd.map(s=>calTile(s.r,s)))]),'cal-item')
-      more.append(node('strong',crowd.length+t(' mục',' items')),height<44?'':node('small',[...new Set(crowd.map(s=>calKinds[s.r.kind][0]))].join(' · ')))
+      more.append(node('strong',crowd.length+t(' mục',crowd.length===1?' item':' items')),height<44?'':node('small',[...new Set(crowd.map(s=>calKinds[s.r.kind][0]))].join(' · ')))
       more.setAttribute('aria-label',crowd.length+t(' mục cùng lúc: ',' items at the same time: ')+crowd.map(s=>s.r.title).join(', '))
       more.dataset.day=day;more.dataset.line=Math.floor(Math.max(top,open*60)/60)
       Object.assign(more.style,{top:(top-open*60)/60*calHour+1+'px',height:height+'px',left:'calc(50% + 3px)',width:'calc(50% - 6px)'});column.append(more)
@@ -186,12 +187,14 @@ function calList(days,today,items){
     const title=node('h2',(day===today?t('Hôm nay · ','Today · '):'')+opsDay(day));title.tabIndex=-1
     const jump=button('',()=>{title.scrollIntoView({block:'start'});title.focus({preventScroll:true})},day===today?'today':'')
     jump.append(node('small',opsWeekday(day)),node('strong',Number(day.slice(8))),inside.length&&node('i')||'')
-    jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',' items'));strip.append(jump)
-    list.append(uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
+    jump.setAttribute('aria-label',opsDay(day)+' · '+inside.length+t(' mục',inside.length===1?' item':' items'));strip.append(jump)
+    const card=uiCard(title,{flush:true},...(inside.length?inside.map(s=>{
       const row=button('',s.r.open,'cal-row '+calKinds[s.r.kind][2])
       row.append(node('span',calWhen(s.r,s),'cal-when'),uiTwo(s.r.title,[calKinds[s.r.kind][0],s.r.done&&statuses.done,s.r.place,s.r.project,s.r.owner].filter(Boolean).join(' · ')))
       return row
-    }):[node('p',t('Chưa có gì trong ngày này.','Nothing on this day.'),'cal-free')])))
+    }):[node('p',day===today?t('Hôm nay chưa có hẹn hoặc hạn chót.','No appointments or deadlines today.'):t('Trống','Free'),'cal-free')]))
+    if(!inside.length&&day!==today)card.classList.add('free')
+    list.append(card)
   }
   return list
 }
@@ -217,7 +220,7 @@ function calForm(r,day,minutes=540){
     field('location',t('Địa điểm hoặc liên kết','Place or link'),'text',r?.location||'',false),
     !r&&field('project_ref',t('Ai được xem?','Who can see this?'),[['',t('Chỉ mình tôi','Just me')],...projects.map(x=>[x.ref,t('Người xem dự án ','People with access to ')+x.name])],'',false)
   ],(v,w)=>{
-    if(v.starts_at>=v.ends_at)throw Error(t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
+    if(v.starts_at>=v.ends_at)throw fieldError('ends_at',t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
     return w(r?'meetings_update':'meetings_create',{...v,starts_at:bIso(v.starts_at),ends_at:bIso(v.ends_at),...(r?{meeting_ref:r.ref,expected_version:r.version,location:v.location||null}:{weekly_count:+v.weekly_count})})
   },undefined,{side:true,hint:t('Lịch hẹn không tự gửi thư mời ra ngoài.','Appointments do not send invitations.')})
 }

@@ -102,7 +102,7 @@ function renderQuickFinder(query=''){
   finderResults.scrollTop=0
   finderMatches=[...sections.values()].flat();finderActive=finderMatches.length?Math.min(Math.max(finderActive,0),finderMatches.length-1):-1
   finderResults.replaceChildren()
-  finderStatus.textContent=!found?t('Không có kết quả','No matches'):typed?t(found+' kết quả · không cần dấu',found+(found===1?' result':' results')):''
+  finderStatus.textContent=!found?t('Không có kết quả','No matches'):typed?t(found+' kết quả',found+(found===1?' result':' results')):''
   if(!found)finderResults.append(node('p',typed?t('Không tìm thấy mục nào bạn được xem. Thử một phần tên, có thể bỏ dấu.','Nothing you can see matches. Try part of the name, with or without accents.'):
     t('Không có mục nào để mở.','Nothing available to open.'),'finder-empty'))
   let index=0

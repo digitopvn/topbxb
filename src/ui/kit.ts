@@ -4,12 +4,20 @@ const uiTints=['#7e22ce','#0f766e','#0369a1','#a3470a','#be185d','#3f6212','#433
 function uiAvatar(name,size=28){
   const words=String(name||'').trim().split(/\s+/).filter(Boolean)
   const letters=(words.length>1?[words[0],words.at(-1)]:words).map(w=>w.match(/[\p{L}\p{N}]/u)?.[0]||'').join('').toLocaleUpperCase()
-  const el=node('span',letters||'–','ui-avatar')
+  const el=node('span',null,'ui-avatar')
+  // Initials decorate the name beside them, so they stay out of copied text and spoken names.
+  el.dataset.letters=letters||'–'
   let sum=0
   for(const char of String(name||''))sum=Math.imul(sum^char.codePointAt(0),16777619)>>>0
   if(letters)el.style.setProperty('--tint',uiTints[(sum>>>13)%uiTints.length])
   el.style.setProperty('--size',size+'px')
   el.setAttribute('aria-hidden','true')
+  return el
+}
+// The spoken name repeats the visible text in order, so voice control and screen readers agree with the screen.
+function uiNamed(el,...more){
+  const read=n=>n.nodeType===3?[n.data.trim()]:n.nodeType===1&&n.getAttribute('aria-hidden')!=='true'?[...n.childNodes].flatMap(read):[]
+  el.setAttribute('aria-label',[...[...el.childNodes].flatMap(read),...more].filter(Boolean).join(', '))
   return el
 }
 function uiPerson(name,empty=t('Chưa giao','Unassigned')){
@@ -108,6 +116,8 @@ function uiEmpty(symbol,title,text,...actions){
   return group('ui-card ui-empty',group('ui-mark',icon(symbol)),node('h2',title),text&&node('p',text),
     actions.filter(Boolean).length&&group('ui-actions',...actions))
 }
+// A number or an amount never breaks across lines.
+const uiFigure=text=>/^[^\p{L}]{1,24}$/u.test(text)?'ui-figure':''
 // Two-line cell: a strong first line and a muted second line.
 function uiTwo(first,second){
   return group('ui-two',first instanceof Node?first:node('strong',first),second instanceof Node?second:second&&node('small',second))
@@ -115,24 +125,29 @@ function uiTwo(first,second){
 // rows: {cells:[text|Node], open?:fn, href?:string, label?:string, id?:string, tone?:string}
 // The first cell opens the record. The whole row is a pointer target, other controls stay usable.
 function uiTable(columns,rows,widths,label){
-  const table=group('ui-table')
+  // Fixed minimums, gaps and padding tell how much room the columns need before they turn into cards.
+  const need=[...widths.matchAll(/(\d+)px/g)].reduce((sum,m)=>sum+ +m[1],14*(columns.length-1)+36)
+  const table=group('ui-table'+(columns.length>5?' wide':need>690?' fit':need>600||columns.length===5?' mid':''))
   table.setAttribute('role','table');if(label)table.setAttribute('aria-label',label)
   table.style.setProperty('--cols',widths)
-  const head=group('ui-tr ui-th',...columns.map(text=>{const cell=node('span',text);cell.setAttribute('role','columnheader');return cell}))
+  const head=group('ui-tr ui-th',...columns.map(text=>{const cell=node('span',text||null);if(!text)cell.append(node('span',t('Thao tác','Actions'),'sr-only'));cell.setAttribute('role','columnheader');return cell}))
   head.setAttribute('role','row');table.append(head)
   for(const row of rows.filter(Boolean)){
     const line=group('ui-tr '+(row.tone||''),...row.cells.map((value,i)=>{
       const cell=node('div',null,'ui-td');cell.setAttribute('role','cell')
       if(columns[i])cell.dataset.label=columns[i]
       let content=value instanceof Node?value:value!=null&&value!==''?node('span',value):null
+      if(content&&!content.childElementCount&&uiFigure(content.textContent))content.classList.add('ui-figure')
       if(i===0&&(row.open||row.href)&&content){
         const opener=row.href?link('',row.href):button('',row.open)
         opener.className='ui-row-open';opener.append(content)
-        if(row.label)opener.setAttribute('aria-label',row.label)
+        uiNamed(opener,row.label&&!content.textContent.includes(row.label)&&row.label)
         if(row.id)opener.id=row.id
         content=opener
       }
-      if(content)cell.append(content);else cell.classList.add('blank')
+      if(content)cell.append(content)
+      // A label with nothing beside it is noise once a row becomes a card.
+      if(!content||value==='—')cell.classList.add(content?'none':'blank')
       return cell
     }))
     line.setAttribute('role','row')
@@ -230,20 +245,33 @@ function uiBoard(columns,{id,name,card,canMove,move,label}){
   return board
 }
 `
+// Below this width a table of that size shows each record as a small card with labels.
+const tableCards = (size: 'mid' | 'fit' | 'wide', width: number) => String.raw`@container table (width < ${width}px){
+ .ui-table.${size}>.ui-th{display:none}
+ .ui-table.${size}>.ui-tr{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px 16px;align-items:start}
+ .ui-table.${size} .ui-td:is(:first-child,:has(>:is(.ui-actions,.sl-row-actions,.crm-act))){grid-column:1/-1}.ui-table.${size} .ui-td:is(.blank,.none){display:none}
+ .ui-table.${size} .ui-td:not(:first-child)[data-label]:before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--muted);font-size:.7813rem}
+ .ui-table.${size}>.ui-tr:has(>.ui-td:last-child>.ui-menu)>.ui-td:first-child{padding-inline-end:48px}.ui-table.${size} .ui-td:last-child:has(>.ui-menu){position:absolute;top:10px;right:10px}
+ .ui-table.${size} .ui-td>:is(.ui-actions,.sl-row-actions,.crm-act){justify-content:flex-start}.ui-table.${size} .ui-td>select{padding-inline:10px 26px}
+}
+`
+
 export const kitStyles = String.raw`
 .ui-avatar{--size:28px;display:inline-grid;place-items:center;flex:none;width:var(--size);height:var(--size);border-radius:50%;
   background:var(--tint,var(--wash));color:#fff;font-size:calc(var(--size)*.38);font-weight:700;line-height:1;letter-spacing:-.01em}
+.ui-avatar:before{content:attr(data-letters)}
 .ui-avatar:not([style*=tint]){color:var(--muted)}
 .ui-person{display:flex;align-items:center;gap:var(--s2);min-width:0;font-size:.8125rem}
 .ui-person>span:last-child{min-width:0;overflow-wrap:anywhere}
-.ui-chip{display:inline-flex;align-items:center;gap:6px;width:fit-content;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--muted);
+.ui-chip{display:inline-flex;align-items:center;gap:6px;width:fit-content;min-width:0;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--muted);
   font-size:.7813rem;font-weight:600;line-height:1.45}
+.ui-chip>span{min-width:0;overflow-wrap:break-word}
 .ui-chip i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .ui-chip .ui-icon{width:14px;height:14px}
 .ui-chip.green{background:var(--soft);color:var(--accent)}.ui-chip.amber{background:var(--warnsoft);color:var(--warning)}
 .ui-chip.red{background:var(--dangersoft);color:var(--danger)}.ui-chip.blue{background:var(--infosoft);color:var(--info)}
 .ui-eyebrow{font-size:.7188rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ui-lead{font-size:.9375rem;color:var(--muted);max-width:76ch}.ui-lead b{color:var(--ink);font-weight:700}.ui-lead b.red{color:var(--danger)}
+.ui-lead{font-size:.9375rem;color:var(--muted);max-width:76ch;text-wrap:pretty}.ui-lead b{color:var(--ink);font-weight:700}.ui-lead b.red{color:var(--danger)}
 .ui-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .top>.ui-actions{margin-left:auto}
 .ui-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--s3);padding:18px 20px;min-width:0;background:var(--paper);border:1px solid var(--line);
@@ -270,7 +298,7 @@ export const kitStyles = String.raw`
 .ui-metric{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);box-shadow:var(--shadow);font-weight:400}
 .ui-metric>span{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .ui-metric>strong{font-size:clamp(1.25rem,1.9vw,1.75rem);font-weight:800;line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}
-.ui-metric>small{font-size:.7813rem}
+.ui-metric>small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;overflow-wrap:anywhere;font-size:.7813rem}
 .ui-metric.red>strong{color:var(--danger)}.ui-metric.amber>strong{color:var(--warning)}.ui-metric.green>strong{color:var(--accent)}
 .ui-metric[aria-pressed=true]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 .5px var(--accent)}
 .ui-metric.red[aria-pressed=true]{border-color:var(--danger);background:var(--dangersoft)}.ui-metric.amber[aria-pressed=true]{border-color:var(--warning);background:var(--warnsoft)}
@@ -301,13 +329,14 @@ export const kitStyles = String.raw`
 .ui-empty h2{font-size:1.375rem;font-weight:750;letter-spacing:-.02em}.ui-empty p{font-size:.875rem}
 .ui-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--soft);color:var(--accent)}
 .ui-mark .ui-icon{width:24px;height:24px}
+.ui-figure{white-space:nowrap}
 .ui-two{display:grid;gap:1px;min-width:0}.ui-two strong{font-size:.875rem;font-weight:600}.ui-two small{font-size:.7813rem}
-.ui-table{min-width:0;font-size:.8438rem}
+.ui-table{min-width:0;font-size:.8438rem;container:table / inline-size}
 .ui-tr{position:relative;display:grid;grid-template-columns:var(--cols);gap:14px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
 .ui-th{padding-block:10px;background:var(--wash);color:var(--muted);font-size:.75rem;font-weight:700;letter-spacing:.03em}
 .ui-td{min-width:0;overflow-wrap:anywhere}
 .ui-td :is(button,a,select,summary):not(.ui-row-open){position:relative;z-index:1}
-.ui-td button:not(.ui-row-open,.ui-toggle){min-height:38px;font-size:.8125rem}
+.ui-td button:not(.ui-row-open,.ui-toggle){min-height:38px;font-size:.8125rem;overflow-wrap:normal}
 .ui-row-open{display:block;width:100%;min-height:0;padding:0;border:0;background:transparent!important;text-align:left;font-weight:inherit;color:inherit;border-radius:6px}
 .ui-row-open:hover{text-decoration:none}
 /* A pressed transform would shrink the row-wide target to the first cell. */
@@ -334,21 +363,29 @@ export const kitStyles = String.raw`
 .ui-tile[aria-busy=true]{opacity:.6}
 .ui-grip{position:absolute;right:6px;bottom:6px;width:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;background:var(--paper);color:var(--accent);opacity:0;pointer-events:none}
 .ui-grip:focus-visible,.ui-grip[aria-pressed=true]{opacity:1;pointer-events:auto}
+@media(min-width:761px){${tableCards('mid', 640)}${tableCards('fit', 712)}${tableCards('wide', 860)}}
 @media(max-width:760px){
+ .top:has(>.ui-actions>[id^=csv-]:only-child){position:relative}.top:has(>.ui-actions>[id^=csv-]:only-child) h1{padding-inline-end:52px}
+ .top>.ui-actions:has(>[id^=csv-]:only-child){position:absolute;inset:-6px 0 auto auto;width:auto}.top>.ui-actions>[id^=csv-]:only-child{padding-inline:8px}
+ .csv-long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .top>.ui-actions:not(:has(>[id^=csv-]:only-child)){width:100%;margin-left:0}.top>.ui-actions>.ui-seg{width:100%}.top>.ui-actions>.ui-seg button{flex:1;justify-content:center;padding-inline:6px}
+ .ui-card-head:has(>.ui-card-right>.ui-seg)>.ui-card-right{width:100%;margin:0}.ui-card-right>.ui-seg{width:100%}.ui-card-right>.ui-seg button{flex:1;justify-content:center}
  .ui-card{padding:16px}.ui-card.flush>.ui-card-head{padding:14px 16px}
  .ui-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ui-metric{padding:12px}
  .ui-th{display:none}
  .ui-tr{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 16px}
- .ui-td.blank{display:none}.ui-td:first-child{grid-column:1/-1}
+ .ui-td:first-child{grid-column:1/-1}
  .ui-td:not(:first-child){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:right}
+ .ui-tr .ui-td:is(.blank,.none){display:none}
  .ui-td:not(:first-child)[data-label]:before{content:attr(data-label);color:var(--muted);font-size:.7813rem;text-align:left;flex:none}
  .ui-td>.ui-two{justify-items:end}.ui-td:first-child .ui-two{justify-items:start}
  .ui-board{grid-auto-columns:minmax(280px,86%);scroll-snap-type:x proximity}.ui-lane{scroll-snap-align:start}
  .ui-seg button{min-height:44px}
 }
 @media(pointer:coarse){
+ .ui-grip{min-width:var(--hit);min-height:var(--hit)}
  .ui-seg button,.ui-td button:not(.ui-row-open,.ui-toggle){min-height:var(--hit)}
- .ui-menu>summary{width:var(--hit);height:var(--hit)}
+ .ui-menu>summary{width:var(--hit);height:var(--hit)}.ui-card-right a{min-height:var(--hit)}
 }
 @media(forced-colors:active){
  .ui-toggle:before,.ui-bar{border:1px solid ButtonText;box-sizing:border-box}

@@ -36,14 +36,7 @@ function createAction(view) {
   const [label,action]=actions[view]
   return button('+ '+label,action,'primary')
 }
-function due(task) {
-  if(!task.due_at&&!task.due_date)return ''
-  const format={day:'numeric',month:'short',timeZone:vnZone}
-  if(task.due_at){format.hour='2-digit';format.minute='2-digit'}else format.timeZone='UTC'
-  const date=new Date(task.due_at||task.due_date+'T00:00:00Z')
-  if(date.getUTCFullYear()!==new Date().getUTCFullYear())format.year='numeric'
-  return date.toLocaleString(vi?'vi-VN':'en-GB',format)
-}
+const due=task=>dateText(task.due_at||task.due_date,{time:!!task.due_at})
 function dirFilters(placeholder,options,draw,settings=false) {
   const query=settings?'feature':'q',filter=settings?'state':'filter'
   const search=node('input')
@@ -95,16 +88,19 @@ async function change(control,tool,args,key=crypto.randomUUID()){
   try {
     await call(tool,{...args,idempotency_key:key})
     const restore=focused&&control.id&&document.activeElement===document.body
+    notice(tool==='tasks_complete'?t('Đã hoàn tất công việc.','Task completed.'):t('Đã lưu.','Saved.'),'success')
     if(await refresh()===false)return
     if(restore&&location.hash===hash&&document.activeElement===document.body){
       const target=byId(control.id)||(tool==='features_set'&&byId('feature-search'))||
         (tool==='tasks_complete'&&(byId('task-line-'+args.task_ref)||byId('search')))
       if(target)target.focus({preventScroll:true})
     }
-    notice(tool==='tasks_complete'?t('Đã hoàn tất công việc.','Task completed.'):t('Đã lưu.','Saved.'),'success')
   }catch(error){
     if(error.code==='VERSION_CONFLICT')await refresh()
     notice(error.message,'error')
-  }finally{control.disabled=false;control.removeAttribute('aria-busy')}
+  }finally{
+    control.disabled=false;control.removeAttribute('aria-busy')
+    if(focused&&control.isConnected&&document.activeElement===document.body)control.focus({preventScroll:true})
+  }
 }
 `

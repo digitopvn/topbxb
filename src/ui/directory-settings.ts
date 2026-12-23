@@ -74,7 +74,7 @@ function setWeekend(){
     field('date',t('Ngày','Date'),'date'),
     field('enabled',t('Nhắc việc trong ngày này','Reminders on this day'),[['1',t('Bật nhắc','Turn on')],['0',t('Bỏ ngày này','Remove this day')]],'1')
   ],async (v,write)=>{
-    if(![0,6].includes(new Date(v.date+'T00:00:00Z').getUTCDay()))throw Error(t('Chọn thứ Bảy hoặc Chủ nhật.','Choose a Saturday or Sunday.'))
+    if(![0,6].includes(new Date(v.date+'T00:00:00Z').getUTCDay()))throw fieldError('date',t('Chọn thứ Bảy hoặc Chủ nhật.','Choose a Saturday or Sunday.'))
     const on=v.enabled==='1'
     await write('schedules_workday',{project_ref:v.project_ref,date:v.date,enabled:on})
     return {summary:(on?t('Đã bật nhắc việc ngày ','Reminders are on for '):t('Đã bỏ nhắc việc ngày ','Reminders are off for '))+bDate(v.date)+'.'}

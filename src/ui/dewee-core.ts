@@ -246,7 +246,7 @@ function dwPlan(intent,d){
 }
 const dwZoneDay=(at,zone)=>new Date(at).toLocaleDateString('sv-SE',{timeZone:zone})
 const dwZoneTime=(at,zone)=>new Date(at).toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'})
-const dwWhen=(date,time)=>date?new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'numeric',year:'numeric'}).format(new Date(date))+(time?' · '+time:''):t('Chưa có hạn','No due date')
+const dwWhen=(date,time)=>date?dateText(date,{weekday:true})+(time?' · '+time:''):t('Chưa có hạn','No due date')
 const dwDue=row=>row.due_at?dwWhen(dwZoneDay(row.due_at,row.timezone),dwZoneTime(row.due_at,row.timezone)):dwWhen(row.due_date)
 // The instant of a wall-clock time in another zone. The second pass settles a daylight saving change.
 function dwInstant(date,time,zone){

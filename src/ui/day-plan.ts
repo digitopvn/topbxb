@@ -12,8 +12,7 @@ function dueToday(row){
 const dayShift=(key,n)=>new Date(Date.parse(key)+n*86400000).toISOString().slice(0,10)
 const dayMonday=(key=bDay())=>dayShift(key,-((new Date(key).getUTCDay()+6)%7))
 const dayClock=stamp=>bStamp(stamp).slice(11)
-const dayName=key=>new Intl.DateTimeFormat(vi?'vi-VN':'en-GB',{weekday:'short',day:'numeric',month:'numeric',
-  ...(key.slice(0,4)===bDay().slice(0,4)?{}:{year:'numeric'}),timeZone:'UTC'}).format(new Date(key)).replace('Thứ ','Th ')
+const dayName=key=>dateText(key,{weekday:true})
 const dayValid=key=>/^20\d\d-\d\d-\d\d$/.test(key||'')&&Number.isFinite(Date.parse(key))&&new Date(key).toISOString().slice(0,10)===key
 // The deadline as people say it: a clock today, days late once missed, otherwise the date.
 function dayWhen(task){
@@ -36,10 +35,22 @@ function dayProgress(ref){
 }
 // One request per refresh and per source. A failed source is retried on the next draw.
 let dayCache={stamp:-1}
-function dayLoad(name,args){
+function loadOnce(key,run){
   if(dayCache.stamp!==revision)dayCache={stamp:revision}
   const cache=dayCache
-  return cache[name]??=call(name,args).catch(e=>{delete cache[name];throw e})
+  return cache[key]??=run().catch(e=>{delete cache[key];throw e})
+}
+const dayLoad=(name,args)=>loadOnce(name,()=>call(name,args))
+const dayCalendar=()=>dayLoad('calendar_list',{from:bDay(),days:1,limit:100})
+const dayHandoffs=()=>dayLoad('tasks_handoff',{limit:20})
+const dayFollowups=()=>dayLoad('account_followups',{limit:20})
+const dayMay=queue=>dayQueueRoutes().some(([key])=>key===queue)
+// What the open page shows beside its lists, requested together with them.
+function pageExtras(){
+  const p=params()
+  if(page()==='customers'&&![...p.keys()].some(key=>['customer','archived'].includes(key)))return custExtras()
+  if(page()!=='work'||p.has('queue')||p.has('view')||!enabled('projects')||!enabled('tasks'))return []
+  return [enabled('calendar')&&dayCalendar(),dayMay('handoffs')&&dayHandoffs(),dayMay('clients')&&dayFollowups()].filter(Boolean)
 }
 function dayFailed(card,error,retry){
   card.append(group('day-failed',node('p',error.message),retry&&button(t('Thử lại','Retry'),retry)))
@@ -54,8 +65,9 @@ function dayGreeting(){
 function daySentence(callbacks){
   const strong=(text,tone='')=>node('b',text,tone),parts=[]
   const count=(n,one,many)=>n+' '+(n===1?one:many)
-  const today=tasks.filter(r=>r.open&&dueToday(r)).length,stuck=tasks.filter(r=>r.status==='blocked').length
-  const late=tasks.filter(r=>r.overdue&&!dueToday(r)).length
+  // Late work counts once, the same way the list below groups it.
+  const today=tasks.filter(r=>r.open&&!r.overdue&&dueToday(r)).length,stuck=tasks.filter(r=>r.status==='blocked').length
+  const late=tasks.filter(r=>r.overdue).length
   if(today)parts.push([strong(t(today+' việc đến hạn',count(today,'task due','tasks due')))])
   if(late)parts.push([strong(t(late+' việc quá hạn',count(late,'overdue task','overdue tasks')))])
   if(stuck)parts.push([strong(t(stuck+' việc bị kẹt',count(stuck,'blocked task','blocked tasks')),'red')])
@@ -141,7 +153,7 @@ function dayAgenda(){
   const load=()=>{
     list.replaceChildren(node('li',t('Đang tải lịch…','Loading schedule…'),'day-slot-none'))
     card.querySelector('.day-failed')?.remove()
-    dayLoad('calendar_list',{from:today,days:1,limit:100}).then(data=>{
+    dayCalendar().then(data=>{
       const clock=dayClock(Date.now())
       draw([...timed(),...data.items.filter(r=>r.kind==='meeting').map(r=>{
         const start=r.day<today?'00:00':dayClock(r.starts_at),end=r.last>today?'24:00':dayClock(r.ends_at)
@@ -181,7 +193,7 @@ function dayAttention(){
     }))
   }
   draw()
-  if(dayQueueRoutes().some(([key])=>key==='handoffs'))dayLoad('tasks_handoff',{limit:20}).then(data=>{
+  if(dayMay('handoffs'))dayHandoffs().then(data=>{
     const shown=new Set(known.map(k=>k.task.ref))
     draw(data.items.filter(r=>r.stage==='received'&&!shown.has(r.ref)).map(r=>({kind:'handoff',
       task:tasks.find(x=>x.ref===r.ref)||r,text:r.next_step})))
@@ -202,12 +214,12 @@ function dayProjects(){
     }))
 }
 function dayCallbacks(onCount){
-  if(!dayQueueRoutes().some(([key])=>key==='clients'))return null
+  if(!dayMay('clients'))return null
   const body=group('day-callers'),all=link(t('Xem tất cả','View all'),'#work?queue=clients')
   const card=uiCard(t('Khách hàng chờ gọi lại','Customers to call back'),{right:all},body)
   const load=()=>{
     body.replaceChildren(node('small',t('Đang tải…','Loading…')))
-    dayLoad('account_followups',{limit:20}).then(data=>{
+    dayFollowups().then(data=>{
       const due=data.items.filter(r=>r.signals.some(s=>s==='overdue'||s==='today'))
       onCount(due.length&&due.length+(data.next_cursor&&due.length===data.items.length?'+':''))
       body.replaceChildren(...due.slice(0,3).map(r=>{

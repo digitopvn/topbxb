@@ -108,11 +108,12 @@ function editTask(task,draft={}) {
 // The form shows a date and an optional time. The service stores one or the other.
 function taskValues(task,values){
   const {due_date,due_time,collaborators,...rest}=values
+  if(due_date&&rest.start_on>due_date)throw fieldError('due_date',t('Hạn chót phải từ ngày bắt đầu trở đi.','Choose a due date on or after the start.'))
   if(due_date&&due_time){
     const kept=task.due_at&&bStamp(task.due_at)===due_date+'T'+due_time
     rest.due_at=kept?task.due_at:bIso(due_date+'T'+due_time)
   }else if(due_date)rest.due_date=due_date
-  else if(due_time)throw Error(t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
+  else if(due_time)throw fieldError('due_date',t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
   // Done already means 100%.
   if(rest.status==='done')delete rest.progress
   const before=editor.elements.namedItem('collaborators')?.dataset.before
@@ -249,7 +250,7 @@ function taskSubtasks(task,detail){
         const row=await call('tasks_create',{title,project_ref:task.project_ref,parent_ref:task.ref,idempotency_key:key??=crypto.randomUUID()})
         await refresh()
         rows.push({ref:row.ref,title:row.title,status:row.status});list.append(line(rows.at(-1)));input.value='';key=null;tally()
-      }catch(e){status.textContent=e.message}
+      }catch(e){explain(status,e)}
       finally{add.disabled=false;input.focus()}
     }
     root.append(group('task-add',input,add))
@@ -293,8 +294,9 @@ function archiveTask(task){
       const result=await write('tasks_archive',{task_ref:task.ref,expected_version:task.version}),key=crypto.randomUUID()
       const undo=button(t('Hoàn tác','Undo'),async()=>{
         undo.disabled=true
-        try{await call('tasks_restore',{task_ref:task.ref,expected_version:result.version,idempotency_key:key});await refresh();notice(t('Đã khôi phục công việc.','Task restored.'),'success')}
-        catch(e){notice(e.message,'error')}
+        try{await call('tasks_restore',{task_ref:task.ref,expected_version:result.version,idempotency_key:key});notice(t('Đã khôi phục công việc.','Task restored.'),'success');await refresh()}
+        catch(e){undoFailed(undo,e)}
+        dayFocus(task.ref)
       })
       return {summary:t('Đã lưu trữ “','Archived “')+task.title+'”',noticeAction:undo}
     },t('Lưu trữ','Archive'))

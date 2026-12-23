@@ -81,12 +81,16 @@ function briefEdit(r){
   {side:true,hint:t('Người xem dự án có thể đọc nội dung. TOPBXB không tự đăng bài.','People with project access can read this. TOPBXB does not publish.')})
 }
 const briefFeedback=r=>r?.feedback&&uiNote('amber',t('Góp ý cần sửa','Requested changes'),r.feedback)
+// Feedback being written outlives a reload of the page's data, with the key of a request that may have landed.
+const briefNotes=new Map()
 function briefDetail(r,guide){
+  // The plan moved on after this feedback was sent, so it arrived even if the answer was lost.
+  if((briefNotes.get(r.ref)?.version??r.version)!==r.version)briefNotes.delete(r.ref)
   const write=opsWrites(),owns=r.mine||r.created_by_me,blocked=guide?.action==='blocked',reviews=write&&guide?.action==='review'
   const provider=briefChannels.find(x=>x[0]===r.provider)?.[1]
   const planned=r.scheduled_at?opsDay(r.scheduled_at)+' · '+opsTime(r.scheduled_at):t('Chưa đặt','Not set')
   // The shared link names one version. After a decision keep the plan selected without that version.
-  const keep=result=>{for(const key of ['review','plan','version'])setFilter(key,'');setFilter('brief',r.ref);return result}
+  const keep=result=>{briefNotes.delete(r.ref);for(const key of ['review','plan','version'])setFilter(key,'');setFilter('brief',r.ref);return result}
   const actions={submit:t('Gửi duyệt','Submit for review'),approve:t('Duyệt bản ','Approve version ')+r.version,claim:t('Nhận bàn giao','Claim'),record:t('Ghi biên nhận','Record receipt'),cancel:t('Hủy kế hoạch','Cancel plan')}
   const step=(action,cls='',symbol)=>{const control=button(actions[action],()=>openForm(actions[action],[
     opsFacts([[t('Bài','Post'),r.title],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned]]),
@@ -108,21 +112,28 @@ function briefDetail(r,guide){
   const problem=node('p',null,'red');problem.setAttribute('role','alert')
   let decision=null
   if(reviews){
-    const feedback=bText('feedback',t('Góp ý khi trả lại','Feedback when returning'),'',false),area=feedback.lastChild,count=node('small',null,'brief-count')
+    const draft=briefNotes.get(r.ref)||{text:''},feedback=bText('feedback',t('Góp ý khi trả lại','Feedback when returning'),draft.text,false),area=feedback.lastChild,count=node('small',null,'brief-count')
     const send=opsId('brief-act:return:'+r.ref,button(t('Trả lại để sửa','Return for edits'),async()=>{
       const text=area.value.trim(),args={brief_ref:r.ref,expected_version:r.version,action:'return',...(text?{feedback:text}:{})}
       // The same request keeps its key, so a retry after a lost response cannot return the plan twice.
       const signature=JSON.stringify(args)
-      if(send.dataset.for!==signature){send.dataset.for=signature;send.dataset.key=crypto.randomUUID()}
+      if(draft.signature!==signature){draft.signature=signature;draft.key=crypto.randomUUID()}
+      draft.version=r.version
       send.disabled=area.readOnly=true;send.ariaBusy='true';problem.textContent=''
       try{
-        await call('briefs_advance',{...args,idempotency_key:send.dataset.key})
-        keep();await refresh();notice(t('Đã trả lại để sửa.','Returned for edits.'),'success')
-      }catch(err){problem.textContent=err.message}
-      finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
+        await call('briefs_advance',{...args,idempotency_key:draft.key})
+        keep();notice(t('Đã trả lại để sửa.','Returned for edits.'),'success');await refresh()
+      }catch(err){
+        // A clear refusal means nothing was sent, so the text stays for the next version.
+        if(err.code)draft.version=undefined
+        if(err.code==='VERSION_CONFLICT'){
+          await refresh()
+          notice(t('Bài này vừa có bản mới. Góp ý của bạn vẫn còn, hãy xem lại rồi gửi.','This post just changed. Your feedback is still here, so review it and send it again.'),'error')
+        }else explain(problem,err)
+      }finally{send.disabled=area.readOnly=false;send.removeAttribute('aria-busy')}
     }))
     opsIcon('swap',send);area.id='brief-feedback';area.maxLength=1000;area.placeholder=t('Bạn muốn sửa điều gì?','What should change?')
-    area.oninput=()=>{count.textContent=area.value.length+t(' / 1.000',' / 1,000')};area.oninput()
+    area.oninput=()=>{draft.text=area.value;briefNotes.set(r.ref,draft);count.textContent=area.value.length+t(' / 1.000',' / 1,000')};area.oninput()
     decision=group('brief-decide',feedback,group('spread',node('small',t('Chỉ người soạn, người chịu trách nhiệm và quản lý dự án thấy góp ý này.','Only the author, the responsible person and project managers can see this.')),count),problem,
       group('ui-actions',step('approve','primary','check'),send,step('cancel','quiet')))
   }

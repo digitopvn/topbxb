@@ -5,14 +5,16 @@ import { authRoutes } from './auth/index.js'
 import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
 import { visibleWorkRevision } from './work/access.js'
-import { available, definition, invoke, problem } from './catalog.js'
+import { available, definition, failure, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
 import { reminderMcp } from './automation/reminder-mcp.js'
-import { workspace } from './ui/index.js'
+import { assetFile, workspace, type Start } from './ui/index.js'
+import { missing } from './auth/views.js'
+import { iconFile, manifest } from './ui/brand.js'
 import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
 
-type Context = { Bindings: Env; Variables: { actor: Actor; trace: string } }
+type Context = { Bindings: Env; Variables: { actor: Actor; trace: string; fixed?: boolean } }
 export const app = new Hono<Context>()
 app.use('*', async (c, next) => {
   const trace = crypto.randomUUID(),
@@ -21,8 +23,8 @@ app.use('*', async (c, next) => {
   await next()
   c.header('X-Trace-Id', trace)
   c.header('Server-Timing', 'app;dur=' + (Date.now() - start))
-  const font = c.req.path.startsWith('/fonts/') && c.res.ok
-  c.header('Cache-Control', font ? 'public, max-age=31536000, immutable' : 'private, no-store')
+  const fixed = c.res.ok && c.get('fixed')
+  c.header('Cache-Control', fixed ? 'public, max-age=31536000, immutable' : 'private, no-store')
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'strict-origin')
   c.header('X-Frame-Options', 'DENY')
@@ -35,12 +37,28 @@ app.use('*', async (c, next) => {
       : path.split('/').slice(0, 2).join('/').slice(0, 36)
   console.info(JSON.stringify({ trace, route, status: c.res.status, ms: Date.now() - start }))
 })
+// People get a page with a way back. Agents and scripts get the same error shape as every tool.
+app.notFound((c) => {
+  const forAgents = /^\/(v1|mcp|api|\.well-known)(\/|$)/.test(c.req.path)
+  if (!forAgents && c.req.method === 'GET' && c.req.header('accept')?.includes('text/html'))
+    return missing(c as never)
+  return c.json(
+    {
+      error: {
+        code: 'NOT_FOUND',
+        message: 'No such address. Read /llms.txt for the entry points, or call GET /v1/tools for the catalog.',
+      },
+      trace_id: c.get('trace'),
+    },
+    404,
+  )
+})
 app.onError((e, c) => {
   const err = problem(e)
   if (err.status >= 500)
     console.error(JSON.stringify({ trace: c.get('trace'), type: e.name, code: err.code }))
   return c.json(
-    { error: { code: err.code, message: err.message, details: err.details }, trace_id: c.get('trace') },
+    { error: failure(err), trace_id: c.get('trace') },
     err.status as 400,
   )
 })
@@ -54,25 +72,53 @@ app.get('/robots.txt', (c) =>
 )
 app.get('/llms.txt', (c) => {
   const base = new URL(c.env.PUBLIC_URL).origin
+  const docs = 'https://github.com/digitopvn/topbxb/blob/main/docs/specs/'
   return c.text(
     [
       '# TOPBXB',
       '',
-      '> Private team workspace. Authenticate individually before reading or changing organization data.',
+      '> Private workspace for one team’s tasks, customers, calendar, sales, internal finance and private reminders. Authenticate individually before reading or changing organization data. Nothing about an organization is public.',
       '',
-      '## Getting started',
-      '- [Agent guide](' + base + '/skills/topbxb/SKILL.md)',
-      '- [MCP resource metadata](' + base + '/.well-known/oauth-protected-resource/mcp)',
-      '- [Client setup](https://github.com/digitopvn/topbxb/blob/main/docs/specs/agents.md)',
+      'Use ' + base + '/mcp with Streamable HTTP and personal OAuth. Call whoami and guide_find after login. Every error names its code and usually a next_step. Vietnamese and English are supported through Accept-Language.',
       '',
-      'Use ' + base + '/mcp with Streamable HTTP. Call whoami and guide_find after login.',
+      '## Connect',
+      '- [MCP resource metadata](' + base + '/.well-known/oauth-protected-resource/mcp): where OAuth starts',
+      '- [Client setup](' + docs + 'agents.md): connect one person to one organization',
+      '- [Sign-in and permissions](' + docs + 'auth.md): grants, scopes and how to disconnect',
+      '',
+      '## Work',
+      '- [Agent guide](' + base + '/skills/topbxb/SKILL.md): the first call for each request, safe writes and reminders',
+      '- [Automation](' + docs + 'automation.md): reminders, CSV files and events',
+      '',
+      '## For people',
+      '- [Open the workspace](' + base + '/app): sign in with the invited email',
     ].join('\n'),
   )
 })
 app.get('/skills/topbxb/SKILL.md', (c) => c.text(skill))
 app.get('/fonts/:version/:file', (c) => {
   const file = fontFile(c.req.param('version'), c.req.param('file'))
-  return file ? c.body(file, 200, { 'Content-Type': 'font/woff2' }) : c.notFound()
+  if (!file) return c.notFound()
+  c.set('fixed', true)
+  return c.body(file, 200, { 'Content-Type': 'font/woff2' })
+})
+app.get('/icons/:version/:name', (c) => {
+  const file = iconFile(c.req.param('version'), c.req.param('name'))
+  if (!file) return c.notFound()
+  c.set('fixed', true)
+  return c.body(file.body, 200, { 'Content-Type': file.type })
+})
+app.get('/app.webmanifest', (c) =>
+  c.body(JSON.stringify(manifest(c.req.query('lang') !== 'en')), 200, {
+    'Content-Type': 'application/manifest+json',
+  }),
+)
+app.get('/assets/:version/:name', (c) => {
+  const file = assetFile(c.req.param('version'), c.req.param('name'))
+  if (!file) return c.notFound()
+  // An older page can ask during a rollout. It gets the current file without a long cache.
+  c.set('fixed', file.fixed)
+  return c.body(file.body, 200, { 'Content-Type': file.type })
 })
 app.route('/', authRoutes)
 for (const path of ['/v1/*', '/mcp', '/app'])
@@ -100,7 +146,10 @@ for (const path of ['/v1/*', '/mcp', '/app'])
           audience +
           '"',
       )
-      return c.json({ error: { code: 'SIGN_IN_REQUIRED', message: 'Sign in to TOPBXB.' } }, 401)
+      return c.json(
+        { error: failure(new AppError('SIGN_IN_REQUIRED', 'Sign in to TOPBXB.', 401)), trace_id: c.get('trace') },
+        401,
+      )
     }
     if (
       !interactive &&
@@ -198,7 +247,14 @@ app.route('/v1', automationRoutes)
 app.get('/app', async (c) => {
   const actor = c.get('actor')
   const workspaceId = await digest(actor.orgId + '/' + actor.userId)
+  // Without this answer the page still loads and asks for it.
+  const start = await Promise.all([
+    invoke(c.env, actor, 'whoami', {}),
+    invoke(c.env, actor, 'features_list', {}),
+  ])
+    .then(([person, flags]) => ({ person, flags }) as Start)
+    .catch(() => null)
   return c.html(
-    workspace(actor.locale).replace('<head>', '<head><meta name="workspace" content="' + workspaceId + '">'),
+    workspace(actor.locale, start).replace('<head>', '<head><meta name="workspace" content="' + workspaceId + '">'),
   )
 })

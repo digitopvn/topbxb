@@ -45,8 +45,9 @@ function field(name,label,type='text',value='',required=true) {
 }
 // side: a right-hand panel that keeps the page in view. extra: secondary actions at the start of the footer.
 // dirty: treat prefilled values, or a read-only copy of a draft, as unsaved.
+// formTried: a save was sent, so the form stays open until it succeeds.
 // formLeave: set after openForm when leaving must do something other than close, such as return to a draft.
-let formClean='',formHeld=false,formArmed=false,formLeave=null
+let formClean='',formHeld=false,formArmed=false,formTried=false,formLeave=null
 const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
 const formChanged=()=>formHeld||!save.hidden&&formClean!==formState()
 function closeForm() {
@@ -57,6 +58,51 @@ function closeForm() {
   byId('problem').textContent=t('Bạn có thay đổi chưa lưu. Bấm lần nữa để bỏ.','You have unsaved changes. Press again to discard them.')
   cancel.textContent=t('Bỏ thay đổi','Discard')
   cancel.focus()
+}
+// Every problem sits beside its field in the reader's language. The first one takes focus.
+function fieldProblem(control){
+  const state=control.validity
+  if(state.valueMissing)return control.type==='checkbox'?t('Đánh dấu ô này để tiếp tục.','Tick this box to continue.'):control.tagName==='SELECT'?t('Hãy chọn một mục.','Choose an option.'):t('Hãy điền mục này.','Fill in this field.')
+  if(state.typeMismatch)return control.type==='email'?t('Email chưa đúng, ví dụ ten@congty.vn.','Use an email address such as name@company.com.'):t('Đường dẫn cần bắt đầu bằng https://.','Start the link with https://.')
+  if(state.rangeUnderflow)return t('Giá trị nhỏ nhất là ','The lowest value is ')+control.min+'.'
+  if(state.rangeOverflow)return t('Giá trị lớn nhất là ','The highest value is ')+control.max+'.'
+  if(state.badInput)return t('Giá trị này chưa đầy đủ.','This value is incomplete.')
+  if(state.stepMismatch)return t('Hãy nhập số nguyên.','Use a whole number.')
+  return control.validationMessage
+}
+// The control stays the last part of its label, because the forms find it there.
+const fieldNotes=new WeakMap()
+function markField(control,message){
+  const old=fieldNotes.get(control),help=(control.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==old?.id)
+  old?.remove();fieldNotes.delete(control)
+  if(message){
+    const note=node('small',message,'field-problem'),home=control.closest('label,.form-field')
+    note.id='problem-'+crypto.randomUUID();fieldNotes.set(control,note);help.push(note.id)
+    if(home&&control.type==='checkbox')home.append(note);else if(home)control.before(note);else control.after(note)
+    control.setAttribute('aria-invalid','true')
+  }else control.removeAttribute('aria-invalid')
+  if(help.length)control.setAttribute('aria-describedby',help.join(' '));else control.removeAttribute('aria-describedby')
+}
+// A check across two fields names the one to correct.
+const fieldError=(field,message)=>Object.assign(Error(message),{field})
+// Opens what hides a field and moves there. False means the person still cannot see it.
+function reveal(control){
+  for(let box=control.closest('details');box;box=box.parentElement.closest('details'))box.open=true
+  if(!control.getClientRects().length)return false
+  control.focus();control.scrollIntoView({block:'center'})
+  return true
+}
+function formValid(){
+  // Confirmations and receivers may have no name, and they count as much as any other field.
+  const wrong=[...editor.elements].filter(control=>control.willValidate&&!control.validity.valid)
+  byId('problem').textContent=''
+  if(formArmed){formArmed=false;cancel.textContent=t('Hủy','Cancel')}
+  for(const control of editor.elements)if(control.hasAttribute('aria-invalid')&&!wrong.includes(control))markField(control)
+  for(const control of wrong)markField(control,fieldProblem(control))
+  if(!wrong.length)return true
+  // A form never refuses to save without saying why.
+  if(!wrong.some(reveal)){byId('problem').textContent=t('Biểu mẫu còn mục chưa điền. Đóng rồi mở lại để thử lại.','This form has an incomplete field. Close it and open it again.');byId('problem').focus()}
+  return false
 }
 function openForm(title,controls,submit,action=saveText,{side=false,hint='',extra=[],dirty=false}={}) {
   closePanels()
@@ -76,10 +122,9 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
   }
   editor.onsubmit=async e=>{
     e.preventDefault()
-    if(save.disabled||!submit)return
+    if(save.disabled||!submit||!formValid())return
     const values=Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))
-    if(formArmed){formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')}
-    save.disabled=cancel.disabled=true
+    save.disabled=cancel.disabled=formTried=true
     save.setAttribute('aria-busy','true')
     save.textContent=t('Đang lưu…','Saving…')
     try {
@@ -95,8 +140,12 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
         target?.scrollIntoView({block:'nearest'})
       }
     } catch(err) {
-      byId('problem').textContent=err.message
-      byId('problem').focus()
+      const control=err.field&&editor.elements.namedItem(err.field)
+      if(control?.closest&&reveal(control))markField(control,err.message)
+      else{
+        explain(byId('problem'),err)
+        byId('problem').focus()
+      }
     } finally {
       save.removeAttribute('aria-busy')
       save.disabled=cancel.disabled=false
@@ -104,8 +153,13 @@ function openForm(title,controls,submit,action=saveText,{side=false,hint='',extr
     }
   }
   if(!dialog.open)dialog.showModal()
-  fields.scrollTop=0;formArmed=false;formClean=dirty?'':formState();formHeld=dirty&&!submit
-  requestAnimationFrame(()=>fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')?.focus())
+  fields.scrollTop=0;formArmed=formTried=false;formClean=dirty?'':formState();formHeld=dirty&&!submit
+  requestAnimationFrame(()=>{
+    const first=fields.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button')
+    if(first)first.focus()
+    // A step without fields starts at its title, never at the confirm button.
+    else if(!dialog.contains(document.activeElement)){byId('modal-title').tabIndex=-1;byId('modal-title').focus()}
+  })
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeForm()})
 // A browser may skip cancel on a second Escape and close at once, so handle the key as well.
@@ -120,7 +174,9 @@ let formOutside=false
 dialog.addEventListener('pointerdown',e=>{formOutside=e.target===dialog})
 dialog.addEventListener('click',e=>{if(formOutside&&e.target===dialog&&dialog.classList.contains('side'))closeForm()})
 byId('modal-close').onclick=closeForm
-editor.addEventListener('input',()=>{
+editor.noValidate=true
+editor.addEventListener('input',e=>{
+  if(e.target.hasAttribute('aria-invalid')&&e.target.validity.valid)markField(e.target)
   if(!formArmed)return
   formArmed=false;byId('problem').textContent='';cancel.textContent=t('Hủy','Cancel')
 })
@@ -147,15 +203,15 @@ function addMember(team) {
 }
 function invite() {
   const available=Object.entries(roles).filter(([key])=>key!=='owner'&&(key!=='admin'||me.role==='owner'))
-  const role=field('role',t('Vai trò','Role'),available,'member'),help=node('small',teamRoleHelp.member)
-  role.lastChild.onchange=()=>{help.textContent=teamRoleHelp[role.lastChild.value]};role.append(help)
+  const role=field('role',t('Vai trò','Role'),available,'member'),pick=role.lastChild,help=node('small',teamRoleAbout('member'))
+  pick.onchange=()=>{help.textContent=teamRoleAbout(pick.value)};role.append(help)
   openForm(t('Mời thành viên','Invite teammate'),[field('email','Email','email'),role],async values=>{await inviteReview(values);return false},t('Xem trước','Review'))
 }
 // Always show the exact recipient and role before an email is sent.
 async function inviteReview(values) {
   try{
     const preview=await call('members_invite',values)
-    openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role]),node('p',teamRoleHelp[preview.role])],
+    openForm(t('Gửi lời mời?','Send invitation?'),[node('p',preview.recipient+' · '+roles[preview.role]),node('p',teamRoleAbout(preview.role))],
       async(_,write)=>{const done=await write('members_invite',{...values,confirm:true});return done.sent?{summary:t('Đã gửi lời mời tới ','Invitation sent to ')+preview.recipient+'.'}:done},t('Gửi lời mời','Send invitation'))
   }catch(e){if(dialog.open)throw e;notice(e.message,'error')}
 }
@@ -274,7 +330,8 @@ function newTask({title='',project_ref,status}={}) {
     time,
     bText('note',t('Ghi chú','Note'),'',false)
   ],({due_time,...v},write)=>{
-    if(due_time&&!v.due_date)throw Error(t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
+    if(due_time&&!v.due_date)throw fieldError('due_date',t('Chọn ngày cho hạn chót hoặc bỏ giờ.','Choose a due date or clear the time.'))
+    if(v.start_on&&v.due_date&&v.start_on>v.due_date)throw fieldError('due_date',t('Hạn chót phải từ ngày bắt đầu trở đi.','Choose a due date on or after the start.'))
     if(due_time){v.due_at=bIso(v.due_date+'T'+due_time);delete v.due_date}
     return write('tasks_create',{...v,...(status==='in_progress'?{status}:{})})
   },t('Tạo công việc','Create task'),{hint:status?t('Cột ','Column ')+statuses[status]:''})
@@ -292,7 +349,7 @@ function chooseSchedule() {
     field('timezone',t('Múi giờ','Time zone'),zones,s?.timezone||'Asia/Ho_Chi_Minh')
   ],(v,write)=>{
     if(v.quiet_end>=v.quiet_start||v.brief_at<v.quiet_end||v.brief_at>=v.quiet_start)
-      throw Error(t('Bản tin phải nằm ngoài giờ yên lặng, và giờ yên lặng phải kéo qua đêm.','The brief must fall outside quiet hours, and quiet hours must run overnight.'))
+      throw fieldError(v.quiet_end>=v.quiet_start?'quiet_end':'brief_at',t('Bản tin phải nằm ngoài giờ yên lặng, và giờ yên lặng phải kéo qua đêm.','The brief must fall outside quiet hours, and quiet hours must run overnight.'))
     return write('schedules_set',{...v,weekends:v.weekends==='1'})
   },schedule.active?saveText:t('Bật nhắc việc','Enable reminders'),
     {hint:t('Bản tin sáng và nhắc hạn chỉ gửi cho bạn, tại ','The morning brief and deadline reminders are sent only to you, for ')+me.organization+'.'})

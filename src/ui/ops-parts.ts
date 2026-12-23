@@ -3,7 +3,7 @@ export const opsParts = String.raw`
 // Business pages load after the shell restores focus, so they return it themselves.
 let opsLast=null
 document.addEventListener('focusin',e=>{
-  if(e.target.closest('dialog')||!e.target.matches('button,select,input,a,summary'))return
+  if(e.target.closest('dialog')||!e.target.matches('button,select,input,textarea,a,summary'))return
   opsLast=e.target.id?{page:page(),id:e.target.id}:null
 })
 window.addEventListener('hashchange',()=>{if(opsLast&&opsLast.page!==page())opsLast=null})
@@ -28,8 +28,8 @@ const opsId=(id,control)=>{if(control)control.id=id;return control}
 const opsWrites=()=>canEdit&&me.scopes.includes('work:write')
 const opsLocale=vi?'vi-VN':'en-GB'
 const opsFormat=options=>{const format=new Intl.DateTimeFormat(opsLocale,{timeZone:vnZone,...options});return value=>format.format(new Date(value)).replace(/^Th(?:ứ)? /,'T')}
-const opsWeekday=opsFormat({weekday:'short'}),opsShort=opsFormat({day:'numeric',month:'numeric'})
-const opsDay=value=>opsWeekday(value)+', '+opsShort(value)
+const opsWeekday=opsFormat({weekday:'short'}),opsShort=value=>dateText(value)
+const opsDay=value=>dateText(value,{weekday:true})
 const opsTime=value=>bStamp(value).slice(11)
 const opsMonthName=month=>vi?'tháng '+Number(month.slice(5)):opsFormat({month:'long'})(month+'-15')
 const opsMonthYear=month=>opsMonthName(month)+(vi?'/':' ')+month.slice(0,4)

@@ -24,7 +24,13 @@ export async function execute(
       .first<{ digest: string; done: number; entity: string; ref: string; receipt: string | null }>()
   function replay(prior: NonNullable<Awaited<ReturnType<typeof lookup>>>) {
     if (prior.digest !== cmd.hash)
-      throw new AppError('IDEMPOTENCY_CONFLICT', 'Choose a new key for a different operation.', 409)
+      throw new AppError(
+        'IDEMPOTENCY_CONFLICT',
+        a.locale === 'vi'
+          ? 'Khóa này đã ghi nhận một yêu cầu khác. Hãy đọc lại bản ghi đó trước.'
+          : 'This key already recorded a different request. Read that record first.',
+        409,
+      )
     if (!prior.done)
       throw new AppError('DELIVERY_UNKNOWN', 'Invitation recorded. Verify delivery before resending.', 409)
     const ref = prior.ref

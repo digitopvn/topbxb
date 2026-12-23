@@ -12,10 +12,9 @@ function syncProfile(){
   byId('org-mark').replaceChildren(uiAvatar(me.organization,30))
   const org=byId('company').closest('a')
   org.title=t('Đổi công ty','Switch organization')+' · '+me.organization
-  org.setAttribute('aria-label',org.title)
+  uiNamed(org,t('Đổi công ty','Switch organization'))
   byId('account-avatar').replaceChildren(uiAvatar(me.name,32))
   accountButton.disabled=false
-  accountButton.setAttribute('aria-label',t('Tài khoản','Account')+' · '+me.name)
   byId('profile-name').textContent=me.name
   byId('profile-context').textContent=(roles[me.role]||me.role)+' · '+me.organization
   syncAppearance(root.dataset.theme)
@@ -34,12 +33,15 @@ function syncRail(){
 }
 function syncAppearance(value){
   const mode=['dark','light'].includes(value)?value:'system'
+  // The phone's status bar follows the chosen mode, not only the system one.
+  for(const el of document.querySelectorAll('meta[name=theme-color]'))el.content=(mode==='system'?el.media.includes('dark'):mode==='dark')?'#0c1210':'#f3f6f4'
   root.dataset.theme=mode
   byId('account-role').textContent=(vi?'Tiếng Việt':'English')+' · '+modeLabels[mode]
   for(const b of document.querySelectorAll('button[data-mode]')){
     const active=b.dataset.mode===mode
     b.setAttribute('aria-checked',String(active));b.tabIndex=active?0:-1
   }
+  uiNamed(accountButton,t('Tài khoản','Account'))
 }
 function appearanceControls(){
   const selected=root.dataset.theme||'system'
@@ -147,6 +149,7 @@ function start() {
       if(formLeave||formChanged()&&!formArmed){history.pushState(null,'',e.oldURL);closeForm();return}
       dialog.close()
     }
+    if(!me){refresh();return}
     render()
     const control=location.hash===returnControl?.hash&&byId(returnControl.id)
     returnControl=null
@@ -160,6 +163,15 @@ function start() {
   })
   window.addEventListener('pagehide',()=>{revision++;stopWebMCP()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+  // Nothing reloads under someone who is writing. They reload when they finish.
+  window.addEventListener('online',()=>{
+    if(!me)return refresh()
+    if(!stale&&!offline)return
+    const writing=main.querySelector('textarea:focus')
+    if(writing)writing.addEventListener('blur',()=>setTimeout(()=>{if(stale||offline)refresh()},600),{once:true})
+    else refresh()
+  })
+  returnToPlace()
   refresh()
 }
 `

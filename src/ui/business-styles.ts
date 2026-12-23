@@ -1,4 +1,5 @@
 export const businessStyles = String.raw`
+.biz[aria-busy]{opacity:0;pointer-events:none}
 .biz,.b-section,.b-list,.b-detail{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
 .biz .actions,.biz .spread,.b-row,.b-tabs,.b-tools,.b-tail{flex-wrap:wrap}
 .b-tabs,.b-tools,.b-tail,.b-row{display:flex;align-items:center;gap:var(--s2)}
