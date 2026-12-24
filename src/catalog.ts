@@ -231,6 +231,69 @@ export async function invoke(
   if (dry === true) return { valid: true, executed: false }
   return execute(env, a, name, t, input, key ?? idempotency_key, dry === 'receipt')
 }
+// What to do after each refusal, so an agent never guesses, repeats a write blindly or tries another person's access.
+const recovery: Record<string, string> = {
+  SIGN_IN_REQUIRED: 'Complete OAuth as the person making the request, then retry.',
+  FORBIDDEN: 'Call whoami to see the current role and scopes. Tell the person who can help. Do not retry through another account.',
+  // FORBIDDEN that names a field: the requester may act, but the colleague they chose may not.
+  PERSON_REFUSED:
+    'The person named in the message cannot work in this project yet. Ask whether to choose someone else, or let an owner or admin add them with teams_set_member (a viewer needs another role from members_set_role), then retry.',
+  FEATURE_DISABLED: 'An administrator paused this feature. Say so and do not retry. features_list shows what is available.',
+  NOT_FOUND: 'For an unknown tool, refresh the tool list. Otherwise find the record again by name with a read tool. It may be archived or outside this person’s access.',
+  AMBIGUOUS_MATCH: 'Ask the person to choose using the names in details, then retry with that reference.',
+  INVALID_INPUT: 'Correct the fields named in the message or in details against the tool’s input schema, then retry.',
+  INVALID_CURSOR: 'Start again from the first page without a cursor.',
+  VERSION_CONFLICT:
+    'This call changed nothing, but an earlier attempt may have. Read the message first. When it names a rule, such as a closed month or a number already in use, find the existing record or settle the rule with the person. Otherwise read the record again, stop if the change is already there, keep the person’s edits, ask if both changed the same field, then retry with the new expected_version and a new idempotency_key.',
+  STALE_PREVIEW: 'Nothing was applied. Request a fresh preview and confirm it with the person.',
+  IDEMPOTENCY_CONFLICT:
+    'An earlier request with this key was already recorded. Read that record first. Use a new key only if the person wants an additional change.',
+  HANDOFF_REQUIRED: 'Reassign the person’s open work and customers with members_reassign first.',
+  OWNER_REQUIRED: 'Only the organization owner can approve this amount. Tell the person who to ask. Do not split the amount to get past the limit.',
+  PERIOD_LOCKED: 'The approved pay run protects this shift. Ask the person before reopening it with payroll_update.',
+  SHIFT_OVERLAP: 'Read attendance_list for that day and ask which shift is right. Correct the existing shift instead of adding another.',
+  STALE_DRAFT: 'Draft the pay again with payroll_draft, show the new amount, then ask for approval.',
+  DUPLICATE_SOURCE: 'This update is already saved. Read the task to confirm and do not send it again.',
+  DUPLICATE_ROW: 'Remove the repeated row from the file, then request a fresh preview.',
+  SOURCE_CONFLICT: 'This row was imported before with other values. Update the existing record instead of importing it again.',
+  ALREADY_LINKED: 'The link already exists. Nothing else is needed.',
+  ALREADY_EXISTS: 'Use the existing member or invitation from members_find or members_invites.',
+  CUSTOMER_IN_USE: 'This customer has sales or supplier history and must stay. Tell the person and do not archive it. If it is a duplicate, review with them whether the other record can go instead.',
+  DEPENDENCY_CYCLE: 'Read both tasks and ask which one must finish first.',
+  TEAM_ARCHIVED: 'Ask the person, restore the team with teams_restore, then retry.',
+  REVIEW_REQUIRED: 'Give the person the review_url from details in private. Only they can approve in the browser.',
+  CONNECT_REQUIRED: 'Use reminders_connect from the person’s own verified private chat and let them confirm. Use email only if the person asks for it.',
+  BUSY: 'Read calendar_list for that day and offer free times. Do not move the other meeting without asking.',
+  SCHEDULE_INACTIVE: 'Offer to start their reminders with schedules_set, then retry once they agree.',
+  DESTINATION_UNAVAILABLE: 'Read delivery_targets_list and help the person reconnect a private channel. Do not switch to email.',
+  UNLINK_PENDING: 'Delivery has stopped here. Call reminders_unlink again to finish in Dewee.',
+  REMINDER_NOT_CONFIGURED: 'An administrator must finish the reminder setup. Say so and do not retry.',
+  REMINDER_GATEWAY_REFUSED: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  REMINDER_GATEWAY_UNREACHABLE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  REMINDER_INVALID_RESPONSE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
+  EMAIL_UNAVAILABLE: 'An administrator must finish the email setup. Say so and do not retry.',
+  EMAIL_UNDELIVERABLE: 'Check the address with the person before trying another one.',
+  TOTAL_TOO_LARGE: 'Narrow the period or the filters, then read again.',
+  WORKSPACE_CHANGED: 'Another organization is open now. Reload, call whoami and confirm the organization before continuing.',
+  MISSING_CONSENT: 'Ask the person to choose their organization and approve access in their own browser.',
+  AUTH_UNAVAILABLE: 'Sign-in is not configured. Tell an administrator and do not retry.',
+  DELIVERY_UNKNOWN: 'Do not send again. Ask the recipient or check the delivery record first.',
+  INTERNAL_ERROR:
+    'Read the record before retrying a write, then reuse the same idempotency_key. Share trace_id privately with support if it repeats.',
+}
+export const failure = ({ code, message, details }: AppError) => ({
+  code,
+  message,
+  details,
+  ...(code === 'FORBIDDEN' && Array.isArray(details) && details[0]?.field
+    ? { next_step: recovery.PERSON_REFUSED }
+    : nextStep(code)),
+})
+// Every more specific input refusal is corrected the same way.
+function nextStep(code: string) {
+  const step = recovery[code] ?? (code.startsWith('INVALID_') ? recovery.INVALID_INPUT : undefined)
+  return step ? { next_step: step } : {}
+}
 export function problem(err: unknown) {
   return err instanceof AppError
     ? err

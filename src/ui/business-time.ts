@@ -16,7 +16,7 @@ function timeForm(row,{month,manage,selected}){
     row?bText('reason',t('Lý do sửa','Reason for the correction')):bText('note',t('Ghi chú','Note'),'',false),
     row&&node('small',t('Bản sửa quay lại chờ duyệt. Bản cũ vẫn được lưu.','The correction returns for review. The earlier version is kept.'))
   ],(v,w)=>{
-    if(v.start_at>=v.end_at)throw Error(t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
+    if(v.start_at>=v.end_at)throw fieldError('end_at',t('Giờ kết thúc phải sau giờ bắt đầu.','Choose an end time after the start.'))
     return w(row?'attendance_correct':'attendance_record',{...v,start_at:bIso(v.start_at),end_at:bIso(v.end_at),
       ...(row?{attendance_ref:row.ref,expected_version:row.version}:{})})
   },undefined,{side:true,hint:t('Ca làm có thể kết thúc vào ngày hôm sau.','A shift can end the following day.')})
@@ -31,7 +31,7 @@ function timePage(view,tab){
   for(const s of shifts)if(s.status==='approved')payable.set(s.member_ref,s.name)
   for(const s of pending)payable.delete(s.member_ref)
   for(const r of pays)payable.delete(r.member_ref)
-  uiHead(top,{text:manage?t('Giờ làm và lương gộp nội bộ · mỗi người chỉ thấy phiếu lương đã khóa của mình','Hours and internal gross pay · each person sees only their own locked statement'):t('Giờ làm của bạn và phiếu lương đã khóa','Your hours and locked pay statement'),
+  uiHead(top,{text:manage?t('Giờ làm và lương gộp nội bộ. Mỗi người chỉ thấy phiếu đã khóa của mình.','Hours and internal gross pay. Each person sees only their own locked statement.'):t('Giờ làm của bạn và phiếu lương đã khóa','Your hours and locked pay statement'),
     actions:[...(manage&&members.length?opsScope(selected):[]),opsMonth(month)]})
   if(tab==='attendance'&&write)barAction(opsId('new-shift',button(t('+ Ghi ca làm','+ Record shift'),()=>timeForm(null,view),'primary')))
   if(tab==='payroll'&&manage&&payable.size)barAction(opsId('new-pay',button(t('+ Tính lương nháp','+ Draft pay'),()=>payForm(null,month,payable),'primary')))
@@ -71,7 +71,7 @@ function timeShifts(view,write,owner,payOf){
     return group('ui-actions',no,yes,fix(r))
   }
   const table=(title,list,columns,cells,empty,foot)=>uiCard(title,{flush:true},list.length?uiTable(columns,list.map(r=>({cells:cells(r),tone:r.member_ref===me.member_ref&&manage?'own':''})),
-    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(244px,1.5fr)',title.textContent||title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
+    'minmax(112px,.75fr) minmax(150px,1.15fr) minmax(96px,.6fr) minmax(214px,1.5fr)',title.textContent||title):node('p',empty,'ops-pad'),foot&&node('p',foot,'ops-foot'))
   const waiting=rows.filter(r=>r.status==='pending'),done=rows.filter(r=>r.status!=='pending'),name=opsMonthName(month)
   const total=done.filter(r=>r.status==='approved').reduce((n,r)=>n+r.period_minutes,0)
   return [table(opsHome('shift-ok shift-no',t('Ca chờ duyệt · ','Shifts to review · ')+name),waiting,[t('Người','Person'),t('Ca làm','Shift'),t('Trong tháng','In the month'),manage?t('Quyết định','Decision'):t('Trạng thái','Status')],

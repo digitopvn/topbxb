@@ -31,7 +31,7 @@ Use [provider-specific credentials](specs/auth.md) for social sign-in and the [p
 
 ## Versions
 
-[The release workflow](../.github/workflows/release.yml) publishes GitHub Releases and deploys nothing. A push to `dev` publishes a beta when it contains a feature, fix or performance change. A push to `main` publishes the version in `package.json` once. Before merging to `main`, run the full suite locally and set that version in `package.json`, the health response and the MCP server names. Notes come from conventional commit titles, so squash-merge with a clear title. Never put `[skip ci]` in a merge title or body on either branch, because GitHub then skips the release. If that happens, start the workflow by hand. After a stable release, merge `main` back into `dev`. Preview the next release with `node scripts/release.mjs beta`.
+[The release workflow](../.github/workflows/release.yml) publishes GitHub Releases and deploys nothing. A push to `dev` publishes a beta when it contains a feature, fix or performance change. A push to `main` publishes the version in `package.json` once. Before merging to `main`, wait until the latest `dev` release run has succeeded, run the full suite locally and set that version in `package.json`, the health response and the MCP server names. Notes come from conventional commit titles, so squash-merge with a clear title. Never put `[skip ci]` in a merge title or body on either branch, because GitHub then skips the release. If that happens, start the workflow by hand. Move the `CHANGELOG.md` entries under the new version after a stable release. Bring a fix made directly on `main` back into `dev`. Preview the next release with `node scripts/release.mjs beta`.
 
 ## Docker on a VPS
 
@@ -47,7 +47,7 @@ Terminate HTTPS at a reverse proxy for the configured origin. Preserve authoriza
 
 ## Upgrade from 0.1
 
-Apply the additive migrations through [0020](../migrations/0020-reminder-followups.sql) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+Apply every additive [migration](../migrations) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
 
 Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. Pause the scheduler **before** rolling back to any version older than 0.2.2. Older runtimes cannot see a private channel selection and may send an email or use an outdated destination. Keep the destination and private route tables. Reconcile receipts before resuming a compatible release. Leave additive schema in place. Restoring an old database can discard intervening work.
 

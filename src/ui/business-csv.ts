@@ -58,7 +58,8 @@ function csvButton(kind,webStamp){
   if(!admin||!me.scopes.includes('org:admin')||!enabled(leads?'customers':kind)||(leads&&!enabled('crm'))||(!canImport&&!canExport))return null
   const title=leads?t('Khách tiềm năng','Leads'):labels[kind]
   const label=canImport&&canExport?t('Nhập / xuất CSV','Import / export CSV'):canImport?labels.imports:labels.exports
-  const opener=button(label,openCsv);opener.id='csv-'+kind
+  const short=label.endsWith(' CSV'),opener=button('',openCsv)
+  opener.append(...(short?[node('span',label.slice(0,-3),'csv-long'),'CSV']:[label]));opener.id='csv-'+kind
   return opener
 
   function openCsv(){
@@ -92,7 +93,9 @@ function csvButton(kind,webStamp){
       const held=[...panel.querySelectorAll('button,input,select')].filter(el=>!el.disabled)
       held.forEach(el=>el.disabled=true)
       try{await work()}catch(e){
-        problem.append(uiNote('red','',e instanceof TypeError?t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.'):errors[e.code]||e.message))
+        const why=node('span')
+        explain(why,e instanceof TypeError?Error(t('Mất kết nối. Kiểm tra mạng rồi thử lại.','Connection lost. Check your network and try again.')):errors[e.code]?Error(errors[e.code]):e)
+        problem.append(uiNote('red','',why))
       }finally{panel.ariaBusy='false';progress.textContent='';held.forEach(el=>el.disabled=false)}
     }
     function download(blob,name){
@@ -153,7 +156,7 @@ function csvButton(kind,webStamp){
     // Step 2
     function match(){
       release()
-      const needs=csvNeeds[kind],sample=i=>i<0?'':state.rows.map(r=>r[i]).find(Boolean)||''
+      const needs=csvNeeds[kind],sample=i=>i<0?'—':state.rows.map(r=>r[i]).find(Boolean)||'—'
       const next=button(t('Xem trước ','Preview ')+state.rows.length+t(' dòng',state.rows.length===1?' row':' rows'),()=>preview(),'primary')
       const unused=node('small'),options=[['-1',t('Không dùng','Not used')],...state.header.map((h,i)=>[String(i),h||t('Cột ','Column ')+(i+1)])]
       const sync=()=>{

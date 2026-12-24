@@ -24,10 +24,10 @@ async function salesRecords(root,top){
   root.prepend(group('sl-nav',strip,tools));slShowTab(strip)
   uiHead(top,{title:tab==='forecast'?t('Dự báo tháng ','Outlook for ')+Number(month.slice(5))+(vi?'':'/'+month.slice(0,4)):undefined,
     text:tab==='forecast'?t('Dựa trên cùng dữ liệu bạn được xem trong Bán hàng. Chỉ đọc, không ghi hay gửi gì.','Uses the same records you can see in Sales. Read only. Nothing is written or sent.')
-      :t('Ghi lại quyết định và chữ ký đã có. Không tự gửi báo giá, không xuất hóa đơn, không chuyển tiền.','Record decisions and signatures you already have. No quotes are sent, no invoices issued, no money moved.')})
+      :t('Ghi lại quyết định đã có. Không tự gửi báo giá, xuất hóa đơn hay chuyển tiền.','Record decisions you already have. No quotes are sent, invoices issued or money moved.')})
   if(tab!=='catalog'&&!enabled('customers'))return root.append(uiEmpty('customers',t('Bật Khách hàng để tiếp tục','Enable Customers to continue'),'',admin&&link(t('Cài đặt','Settings'),'#settings')))
   if(tab!=='catalog'&&!clients.length)return root.append(uiEmpty('customers',t('Thêm khách hàng để bắt đầu','Add a customer to begin'),
-    admin?'':t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary')))
+    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary'),helpLink()))
   const [totals,forecast]=await Promise.all([call('sales_summary',{limit:100,customer_ref:selected?.ref}),
     tab==='deals'&&enabled('insights')?call('sales_forecast',{customer_ref:selected?.ref}).catch(()=>null):null])
   // Every page is loaded before anything is counted. The price list and vouchers are not tied to a customer.
@@ -186,7 +186,7 @@ async function salesRecords(root,top){
     const spec={
       name:[t('Tên','Name'),'minmax(0,2fr)',r=>uiTwo(r.name,r.customer||'')],
       from:[t('Từ','From'),'minmax(0,1.2fr)',r=>all.find(x=>x.ref===r.parent_ref)?.name],
-      amount:[t('Giá trị','Amount'),'minmax(0,1.1fr)',r=>r.amount_vnd!=null&&node('strong',cash(r.amount_vnd))],
+      amount:[t('Giá trị','Amount'),'minmax(0,1.25fr)',r=>r.amount_vnd!=null&&node('strong',cash(r.amount_vnd))],
       close:[t('Dự kiến chốt','Expected close'),'minmax(0,1.2fr)',closing],
       renewal:[t('Gia hạn','Renewal'),'minmax(0,.9fr)',r=>slDate(r.renewal_on,true)],
       expires:[t('Hết hạn','Expires'),'minmax(0,.9fr)',r=>slDate(r.expires_on,true)],
@@ -233,10 +233,10 @@ async function salesRecords(root,top){
     root.append(uiMetrics(
       uiMetric(t('Đang theo đuổi','Open pipeline'),slShort(totals.pipeline_vnd),t(totals.counts.open_deals+' cơ hội mở · ước tính',totals.counts.open_deals+' open deals · estimate')),
       uiMetric(t('Dự kiến chốt tháng này','Due to close this month'),due.length,[overdue&&t(overdue+' quá ngày dự kiến',overdue+' past date'),undated&&t(undated+' chưa có ngày',undated+' without a date')].filter(Boolean).join(' · ')||t('Mọi cơ hội đã có ngày','Every deal has a date'),{tone:overdue||undated?'amber':''}),
-      forecast?uiMetric(t('Đã giao tháng ','Delivered in month ')+Number(month.slice(5)),slShort(forecast.revenue.actual_to_date_vnd),t('đơn đã giao trừ hoàn tiền','fulfilled orders less refunds'),{tone:'green'})
-        :uiMetric(t('Doanh thu đã giao','Fulfilled revenue'),slShort(totals.revenue_vnd),t('tất cả đơn đang ở trạng thái đã giao','all orders currently fulfilled'),{tone:'green'}),
+      forecast?uiMetric(t('Đã giao tháng ','Delivered in month ')+Number(month.slice(5)),slShort(forecast.revenue.actual_to_date_vnd),t('Đơn đã giao, trừ hoàn tiền','Fulfilled orders less refunds'),{tone:'green'})
+        :uiMetric(t('Doanh thu đã giao','Fulfilled revenue'),slShort(totals.revenue_vnd),t('Mọi đơn đang ở trạng thái đã giao','All orders currently fulfilled'),{tone:'green'}),
       uiMetric(t('Hỗ trợ đang mở','Open tickets'),totals.counts.open_tickets,stale?t(stale+' chưa ai nhận quá 2 ngày',stale+' not started for over 2 days'):totals.average_rating!=null?t('Hài lòng ','Satisfaction ')+totals.average_rating.toFixed(1)+'/5':'',{tone:stale?'amber':''})))
-    if(!deals.length)root.append(uiEmpty('sales',t('Chưa có cơ hội nào','No deals yet'),t('Tạo cơ hội đầu tiên để theo dõi từ lúc khách quan tâm đến khi giao đơn.','Create the first deal to follow it from interest to delivery.'),write&&button(t('Tạo cơ hội','New deal'),deal,'primary')))
+    if(!deals.length)root.append(uiEmpty('sales',t('Chưa có cơ hội nào','No deals yet'),t('Tạo cơ hội đầu tiên để theo dõi từ lúc khách quan tâm đến khi giao đơn.','Create the first deal to follow it from interest to delivery.'),write&&button(t('Tạo cơ hội','New deal'),deal,'primary'),helpLink()))
     else if(view==='list')root.append(card(t('Tất cả cơ hội','All deals'),deals,'name amount close owner status act'))
     else root.append(dealBoard())
     const ref=p.get('deal'),linked=ref&&!dialog.open&&(deals.find(r=>r.ref===ref)||all.find(r=>r.ref===ref&&r.kind==='deal'))

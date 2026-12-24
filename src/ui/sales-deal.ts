@@ -5,8 +5,7 @@ const slShort=n=>{
   const [size,unit]=Math.abs(n)>=1e9?[1e9,t(' tỷ','B')]:Math.abs(n)>=1e6?[1e6,t(' tr','M')]:[0,'']
   return size?(n/size).toLocaleString(vi?'vi-VN':'en-GB',{maximumFractionDigits:size===1e9?2:1})+unit:cash(n)
 }
-const slDate=(d,year)=>d?new Date((d.length>10?bDay(d):d)+'T00:00:00Z').toLocaleDateString(vi?'vi-VN':'en-GB',
-  {timeZone:'UTC',day:'numeric',month:vi?'numeric':'short',...(year||d.slice(0,4)!==bDay().slice(0,4)?{year:'numeric'}:{})}):''
+const slDate=(d,year)=>dateText(d,{year})
 // The short amount always names its currency.
 const slMoney=n=>{const text=slShort(n);return text.includes('₫')?text:vi?text+' ₫':text.replace(/^-?/,'$&₫')}
 // Keep the open tab in view when the strip scrolls on a small screen.
@@ -18,7 +17,7 @@ function slShowTab(strip){
 function uiFacts(rows,cls=''){
   const list=node('dl',null,'ui-facts '+cls)
   for(const [label,value,tone] of rows.filter(Boolean)){
-    const dd=node('dd',value instanceof Node?null:value,tone||'')
+    const dd=node('dd',value instanceof Node?null:value,[tone,!(value instanceof Node)&&uiFigure(value)].filter(Boolean).join(' '))
     if(value instanceof Node)dd.append(value)
     list.append(group('',node('dt',label),dd))
   }

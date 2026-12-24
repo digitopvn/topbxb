@@ -8,13 +8,16 @@ export const shellStyles = String.raw`
 .skip:focus{top:12px}
 .stage{min-width:0;display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:14px;width:100%;max-width:1520px;margin:0 auto;padding:22px var(--gutter) 0}
-.bar .date{font-size:.875rem;font-weight:600;color:var(--muted)}
-.bar .finder-trigger{margin-left:auto;width:min(340px,30vw)}
+.bar .date{font-size:.875rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.bar .finder-trigger{margin-left:auto;flex:0 1 340px;min-width:120px}
+.bar>:not(.finder-trigger){flex:none}
+/* A record page shows its path here. A long name gives way like the search box. */
+.bar .date:has(.dir-crumb){flex:0 1 auto;min-width:0}#bar-date{min-width:0}
 .bar>button,.finder-trigger{display:flex;align-items:center;gap:10px;font-size:.875rem;white-space:nowrap}
 .finder-trigger{padding-inline:14px;color:var(--muted);font-weight:450}
 .finder-trigger .ui-icon{width:17px;height:17px}
 .finder-trigger>span{overflow:hidden;text-overflow:ellipsis}
-.finder-trigger kbd{margin-left:auto;font-weight:600;background:var(--wash)}
+.finder-trigger kbd{margin-left:auto;flex:none;font-weight:600;background:var(--wash)}
 #dewee-trigger .ui-icon{color:var(--accent);width:18px;height:18px}
 #bar-actions{display:flex;gap:10px}#bar-actions:empty{display:none}
 #bar-actions button{font-size:.875rem;white-space:nowrap}
@@ -94,7 +97,8 @@ export const shellStyles = String.raw`
 @media(min-width:881px) and (max-height:455px){
  .rail{display:block;overflow:auto}.rail .org{margin-bottom:8px}
 }
-@media(max-width:1240px){.bar .finder-trigger{width:min(260px,26vw)}.bar .date{font-size:.8125rem}}
+@media(max-width:1300px){.bar .date{font-size:.8125rem}.date-zone{display:none}}
+@media(max-width:960px){.bar .date:not(:has(.dir-crumb)){display:none}}
 @media(max-width:1100px){
  :root{--side:220px;--gutter:24px}
  #dewee-trigger span,.finder-trigger kbd{display:none}
@@ -109,14 +113,12 @@ export const shellStyles = String.raw`
  .rail,.stage{display:contents}
  .brand,.bar .date,.finder-trigger span,.finder-trigger kbd,.account-copy,#account-link>svg,#rail-reminder,.org-copy small{display:none}
  .rail .org{grid-row:1;grid-column:1;justify-self:start;width:auto;max-width:100%;min-height:var(--hit);margin:14px 0 0 var(--gutter);padding:5px 10px 5px 6px;gap:8px}
- #company{-webkit-line-clamp:1}
+ #company{display:block;white-space:nowrap;text-overflow:ellipsis}
  .bar{grid-row:1;grid-column:2;width:auto;margin:14px 0 0;padding:0;gap:8px}
- .bar .finder-trigger,.bar #dewee-trigger{width:var(--hit);padding:0;justify-content:center;margin:0;color:var(--ink)}
+ .bar .finder-trigger,.bar #dewee-trigger{flex:none;min-width:0;width:var(--hit);padding:0;justify-content:center;margin:0;color:var(--ink)}
  .rail footer{position:relative;grid-row:1;grid-column:3;display:block;margin:14px var(--gutter) 0 0;z-index:4}
  #account-link{width:var(--hit);padding:0;justify-content:center}
  main{grid-row:2;grid-column:1/-1}
- #bar-actions .primary{position:fixed;right:16px;bottom:calc(var(--foot) + 14px);z-index:2;width:56px;height:56px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:18px;box-shadow:var(--elevation)}
- #bar-actions .primary .ui-icon{width:26px;height:26px;stroke-width:2.5}
  #bar-actions:not(:has(.primary)){display:none}
  #account-panel{position:absolute;top:calc(100% + 6px);bottom:auto;left:auto;right:0;max-height:calc(100dvh - var(--foot) - 92px)}
  #compact-appearance{display:block;margin:10px 0}
@@ -126,7 +128,7 @@ export const shellStyles = String.raw`
    border-top:1px solid var(--line);box-shadow:0 -3px 16px #0d332407;background:var(--paper)}
  .rail .nav-primary,.nav-more{display:contents}
  .rail nav .nav-primary a,.rail #more-trigger{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center;
-   text-align:center;gap:4px;border:0;padding:4px 2px;font-size:.7188rem;color:var(--muted);font-weight:600;min-height:54px;background:transparent}
+   text-align:center;gap:4px;border:0;padding:4px 0;font-size:.7188rem;letter-spacing:-.01em;white-space:nowrap;color:var(--muted);font-weight:600;min-height:54px;background:transparent}
  .rail nav .nav-primary a[aria-current],.rail #more-trigger:is(.here,[aria-expanded=true]){color:var(--accent);font-weight:700;background:transparent}
  .rail nav .nav-primary a .ui-icon,.rail #more-trigger .ui-icon{box-sizing:content-box;padding:3px 14px;border-radius:999px}
  .rail nav .nav-primary a[aria-current] .ui-icon,.rail #more-trigger:is(.here,[aria-expanded=true]) .ui-icon{background:var(--soft)}
@@ -150,7 +152,10 @@ export const shellStyles = String.raw`
  .rail .nav-more-list>a[aria-current]{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
  main{padding-block:14px calc(96px + var(--foot))}
 }
+/* On a phone the one primary action floats above the navigation. A tablet keeps it in the bar. */
 @media(max-width:680px){
+ #bar-actions .primary{position:fixed;right:16px;bottom:calc(var(--foot) + 14px);z-index:2;width:56px;height:56px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:18px;box-shadow:var(--elevation)}
+ #bar-actions .primary .ui-icon{width:26px;height:26px;stroke-width:2.5}
  :root{--gutter:16px;--title:1.6875rem}
  .top{gap:10px;align-items:center}
  main>*+*{margin-top:16px}

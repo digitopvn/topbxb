@@ -27,7 +27,7 @@ async function financeDuePage(f){
         r.direction==='receivable'?uiChip(t('Phải thu','Receivable'),'green'):uiChip(t('Phải trả','Payable'),'blue'),uiTwo(r.context,r.title),
         n<0?node('strong',t('Quá hạn '+-n+' ngày',-n+(n<-1?' days':' day')+' overdue'),'red'):n===0?node('strong',t('Hôm nay','Today')):slDate(r.due_date),
         node('strong',cash(r.remaining)),node('small',r.next_step)]}
-    }),'minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr)',t('Hóa đơn cần xử lý','Invoices to settle')):node('p',t('Không có hóa đơn quá hạn hoặc đến hạn trong 7 ngày tới.','No invoices are overdue or due in the next 7 days.'),'sl-pad'),
+    }),'minmax(108px,.9fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr)',t('Hóa đơn cần xử lý','Invoices to settle')):node('p',t('Không có hóa đơn quá hạn hoặc đến hạn trong 7 ngày tới.','No invoices are overdue or due in the next 7 days.'),'sl-pad'),
       node('p',t('Còn lại = số hóa đơn − đã trả + hoàn tiền, tính đến hôm nay. Kiểm tra sao kê trước khi nhắc khách.','Remaining = invoice − payments + refunds up to today. Check the statement before following up.'),'sl-pad fin-foot'))
     body.replaceChildren(card)
     if(focus)byId('due-'+kind)?.focus()

@@ -2,6 +2,11 @@ import { workQueue } from './work-queue.js'
 export const dayWork =
   workQueue +
   String.raw`
+// A lost connection keeps the Undo and its retry key. Any other refusal explains itself.
+function undoFailed(control,e){
+  control.disabled=false
+  notice(e.message,'error',e.code?undefined:control)
+}
 function dayUndo(before,result){
   const back=before.status==='blocked'&&!before.blocker?'in_progress':before.status
   if(back==='cancelled'&&!before.can_manage)return null
@@ -13,12 +18,14 @@ function dayUndo(before,result){
       const restored=await call('tasks_update',{task_ref:before.ref,expected_version:result.version,status:back,
         progress:before.leaf&&['in_progress','blocked'].includes(back)?before.progress:undefined,
         blocker:back==='blocked'?before.blocker:undefined,idempotency_key:key})
-      if(await refresh()===false)return
-      notice(t('Đã khôi phục “','Restored “')+restored.title+'” · '+statuses[restored.status]+(before.leaf?' · '+restored.progress+'%':'')+'.','success')
+      // A repeated request returns a short receipt, so the name and status come from what was asked for.
+      notice(t('Đã khôi phục “','Restored “')+before.title+'” · '+statuses[back]+(before.leaf&&restored.progress!=null?' · '+restored.progress+'%':'')+'.','success')
+      await refresh()
       dayFocus(before.ref)
     }catch(e){
       if(e.code==='VERSION_CONFLICT')await refresh()
-      notice(e.code==='VERSION_CONFLICT'?t('Không hoàn tác được vì việc vừa được cập nhật tiếp. Mở việc để kiểm tra.','Could not undo because the task changed again. Open it to check.'):e.message,'error')
+      if(e.code!=='VERSION_CONFLICT')undoFailed(control,e)
+      else notice(t('Không hoàn tác được vì việc vừa được cập nhật tiếp. Mở việc để kiểm tra.','Could not undo because the task changed again. Open it to check.'),'error')
       dayFocus(before.ref)
     }
   })
@@ -26,28 +33,32 @@ function dayUndo(before,result){
 }
 // Reloading the page or replacing the notice removes the control in use. Return to the same task, or to the page.
 function dayFocus(ref){
-  if(document.activeElement===document.body)
-    (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main.querySelector('h1'))?.focus({preventScroll:true})
+  if([document.body,main].includes(document.activeElement))
+    (byId('grip-'+ref)||byId('task-line-'+ref)||byId('search')||main).focus({preventScroll:true})
 }
 // Every status shortcut shares one path: version check, retry key, refresh, focus and undo.
 async function dayMove(task,to,control){
   if(to==='blocked'){editTask(task,{status:'blocked'});return}
-  const hash=location.hash,complete=to==='done'
+  const hash=location.hash,complete=to==='done',focused=document.activeElement===control
   if(control){control.disabled=true;control.ariaBusy='true'}
   try{
     const key=(task.moveKeys??={})[to]??=crypto.randomUUID()
     const result=await call(complete?'tasks_complete':'tasks_update',{task_ref:task.ref,expected_version:task.version,
       ...(complete?{}:{status:to}),idempotency_key:key})
-    if(await refresh()===false)return
-    if(location.hash===hash)dayFocus(task.ref)
+    // Report the saved result first. The connection may drop before the list reloads.
     notice(complete?t('Đã hoàn tất “','Completed “')+task.title+'”':t('Đã chuyển “','Moved “')+task.title+t('” sang ','” to ')+statuses[to],'success',dayUndo(task,result))
+    await refresh()
+    if(location.hash===hash)dayFocus(task.ref)
   }catch(e){
     if(e.code==='VERSION_CONFLICT'){
       await refresh()
       notice(t('“'+task.title+'” vừa được người khác cập nhật nên chưa đổi. Đã tải bản mới nhất.','“'+task.title+'” was just updated by someone else, so nothing changed. The latest version is loaded.'),'error')
       if(location.hash===hash)dayFocus(task.ref)
     }else notice(e.message,'error')
-  }finally{if(control){control.disabled=false;control.removeAttribute('aria-busy')}}
+  }finally{
+    if(control){control.disabled=false;control.removeAttribute('aria-busy')}
+    if(focused&&control?.isConnected&&document.activeElement===document.body)control.focus({preventScroll:true})
+  }
 }
 function dayCheck(task){
   if(!(task.can_update&&task.leaf&&task.open)){
@@ -67,10 +78,10 @@ function dayRow(task){
   const project=[task.project_name,!task.leaf&&dayChildren(task).filter(r=>r.status==='done').length+' / '+dayChildren(task).length+t(' việc con',' subtasks')].filter(Boolean).join(' · ')
   const line=button('',()=>editTask(task),'day-line')
   line.id='task-line-'+task.ref
-  line.setAttribute('aria-label',[task.title,task.project_name,statuses[task.status],task.blocker,task.assignee_name,task.overdue?t('Quá hạn','Overdue'):'',dayWhen(task)].filter(Boolean).join(' · '))
   line.append(uiTwo(task.title,project),uiStatus(task.status,task.overdue),uiPerson(task.assignee_name),
-    node('span',dayWhen(task),'day-when'+(task.overdue?' late':'')))
+    group('day-when'+(task.overdue?' late':''),...dayWhen(task).split(' · ').map(part=>node('span',part))))
   if(task.status==='blocked'&&task.blocker)line.firstChild.append(node('small',task.blocker,'red'))
+  uiNamed(line)
   return group('day-item is-'+task.status,dayCheck(task),line)
 }
 const dayOpenGroups=new Set(),dayTouch=matchMedia('(pointer:coarse)')
@@ -142,7 +153,7 @@ function dayTabs(routes,active){
 }
 function dayEmpty(){
   const action=createAction('work'),step=projects.length?2:teams.length?1:0
-  if(!action)return uiEmpty('work',t('Chưa có công việc','No tasks yet'),t('Việc được giao cho bạn sẽ hiện ở đây.','Your assignments will appear here.'))
+  if(!action)return uiEmpty('work',t('Chưa có công việc','No tasks yet'),t('Việc được giao cho bạn sẽ hiện ở đây.','Your assignments will appear here.'),helpLink())
   const [title,text]=[
     [t('Lập nhóm cùng làm việc','Create a team to get started'),t('Mỗi dự án thuộc về một nhóm. Tạo nhóm rồi thêm người cùng làm.','Every project belongs to a team. Create one, then add the people you work with.')],
     [t('Tạo dự án cho nhóm','Give your team a project'),t('Chọn mẫu Sự kiện hoặc Mạng xã hội để có sẵn việc, rồi giao cho từng người.','Start from the Event or Social media template to get ready-made tasks, then assign them.')],
@@ -150,7 +161,7 @@ function dayEmpty(){
   ][step]
   const ask=typeof deweeOpen==='function'&&button('',()=>deweeOpen(title))
   if(ask)ask.append(icon('spark'),node('span',t('Nhờ Dewee tạo','Ask Dewee')))
-  const card=uiEmpty(['team','projects','work'][step],title,text,action,ask)
+  const card=uiEmpty(['team','projects','work'][step],title,text,action,ask,helpLink())
   card.querySelector('.ui-actions').before(uiSteps([t('Nhóm','Team'),t('Dự án','Project'),t('Công việc','Task')],step))
   return card
 }
@@ -172,8 +183,12 @@ function workView(top){
   top.firstChild.prepend(date)
   if(!enabled('projects')||!enabled('tasks')||!tasks.length){
     uiHead(top,{title:dayGreeting()})
+    const start=startCard()
     if(tabs)main.append(tabs)
-    main.append(!enabled('projects')||!enabled('tasks')?dayPaused():dayEmpty())
+    if(start)main.append(start)
+    // The first steps already offer the next action, so the empty page does not repeat it.
+    if(!enabled('projects')||!enabled('tasks'))main.append(dayPaused())
+    else if(!start||!createAction('work'))main.append(dayEmpty())
     return
   }
   barAction(createAction('work'))
@@ -208,7 +223,8 @@ function workView(top){
     clear.id='task-clear';clear.append(icon(day?'calendar':filters[selected].icon),node('span',label),icon('close'))
     clear.setAttribute('aria-label',t('Bỏ bộ lọc ','Remove filter ')+label)
   }
-  const pick=group('day-pick',icon('filter'),filter)
+  // The control covers its own short label, so the text keeps the size of the other chips and iOS never zooms in.
+  const pick=group('day-pick',icon('filter'),node('span',filter.selectedOptions[0].textContent),icon('down'),filter)
   const tools=group('day-filters',group('day-search',icon('search'),search),group('day-chips',mine,projects.length&&pick,week,clear))
   const strip=group('day-strip'),result=group('day-results')
   const count=node('small',null,'day-count');count.setAttribute('role','status')
@@ -216,7 +232,9 @@ function workView(top){
   if(mode==='list'){
     uiHead(top,{title:dayGreeting(),text:daySentence()})
     const side=group('day-side',enabled('projects')&&dayProjects(),dayCallbacks(n=>{if(top.isConnected)uiHead(top,{text:daySentence(n)})}))
-    root.append(group('day-glance',group('day-lead',top,dayHero()),dayAgenda()),dayAttention())
+    const start=startCard()
+    if(start)root.append(top,start,group('day-glance',group('day-lead',dayHero()),dayAgenda()),dayAttention())
+    else root.append(group('day-glance',group('day-lead',top,dayHero()),dayAgenda()),dayAttention())
     if(tabs)root.append(tabs)
     const card=uiCard(labels.tasks,{flush:true,right:switcher},tools,strip,result)
     card.firstChild.firstChild.after(count)
@@ -240,7 +258,7 @@ function workView(top){
       &&(!filter.value||row.project_ref===filter.value)
       &&[row.title,row.assignee_name,row.project_name].some(s=>dayFold(s).includes(q)))
     const visible=day?rows.filter(r=>r.open&&dayOf(r)===day):selected?rows.filter(filters[selected].match):rows
-    pick.classList.toggle('on',!!filter.value)
+    pick.classList.toggle('on',!!filter.value);pick.children[1].textContent=filter.selectedOptions[0].textContent
     if(metrics)metrics.replaceChildren(dayMetrics(rows,filters,day?'':selected,choose))
     const open=visible.filter(r=>r.open).length
     count.textContent=visible.length===open?t(open+' việc đang mở',open+' open'):t(open+' việc đang mở · '+visible.length+' tất cả',open+' open · '+visible.length+' in all')

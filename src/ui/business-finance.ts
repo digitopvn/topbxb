@@ -19,7 +19,7 @@ async function financeRecords(root,top){
   }
   root.prepend(group('sl-nav',strip,tools));slShowTab(strip)
   uiHead(top,tab==='month'?{title:t('Tháng ','')+(vi?shown:opsMonthYear(period)),actions:[opsMonth(period,'finance-period',t('Kỳ báo cáo','Report month'))],text:t('Tiền thực thu chi, hóa đơn, công nợ cuối tháng và đối chiếu sao kê. Giờ Việt Nam.','Actual cash, invoices, month-end balances and statement check. Vietnam time.')}
-    :{text:t('Sổ nội bộ bằng VND. Không chuyển tiền, không gửi đơn mua, không xuất hóa đơn điện tử.','Internal records in VND. No money is moved, no orders are sent, no official invoices are issued.')})
+    :{text:t('Sổ nội bộ bằng VND. Không chuyển tiền, gửi đơn mua hay xuất hóa đơn điện tử.','Internal records in VND. No money is moved, orders sent or official invoices issued.')})
   if(tab==='month')dirTrail(labels.finance,'#finance',tabs.find(([k])=>k===tab)[1])
   else top.append(uiChip(t('Chỉ chủ công ty và quản trị viên','Owner and admins only'),'','lock'))
   const [info,centers,rows,vendors,invoices,orders,due]=await Promise.all([
@@ -156,7 +156,7 @@ async function financeRecords(root,top){
     return group('sl-row-actions',first&&opsAct('fin-act',ref,first[0],button(...first)),rest.length&&opsMenu('fin-act',ref,t('Thao tác khác','More actions'),rest))
   }
   const none=uiEmpty('finance',!centers.length&&tab!=='vendor'?t('Thêm trung tâm chi phí để bắt đầu','Add a cost center to get started'):t('Chưa có bản ghi','No records yet'),
-    !centers.length&&tab!=='vendor'?t('Mỗi khoản thu chi, hóa đơn và đề nghị mua đều thuộc một trung tâm.','Every entry, invoice and request belongs to a center.'):'',write&&(!locked||['vendor','budget'].includes(tab))&&button(label,start,'primary'))
+    !centers.length&&tab!=='vendor'?t('Mỗi khoản thu chi, hóa đơn và đề nghị mua đều thuộc một trung tâm.','Every entry, invoice and request belongs to a center.'):'',write&&(!locked||['vendor','budget'].includes(tab))&&button(label,start,'primary'),helpLink())
   const sorted=rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''))
   const byDate=t('Ngày','Date'),money=t('Số tiền','Amount'),state=t('Trạng thái','Status')
   if(tab==='cash'){

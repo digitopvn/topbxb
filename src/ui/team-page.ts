@@ -1,5 +1,6 @@
 // Teams, roles, pending invitations and one member’s page.
 export const teamPages = String.raw`
+const teamRoleAbout=role=>teamRoleHelp[role][0].toLocaleUpperCase()+teamRoleHelp[role].slice(1)+'.'
 const teamRoleHelp={owner:t('mọi quyền, không thể bị hạ vai trò hay gỡ','every right; cannot be demoted or removed'),admin:t('thành viên, tính năng, tài chính, chấm công và mọi hồ sơ','people, features, finance, attendance and every record'),
   lead:t('dự án của nhóm và khách mình phụ trách','their team’s projects and the customers they own'),member:t('dự án của nhóm, việc được giao hoặc chia sẻ','their team’s projects, tasks assigned or shared with them'),viewer:t('chỉ xem mục được chia sẻ','only records shared with them, read-only')}
 const teamCanEdit=person=>dirAdmin()&&enabled('members')&&person.ref!==me.member_ref&&person.role!=='owner'&&(person.role!=='admin'||me.role==='owner')
@@ -27,7 +28,7 @@ function teamPage(top) {
   const p=params(),on=enabled('members'),grouped=enabled('teams'),manage=dirAdmin(),create=createAction('team')
   const inviting=on&&manage&&button('+ '+t('Mời thành viên','Invite teammate'),()=>invite(),'primary')
   uiHead(top,{text:[on&&t(members.length+' thành viên',members.length+(members.length===1?' member':' members')),grouped&&t(teams.length+' nhóm',teams.length+(teams.length===1?' team':' teams'))].filter(Boolean).join(' · ')})
-  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create))
+  if(!teams.length&&!members.length)return main.append(uiEmpty('team',t('Chưa có nhóm','No teams yet'),create?t('Lập nhóm để mở dự án và phân quyền theo nhóm.','Create a team to start projects and share access.'):t('Nhóm của bạn sẽ hiện ở đây.','Your teams will appear here.'),create,helpLink()))
   barAction(inviting||create)
   const chosen=grouped&&teams.find(r=>r.ref===p.get('team')),size=r=>members.filter(m=>m.teams.includes(r.name)).length
   const jobs=new Map();for(const r of projects)jobs.set(r.team_ref,(jobs.get(r.team_ref)||0)+1)
@@ -44,9 +45,11 @@ function teamPage(top) {
     const load=manage&&enabled('tasks')&&enabled('projects')
     const draw=()=>{
       const term=dirFold(search.value),rows=members.filter(r=>(!chosen||r.teams.includes(chosen.name))&&dirMatch(term,r.name,roles[r.role],...r.teams))
+      // The page heading already gives the total. The number returns while a search narrows it.
+      count.className=term?'':'sr-only'
       count.textContent=t(rows.length+' thành viên',rows.length+(rows.length===1?' member':' members'))
       found.replaceChildren(rows.length?uiTable([t('Thành viên','Member'),t('Vai trò','Role'),grouped&&t('Nhóm','Teams'),load&&t('Việc mở','Open tasks'),manage&&''].filter(x=>x!==false),rows.map(r=>({href:dirHash('team',{member:r.ref}),label:r.name,cells:[group('cust-id',uiAvatar(r.name,32),uiTwo(r.name,r.ref===me.member_ref?t('Bạn','You'):'')),teamRole(r),...(grouped?[r.teams.join(', ')||'—']:[]),...(load?[open.get(r.ref)||'0']:[]),...(manage?[teamMenu(r,chosen)]:[])]})),
-        ['minmax(150px,1.8fr)','minmax(130px,1.2fr)',grouped&&'1.3fr',load&&'.7fr',manage&&'44px'].filter(Boolean).join(' '),labels.members):
+        ['minmax(150px,1.8fr)','minmax(156px,1.2fr)',grouped&&'1.3fr',load&&'.7fr',manage&&'44px'].filter(Boolean).join(' '),labels.members):
         group('proj-none',node('p',term?t('Không có thành viên phù hợp.','No matching members.'):t('Nhóm này chưa có thành viên.','This team has no members yet.')),term?button(t('Xóa tìm kiếm','Clear search'),()=>{search.value='';setFilter('q','');draw();search.focus()}):chosen&&manage&&button('+ '+t('Thêm thành viên','Add a member'),()=>addMember(chosen))))
     }
     search.oninput=search.oncompositionend=e=>{if(!e.isComposing){setFilter('q',search.value);draw()}}
@@ -54,6 +57,7 @@ function teamPage(top) {
     table.classList.add('team-table');body.append(table)
   }else body.append(uiNote('blue',t('Thành viên đang tạm dừng','Members are paused'),t('Danh sách thành viên sẽ trở lại khi quản trị viên bật lại.','The member list returns when an administrator enables it.')),...(tools?[group('ui-actions',tools)]:[]))
   const roleCard=uiCard(t('Vai trò làm được gì','What each role can do'),{},...Object.keys(roles).map(key=>{const line=node('p',null,'team-role');line.append(node('b',roles[key]),' · '+teamRoleHelp[key]);return line}),node('small',t('Không ai tự đổi vai trò hay gỡ chính mình.','Nobody can change or remove their own membership.')))
+  roleCard.id='team-roles'
   const lower=group('team-lower',roleCard);body.append(lower)
   if(on&&manage)teamInvites(lower)
   main.append(group(side?'team-layout':'',side,body))
@@ -83,7 +87,7 @@ function teamMember(top,ref) {
   dirCrumb(top,'team',person.name);top.classList.add('cust-top')
   const own=tasks.filter(r=>r.open&&r.assignee_ref===ref),clients=customers.filter(c=>c.owner_ref===ref),leave=teamCanEdit(person)&&button(t('Cho nghỉ và bàn giao','Offboard and hand over'),()=>handStart(person))
   uiHead(top,{title:person.name,text:[roles[person.role],...person.teams].join(' · '),actions:[leave]});top.prepend(uiAvatar(person.name,64))
-  const role=uiCard(t('Vai trò','Role'),{},teamRole(person),node('p',teamRoleHelp[person.role]),person.ref===me.member_ref&&node('small',t('Bạn không thể đổi vai trò của chính mình.','You cannot change your own role.')))
+  const role=uiCard(t('Vai trò','Role'),{},teamRole(person),node('p',teamRoleAbout(person.role)),person.ref===me.member_ref&&node('small',t('Bạn không thể đổi vai trò của chính mình.','You cannot change your own role.')))
   const work=enabled('tasks')&&enabled('projects')&&uiCard(t('Việc đang mở','Open tasks'),{flush:true,right:node('small',own.length)},own.length?group('proj-tree',...own.map(r=>projTask(r,0))):node('p',t('Không có việc mở nào bạn được xem.','No open tasks you can see.'),'proj-none'))
   const care=clients.length&&uiCard(t('Khách hàng phụ trách','Customers owned'),{flush:true,right:node('small',clients.length)},uiTable([labels.customers,t('Bước tiếp theo','Next step')],clients.map(c=>({href:'#customers?customer='+encodeURIComponent(c.ref),cells:[c.name,c.next_step||'—']})),'1fr 1.4fr',t('Khách hàng phụ trách','Customers owned')))
   main.append(group('dir-split',group('dir-side',work,care),group('dir-side',role)))

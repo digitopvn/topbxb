@@ -11,7 +11,8 @@ Background reminder agents use a [dedicated service connection](automation.md#ag
 1. Discover tools, call `whoami` and check the company with the person before making changes. Use `my_day` or the `daily-brief` prompt. Reply in the person's language. Clients can send `Accept-Language: vi` or `en`.
 2. Find a customer, project or teammate by name. When several match, show a short choice with context the person can see. Use the returned references internally.
 3. Before a change, read the current record. Include `expected_version` where advertised and a new `idempotency_key` per intent. Reuse it for an identical retry. If the version changed, fetch the current record and resolve the conflict with the requester.
-4. Confirm the outcome with one sentence. On failure, keep the trace ID privately for support. Never put bearer tokens, consent codes or raw customer records into diagnostics.
+4. When a call is refused, follow `error.next_step` when present. It says whether to reread, ask the person, correct a field or stop. HTTP and MCP return the same `code`, `message`, `details` and `next_step` once a tool runs, including for invalid arguments. MCP lists only the tools this person may use, so a paused, restricted or unknown name returns the protocol error `Tool … not found`. HTTP names the reason with `FEATURE_DISABLED`, `FORBIDDEN` or `NOT_FOUND`. On either, refresh discovery and call `whoami`. `guide_find` answers an unknown phrase with `available`, the workflows this person can ask for.
+5. Confirm the outcome with one sentence. On failure, keep the trace ID privately for support. Never put bearer tokens, consent codes or raw customer records into diagnostics.
 
 The [catalog](../../src/catalog.ts) filters by grant, role and organization settings. Discover available tools at connection time. The count depends on the active organization and user. Permission checks still apply to individual resources. Refresh discovery after a role or feature change. Use `work:read` for a personal brief and `work:write` for changes. Reserve `org:admin` and `events:read` for approved administration.
 
@@ -97,10 +98,13 @@ Use the `team-standup` prompt or call `reports_render` with `{"view":"standup","
 
 ## Start from a request
 
+When `whoami` returns `newcomer: true`, this person has not recorded a change in the organization yet. Answer the request, then offer the short welcome from the [packaged skill](../agents/topbxb/SKILL.md) once. The flag is a courtesy, never a permission. The `getting-started` prompt and `guide_find` with `{"query":"getting started"}` return the first steps this role can take. People can also open `/app#guide` for pictures of each page.
+
 Ask `whoami` for the active organization and use `guide_find` with a short phrase such as `{"query":"báo giá"}` or `{"query":"expenses"}`. It ranks workflows available to this user, with a write indicator for each step. Only perform the action the person requested. Read current values before changing a record and ask which record they mean if names collide.
 
 | Private prompt | Useful first answer |
 | --- | --- |
+| `getting-started` | The company, what the role allows and one useful first step. |
 | `daily-brief` | The next deadline, a blocker and the next action. |
 | `follow-up` | Up to three customer follow-ups, why they matter and what is missing. |
 | `weekly-plan` | Seven days of appointments and deadlines with conflicts highlighted. |

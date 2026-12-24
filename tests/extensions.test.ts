@@ -41,6 +41,14 @@ test('Modern discovery, skills and resumable events stay within the approved com
   assert.ok((await rpc('server/discover')).capabilities.extensions[capability])
   assert.equal((await rpc('server/discover', {}, member)).capabilities.extensions[capability], undefined)
   assert.equal((await rpc('skills/list')).skills.length, 1)
+  // An invalid argument names its field and the next step, and the catalog still shows the full schema.
+  const wrong = await rpc('tools/call', { name: 'tasks_get', arguments: { task: 1 } })
+  assert.equal(wrong.isError, true)
+  assert.equal(wrong.structuredContent.error.code, 'INVALID_INPUT')
+  assert.ok(wrong.structuredContent.error.details.some((d: { field: string }) => d.field === 'task_ref'))
+  assert.ok(wrong.structuredContent.error.next_step)
+  const listed = (await rpc('tools/list')).tools.find((tool: { name: string }) => tool.name === 'tasks_get')
+  assert.ok(listed.inputSchema.required.includes('task_ref'))
   const suggestions = await rpc('tools/call', { name: 'guide_find', arguments: { query: 'báo giá' } })
   assert.equal(suggestions.structuredContent.items[0].key, 'sales')
   const help = async (query: string) =>

@@ -80,26 +80,45 @@ function taskDates(a: Actor, args: Row, current?: Row) {
   return { ...due, start_on: start }
 }
 
-export async function guardRecipients(env: Env, a: Actor, projectId: string, id: string, people: string[]) {
+export async function guardRecipients(
+  env: Env,
+  a: Actor,
+  projectId: string,
+  id: string,
+  assignee: Row | undefined,
+  collaborators: Row[],
+) {
   const guard = guardProject(a, projectId)
+  const people = [...(assignee ? [assignee] : []), ...collaborators]
   if (!people.length) return guard
   // Model each proposed participant as the assignee. Check the same predicate again at commit.
-  const sql = `NOT EXISTS (SELECT 1 FROM
-    (SELECT ? org_id,? project_id,? id,value assignee_id FROM json_each(?)) candidate
-    WHERE NOT ${assigneeCanWork('candidate')})`
-  const params = [a.orgId, projectId, id, JSON.stringify(people)]
-  const allowed = await env.DB.prepare('SELECT 1 WHERE ' + sql)
+  const refused = `FROM (SELECT ? org_id,? project_id,? id,value assignee_id FROM json_each(?)) candidate
+    WHERE NOT ${assigneeCanWork('candidate')}`
+  const params = [a.orgId, projectId, id, JSON.stringify(people.map((r) => r.id))]
+  const { results } = await env.DB.prepare('SELECT assignee_id id ' + refused)
     .bind(...params)
-    .first()
-  if (!allowed)
+    .all<Row>()
+  if (results.length) {
+    const runs = ['owner', 'admin'].includes(a.role)
+    const ids = new Set(results.map((r) => r.id))
+    const field = assignee && ids.has(assignee.id) ? 'assignee_ref' : 'collaborator_refs'
+    const refusedPeople = field === 'assignee_ref' ? [assignee!] : collaborators.filter((r) => ids.has(r.id))
+    // A viewer stays refused in any team, so their role is the thing to change.
+    const viewers = refusedPeople.filter((r) => r.role === 'viewer')
+    const names = [...new Map((viewers.length ? viewers : refusedPeople).map((r) => [r.id, r.name])).values()].join(', ')
+    const change = viewers.length
+      ? local(a, 'change their role', 'đổi vai trò của họ')
+      : local(a, 'add them to its team', 'thêm họ vào nhóm của dự án')
     throw new AppError(
       'FORBIDDEN',
       local(
         a,
-        'Choose someone who can work on this task and project.',
-        'Hãy chọn người có quyền làm việc này trong dự án.',
+        `${names} cannot work in this project yet. Choose someone else, or ${runs ? '' : 'ask an administrator to '}${change}.`,
+        `${names} chưa làm việc được trong dự án này. Chọn người khác hoặc ${runs ? '' : 'nhờ quản trị viên '}${change}.`,
       ),
       403,
+      [{ field }],
     )
-  return { sql: guard.sql + ' AND ' + sql, params: [...guard.params, ...params] }
+  }
+  return { sql: `${guard.sql} AND NOT EXISTS (SELECT 1 ${refused})`, params: [...guard.params, ...params] }
 }

@@ -19,7 +19,7 @@ function slForecast(f,fix){
   first.append(uiFacts([[t('Cơ hội từ hôm nay đến cuối tháng','Due from today to month end'),o.eligible],[t('Thắng / có kết quả (6 tháng)','Won / decided (6 months)'),o.won+' / '+(o.won+o.lost)],
     [t('Thiếu ngày dự kiến','No expected date'),o.missing,o.missing?'amber':''],[t('Quá ngày dự kiến','Past expected date'),o.overdue,o.overdue?'amber':''],[t('Dự kiến chốt tháng sau trở đi','Expected in later months'),o.later]]))
   if(need.length){const list=group('sl-need',...need.map(x=>node('span',x)));first.append(uiNote('amber','',list))}
-  if(missing)first.append(opsIcon('arrow',button(t('Xem '+missing+' cơ hội cần sửa ngày','See '+missing+' deals to fix'),()=>{fix.scrollIntoView({block:'start'});fix.querySelector('.ui-row-open')?.focus({preventScroll:true})})))
+  if(missing)first.append(opsIcon('arrow',button(t('Xem '+missing+' cơ hội cần sửa ngày','See '+missing+(missing===1?' deal':' deals')+' to fix'),()=>{fix.scrollIntoView({block:'start'});fix.querySelector('.ui-row-open')?.focus({preventScroll:true})})))
 
   const shown=f.monthly.slice(0,4).reverse(),recorded=m=>m.fulfilled+m.refunded>0,gaps=shown.slice(0,3).filter(m=>!recorded(m))
   const second=uiCard(t('Doanh thu đã giao','Delivered revenue'),{},big(r.projected_vnd),
@@ -34,7 +34,7 @@ function slForecast(f,fix){
     uiTable([t('Cách tính','Method'),t('Ước tính','Estimate'),t('Sai lệch','Error')],[
       {cells:[t('Trung bình 3 tháng trước đó','Mean of the 3 months before'),money(c.projected_vnd),error(c.projection_error_vnd)]},
       {cells:[t('Tháng liền trước (','Month before (')+month(c.baseline_period)+')',money(c.baseline_vnd),error(c.baseline_error_vnd)]},
-      {cells:[node('strong',t('Thực tế ','Recorded ')+month(c.period)),node('strong',money(c.actual_vnd)),'–']}],'minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr)',t('Sai lệch của cách tính','Method error')))
+      {cells:[node('strong',t('Thực tế ','Recorded ')+month(c.period)),node('strong',money(c.actual_vnd)),'–']}],'minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)',t('Sai lệch của cách tính','Method error')))
 
   const inputs=node('details',null,'sl-inputs');inputs.append(node('summary',t('Số liệu từng tháng dùng để tính','Monthly inputs')),
     uiTable([t('Tháng','Month'),t('Đã giao trừ hoàn tiền','Delivered less refunds'),t('Đơn giao / hoàn','Delivered / refunded'),t('Thắng / thua','Won / lost')],

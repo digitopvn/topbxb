@@ -16,7 +16,7 @@ function dirHash(view,update={}) {
 }
 // A record keeps the filters of its list in the URL, so the way back restores the same results.
 function dirCrumb(top,view,name) {
-  const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort'].map(key=>[key,null]))
+  const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort','topic'].map(key=>[key,null]))
   const label=byId('nav-'+view).querySelector('span').textContent,href=dirHash(view,clear)
   dirTrail(label,href,name)
   const small=link(label,href);small.className='dir-back';small.prepend(icon('prev'));top.before(small)
@@ -38,7 +38,7 @@ function dirBusy(text=t('Đang tải…','Loading…')) {
   const line=node('p',text,'busy');line.setAttribute('role','status');return line
 }
 // Search and quick filters write to the URL. Rows redraw in place so typing keeps the focus.
-function dirBrowse({placeholder,segs,selects=[],tail,draw}) {
+function dirBrowse({placeholder,segs,selects=[],more,tail,draw}) {
   const search=node('input'),bar=group('dir-filters'),result=group('dir-found'),count=node('small',null,'sr-only')
   const seg=group('dir-seg');count.setAttribute('role','status')
   search.type='search';search.id='search';search.placeholder=placeholder;search.setAttribute('aria-label',placeholder);search.value=params().get('q')||''
@@ -57,7 +57,7 @@ function dirBrowse({placeholder,segs,selects=[],tail,draw}) {
     result.replaceChildren(...(content?[content].flat():[uiEmpty('search',t('Không tìm thấy kết quả','No matching results'),t('Thử một phần tên hoặc bỏ bớt bộ lọc.','Try part of a name or remove a filter.'),button(t('Xóa bộ lọc','Clear filters'),reset))]))
   }
   search.oninput=search.oncompositionend=e=>{if(!e.isComposing&&search.value!==(params().get('q')||'')){setFilter('q',search.value);redraw()}}
-  bar.append(group('dir-search',icon('search'),search),seg,...controls,...(tail?[tail]:[]),count)
+  bar.append(group('dir-search',icon('search'),search),...controls,...(more?[more]:[]),seg,...(tail?[tail]:[]),count)
   redraw()
   return {el:group('dir-results',bar,result),redraw}
 }
@@ -100,7 +100,7 @@ function dirProjects(top) {
     const paused=!enabled('teams')&&dirAdmin()
     const next=paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
     main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
-      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next))
+      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next,helpLink()))
     const old=dirArchiveLink('projects');if(old)main.append(old)
     return
   }
@@ -109,7 +109,7 @@ function dirProjects(top) {
   const people=new Map();for(const r of stats.values())for(const [ref,name] of r.people)people.set(ref,name)
   const view=()=>params().get('view')==='table'?'table':'cards'
   const tail=group('dir-view'),teamRefs=new Map(projects.map(r=>[r.team_ref,r.team_name]))
-  const list=dirBrowse({placeholder:t('Tìm dự án, nhóm, khách hàng','Find projects, teams, customers'),
+  const list=dirBrowse({placeholder:t('Tìm dự án, khách hàng','Find projects, customers'),
     segs:()=>work?[['all',t('Tất cả','All')],['attention',t('Cần chú ý','Needs attention')],['open',t('Có việc mở','Open work')],['done',t('Đã xong','Done')],['empty',t('Chưa có việc','No tasks')]]:[['all',t('Tất cả','All')]],
     selects:[teamRefs.size>1&&['team',t('Nhóm','Team'),[['',t('Mọi nhóm','All teams')],...teamRefs]],people.size>1&&['who',t('Người tham gia','Person'),[['',t('Mọi người','Everyone')],...people]]],
     tail,draw:(term,key,pick)=>{

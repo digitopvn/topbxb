@@ -9,7 +9,7 @@ export const directoryStyles = String.raw`
 .dir-clear:hover{color:var(--accent)}
 .dir-search:has(.dir-clear) input{padding-inline-end:var(--hit)}
 .dir-search:has(.dir-clear) input::-webkit-search-cancel-button{appearance:none}
-.dir-filters select{max-width:100%;min-width:0}
+.dir-filters select{max-width:min(100%,240px);min-width:0;text-overflow:ellipsis}
 .dir-count,.dir-view{margin-inline-start:auto}.dir-view:empty{display:none}
 .dir-late{display:contents}
 .dir-seg{min-width:0;max-width:100%}
@@ -31,7 +31,7 @@ export const directoryStyles = String.raw`
 .dir-chip:hover{text-decoration:none;color:var(--accent)}
 .dir-bar{display:flex;align-items:center;gap:10px;min-width:0}.dir-bar strong{font-size:.8438rem;font-variant-numeric:tabular-nums}
 .dir-cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
-.dir-card,button.dir-new{display:grid;gap:14px;align-content:start;min-width:0;padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font-weight:400}
+.dir-card,button.dir-new{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start;min-width:0;padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font-weight:400}
 .dir-card .spread{flex-wrap:wrap;gap:6px 10px}
 .dir-card-name{display:grid;gap:3px}.dir-card-name h2{font-size:1.125rem;font-weight:700;letter-spacing:-.015em}
 .dir-card-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-height:28px;margin-top:auto}
@@ -106,7 +106,7 @@ button.proj-open:hover{color:var(--accent);background:transparent}
 .cust-compare .spread{gap:12px;align-items:baseline;font-size:.8438rem}.cust-compare .spread span{text-align:right;min-width:0;overflow-wrap:anywhere}
 .team-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}
 .team-list{display:grid;gap:8px}
-button.team-pick{display:grid;gap:1px;padding:12px 14px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
+button.team-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;overflow-wrap:anywhere;padding:12px 14px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
 .team-pick small{font-weight:400}
 button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
 .team-table{overflow:visible!important}.team-table .dir-search{flex:1 1 180px}
@@ -134,8 +134,9 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
   .proj-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.proj-metrics>.ui-card{grid-column:1/-1}
 }
 @media(max-width:760px){
-  .dir-search{flex-basis:100%;max-width:none}.dir-filters>select{flex:1 1 140px;min-height:var(--hit)}.dir-seg{flex:1 1 100%}
-  .dir-view{margin:0}
+  .dir-search{flex-basis:100%;max-width:none}.dir-filters>select,.dir-late>select{flex:1 1 140px;max-width:none;min-height:var(--hit)}.dir-seg{flex:1 1 100%}
+  .dir-view{display:none}
+  .team-table>.ui-card-head>.ui-card-right{width:100%;margin:0}
   .proj-task{grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px 12px calc(16px + var(--depth,0)*12px)}
   .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end}.proj-task>.ui-person>span:last-child{display:none}.proj-task .proj-due{grid-column:3;grid-row:1}
   .proj-group{grid-template-columns:minmax(0,1fr) 76px 44px;padding-inline:calc(16px + var(--depth,0)*12px) 8px}

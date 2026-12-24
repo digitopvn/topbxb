@@ -3,7 +3,7 @@ export const crmView = String.raw`
 async function crmPage(root,top) {
  const p=params(),org=dirAdmin()
  if(p.get('customer'))return location.replace('#customers?customer='+encodeURIComponent(p.get('customer')))
- uiHead(top,{text:t('Không tự gửi tin nhắn. Mỗi bước tiếp theo chỉ là kế hoạch của người phụ trách.','No messages are sent. Each next step is a plan for its owner.'),actions:[csvButton('leads')]})
+ uiHead(top,{text:t('Kế hoạch liên hệ của từng người phụ trách. Không tự gửi tin nhắn.','Follow-up plans for each owner. No messages are sent.'),actions:[csvButton('leads')]})
  if(dirLead())barAction(button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary'))
  const [data,queue,groups]=await Promise.all([crmProfiles(),readAll('account_followups'),org?readAll('customers_duplicates'):[]])
  if(!root.isConnected)return
@@ -13,7 +13,7 @@ async function crmPage(root,top) {
  const body=group('dir-side'),strip=uiTabs(tabs,tab,key=>bParam({tab:key==='follow'?null:key,q:null,filter:null,segment:null,owner:null,source:null}),t('Mục chăm sóc khách hàng','Customer care sections'))
  root.append(strip);slShowTab(strip)
  if(['follow','segments'].includes(tab))root.append(group('dir-split',body,crmSide(ctx,tab)));else root.append(body)
- if(!data.items.length&&['follow','funnel'].includes(tab))return body.append(uiEmpty('crm',t('Chưa có khách nào để chăm sóc','No customers to follow up'),t('Thêm khách tiềm năng để lên kế hoạch liên hệ đầu tiên.','Add a lead to plan your first follow-up.'),dirLead()&&button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary')))
+ if(!data.items.length&&['follow','funnel'].includes(tab))return body.append(uiEmpty('crm',t('Chưa có khách nào để chăm sóc','No customers to follow up'),t('Thêm khách tiềm năng để lên kế hoạch liên hệ đầu tiên.','Add a lead to plan your first follow-up.'),dirLead()&&button('+ '+t('Thêm khách tiềm năng','Add lead'),crmLead,'primary'),helpLink()))
  if(tab==='follow')crmQueue(body,ctx,queue)
  else if(tab==='funnel')await crmFunnel(body,ctx)
  else if(tab==='segments')crmSegments(body,ctx)
@@ -26,14 +26,15 @@ function crmQueue(body,ctx,queue) {
  const pick=uiSeg([['mine',t('Của tôi','Mine')],['all',admin?t('Cả công ty','Everyone'):t('Tất cả','All')]],mine?'mine':'all',key=>bParam({who:key==='mine'?key:null}),t('Người phụ trách','Owner'),'who')
  body.append(uiCard(group('ui-two',node('h2',t('Cần liên hệ lại','Follow-ups')),node('small',t(rows.length+' khách · quá hạn và hôm nay lên đầu',rows.length+(rows.length===1?' customer':' customers')+' · overdue and today first'))),{flush:true,right:pick},rows.length?uiTable([labels.customers,t('Bước tiếp theo','Next step'),t('Ngày hẹn','Date'),t('Phụ trách','Owner'),''],rows.map(f=>{
   const r={...ctx.byRef.get(f.ref),name:f.title,version:f.version},planned=r.next_step||r.next_on
-  const reasons=f.context.split(' · ').slice(f.owner?1:0).join(' · '),late=f.signals.includes('overdue')
+  // The step, date and owner columns already say why a customer is here. Only open support adds to them.
+  const late=f.signals.includes('overdue'),support=f.open_tickets&&t(f.open_tickets+' yêu cầu hỗ trợ đang mở',f.open_tickets+(f.open_tickets===1?' open support case':' open support cases'))
   const act=f.can_finish&&(planned?[t('Xong','Done'),()=>crmDone(r)]:[t('Đặt bước','Plan'),()=>crmPlan(r)]),assign=f.can_assign&&admin&&members.length
   const main=act&&button(act[0],act[1],'soft');if(main){main.id='follow-'+f.ref;main.setAttribute('aria-label',act[0]+' · '+f.title)}
   const more=uiMenu(t('Thao tác với ','Actions for ')+f.title,[f.can_finish&&planned&&[t('Đặt bước mới','Set a new step'),()=>crmPlan(r)],assign&&[t('Giao người phụ trách','Assign an owner'),()=>crmAssign(r)],
    f.open_tickets&&enabled('sales')&&[t('Xem phiếu hỗ trợ','Open support cases'),()=>{location.hash='#sales?tab=service&customer='+encodeURIComponent(f.ref)}],[t('Mở hồ sơ','Open profile'),()=>{location.hash='#customers?customer='+encodeURIComponent(f.ref)}]])
-  return {href:'#customers?customer='+encodeURIComponent(f.ref),label:f.title,cells:[group('cust-id',uiAvatar(f.title,32),uiTwo(f.title,crmStages[r.stage])),uiTwo(node('strong',r.next_step||t('Chưa có bước tiếp theo','No next step yet'),r.next_step?'':'amber'),node('small',reasons)),
-   r.next_on?node('b',late?t('Quá hạn ','Overdue ')+bDate(r.next_on):dirWhen(r.next_on),late?'red':''):'—',f.owner?uiPerson(f.owner):node('b',t('Chưa giao','Unassigned'),'amber'),group('crm-act',main,more)]}
- }),'minmax(140px,1.4fr) minmax(150px,1.6fr) minmax(84px,.7fr) minmax(90px,.9fr) 136px',t('Cần liên hệ lại','Follow-ups')):group('proj-none',node('p',mine?t('Bạn không có khách nào cần liên hệ trong 7 ngày tới.','None of your customers need contact in the next 7 days.'):t('Không có khách nào cần liên hệ trong 7 ngày tới.','No customers need contact in the next 7 days.')),mine&&queue.length&&button(t('Xem tất cả','View all'),()=>bParam({who:null})))))
+  return {href:'#customers?customer='+encodeURIComponent(f.ref),label:f.title,cells:[group('cust-id',uiAvatar(f.title,32),uiTwo(f.title,crmStages[r.stage])),uiTwo(node('strong',r.next_step||t('Chưa có bước tiếp theo','No next step yet'),r.next_step?'':'amber'),support&&node('small',support)),
+   r.next_on?node('b',dirWhen(r.next_on),late?'red':''):node('small',t('Chưa hẹn','Not set')),f.owner?uiPerson(f.owner):node('b',t('Chưa giao','Unassigned'),'amber'),group('crm-act',main,more)]}
+ }),'minmax(140px,1.4fr) minmax(150px,1.6fr) minmax(112px,.8fr) minmax(90px,.9fr) 136px',t('Cần liên hệ lại','Follow-ups')):group('proj-none',node('p',mine?t('Bạn không có khách nào cần liên hệ trong 7 ngày tới.','None of your customers need contact in the next 7 days.'):t('Không có khách nào cần liên hệ trong 7 ngày tới.','No customers need contact in the next 7 days.')),mine&&queue.length&&button(t('Xem tất cả','View all'),()=>bParam({who:null})))))
 }
 function crmSide(ctx,tab) {
  const side=group('dir-side'),{items,groups,org,data}=ctx
@@ -45,7 +46,7 @@ function crmSide(ctx,tab) {
  const gap=(symbol,n,vi1,en1,run)=>{if(!n)return null;const el=link('',run);el.append(icon(symbol),node('span',t(n+' '+vi1,n+' '+en1)));return el}
  const gaps=[gap('late',items.filter(r=>r.stage==='contacted'&&!r.next_step&&!r.follow_up_done).length,'khách “Đã liên hệ” không có bước tiếp theo','contacted without a next step','#crm?tab=funnel&filter=contacted'),
   gap('person',items.filter(r=>!r.owner_ref&&r.stage!=='lost').length,'khách chưa có người phụ trách','without an owner','#customers?filter=unassigned'),
-  org&&gap('alert',groups.length,'cặp hồ sơ có thể trùng','possible duplicate pairs','#crm?tab=duplicates')].filter(Boolean)
+  org&&gap('alert',groups.length,'cặp hồ sơ có thể trùng','possible duplicate'+(groups.length===1?'':'s'),'#crm?tab=duplicates')].filter(Boolean)
  side.append(uiCard(t('Chỗ đang rơi khách','Where customers slip away'),{},gaps.length?group('crm-gaps',...gaps):node('p',t('Chưa thấy chỗ nào cần xử lý.','Nothing needs attention.'))))
  if(tab!=='segments'){
   const list=group('dir-chips')

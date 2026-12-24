@@ -40,8 +40,9 @@ function attachmentButton(kind,record,webStamp){
    try{status.textContent=(await work())||''}
    catch(err){
     status.textContent=''
-    const text=err instanceof TypeError?t('Kiểm tra kết nối rồi thử lại.','Check your connection and try again.'):err.message
-    feedback.replaceChildren(node('p',text,'red'),button(t('Thử lại','Retry'),()=>run(message,work)))
+    const why=node('p',null,'red')
+    explain(why,err instanceof TypeError?Error(t('Kiểm tra kết nối rồi thử lại.','Check your connection and try again.')):err)
+    feedback.replaceChildren(why,button(t('Thử lại','Retry'),()=>run(message,work)))
    }finally{
     list.ariaBusy='false';panel.querySelectorAll('button').forEach(b=>b.disabled=false)
    }
@@ -50,7 +51,7 @@ function attachmentButton(kind,record,webStamp){
    const headers={...(webStamp?{'X-WebMCP':webStamp}:{}),'X-Workspace':document.querySelector('meta[name=workspace]')?.content||'','Accept-Language':vi?'vi':'en'}
    if(body)headers['Content-Type']=mime
    const response=await fetch(path,{method:body?'PUT':'GET',body,headers,mode:'same-origin',redirect:'error',cache:'no-store'})
-   if(response.status===401)location.assign('/login')
+   if(response.status===401)throw signedOut()
    if(response.status===409&&(await response.json()).error?.code==='WORKSPACE_CHANGED')location.reload()
    if(response.status===422)throw Error(t('Nội dung tệp không khớp. Hãy kiểm tra tệp gốc.','File contents do not match. Check the original file.'))
    // A lost response can leave the upload accepted. Only finalize can verify that on retry.

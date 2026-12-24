@@ -218,7 +218,7 @@ export function permissionName(c: AuthContext, scope: string) {
   return Object.hasOwn(permissions, scope) ? translate(c)(...permissions[scope]) : scope
 }
 
-const roleNames: Record<Organization['role'], [string, string]> = {
+export const roleNames: Record<Organization['role'], [string, string]> = {
   owner: ['Chủ công ty', 'Owner'],
   admin: ['Quản trị viên', 'Admin'],
   lead: ['Trưởng nhóm', 'Team lead'],
@@ -277,6 +277,28 @@ export function frame(
         </div>
       </header>
       ${body}
+    </main>`,
+  )
+}
+
+// Reveals nothing about which addresses exist behind a sign-in.
+export function missing(c: AuthContext) {
+  const t = translate(c)
+  const title = t('Không tìm thấy trang', 'Page not found')
+  c.status(404)
+  return page(
+    c,
+    title,
+    html`<main class="column narrow" aria-labelledby="title">
+      <header>${brand}</header>
+      <h1 id="title">${title}</h1>
+      <section class="card">
+        <p>
+          ${t('Có thể đường dẫn đã cũ hoặc bị gõ thiếu. Dữ liệu của bạn không thay đổi.', 'The address may be outdated or incomplete. Your data is unchanged.')}
+        </p>
+        <a href="/app">${t('Mở không gian làm việc', 'Open your workspace')} ${symbol('arrow')}</a>
+      </section>
+      <div class="foot">${languageLink(c)}</div>
     </main>`,
   )
 }

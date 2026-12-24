@@ -9,8 +9,8 @@ const paths = [
     'day',
     'Việc hôm nay',
     'My day',
-    'deadline hạn việc nhắc lịch nhắc nhở công việc progress schedule',
-    'my_day tasks_find tasks_get tasks_update schedules_list',
+    'deadline hạn chót hạn việc giao việc nhắc lịch nhắc nhở công việc assign progress schedule',
+    'my_day tasks_find tasks_get tasks_create tasks_update tasks_complete tasks_reopen schedules_list',
   ],
   [
     'standup',
@@ -37,29 +37,29 @@ const paths = [
     'reminders',
     'Nhắc việc riêng',
     'Private reminders',
-    'reminder nhắc việc nhắc lịch schedule email dewee zalo discord telegram pause snooze delivery',
-    'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze deliveries_status reminders_unlink delivery_targets_set',
+    'reminder nhắc việc nhắc lịch schedule email dewee zalo discord telegram pause snooze delivery kết nối connect',
+    'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze schedules_workday deliveries_status reminders_unlink delivery_targets_set',
   ],
   [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',
     'account client followup lead cơ hội khách tiềm năng chăm sóc liên hệ follow up crm',
-    'account_followups crm_overview customers_find leads_create crm_update crm_history',
+    'account_followups crm_overview customers_find customers_get customers_create customers_update customers_add_contact leads_create crm_update crm_history',
   ],
   [
     'quality',
     'Hồ sơ khách hàng',
     'Customer records',
     'gộp trùng lặp dữ liệu tập đoàn phân khúc custom fields segment duplicate relationship',
-    'customers_duplicates customers_tree customers_relate segments_create fields_create customers_consolidate',
+    'customers_duplicates customers_tree customers_relate relations_list relations_link relations_unlink segments_create fields_create customers_consolidate',
   ],
   [
     'projects',
     'Quản lý dự án',
     'Project planning',
     'kanban gantt timeline project team dự án thành viên nhóm tiến độ',
-    'teams_list members_find projects_list projects_create tasks_create reports_render',
+    'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render projects_activity',
   ],
   [
     'calendar',
@@ -79,8 +79,8 @@ const paths = [
     'sales',
     'Báo giá và bán hàng',
     'Sales and quotes',
-    'deal báo giá hợp đồng đơn hàng sản phẩm voucher',
-    'sales_summary sales_get products_create deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
+    'deal quote contract order product báo giá hợp đồng đơn hàng sản phẩm voucher',
+    'sales_summary sales_get products_create products_update vouchers_create loyalty_tiers_create documents_create documents_update deals_create deals_move quotes_create quotes_decide contracts_create contracts_sign orders_create orders_update',
   ],
   [
     'service',
@@ -93,15 +93,15 @@ const paths = [
     'cash',
     'Thu chi và công nợ',
     'Cash and invoices',
-    'kế toán accounting receivable payable balance balances debt invoice công nợ phải thu phải trả chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu',
-    'finance_due finance_report finance_list invoices_create cash_record invoices_void',
+    'kế toán accounting receivable payable balance balances debt invoice công nợ phải thu phải trả chi tiền đối soát tài chính thanh toán hóa đơn expense revenue doanh thu chốt tháng khóa sổ hạn mức close period limit',
+    'finance_due finance_report finance_list invoices_create cash_record invoices_void finance_policy_set finance_period_set',
   ],
   [
     'budget',
     'Ngân sách và mua hàng',
     'Budgets and purchasing',
     'ngân sách vendor nhà cung cấp mua đối tác',
-    'finance_report finance_list cost_centers_create budgets_set vendors_create purchases_create purchases_update',
+    'finance_report finance_list cost_centers_create budgets_set vendors_create vendors_update purchases_create purchases_update',
   ],
   [
     'time',
@@ -129,7 +129,35 @@ const paths = [
     'Tệp và dữ liệu',
     'Files and data',
     'tài liệu file excel csv tải lên xuất nhập',
-    'files_list files_open files_prepare_upload files_finalize imports_template imports_preview imports_apply jobs_get exports_create',
+    'files_list files_open files_prepare_upload files_finalize files_link imports_template imports_preview imports_apply jobs_get jobs_cancel exports_create',
+  ],
+  [
+    'members',
+    'Thành viên và quyền truy cập',
+    'Members and access',
+    'mời invite người mới nghỉ việc thôi việc offboarding vai trò role phân quyền quyền permission chia sẻ share',
+    'teams_list teams_create teams_update teams_set_member members_find members_invites members_invite members_cancel_invite members_set_role members_reassign members_deactivate access_inspect access_grant access_revoke',
+  ],
+  [
+    'start',
+    'Bắt đầu cho người mới',
+    'Getting started',
+    'người mới bắt đầu làm quen onboarding hướng dẫn sử dụng tutorial welcome',
+    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite teams_set_member projects_create tasks_create',
+  ],
+  [
+    'archive',
+    'Lưu trữ và khôi phục',
+    'Archive and restore',
+    'lưu trữ khôi phục xóa nhầm delete undo restore archived',
+    'customers_archive customers_restore projects_archive projects_restore tasks_archive tasks_restore teams_archive teams_restore sales_archive sales_restore',
+  ],
+  [
+    'settings',
+    'Tính năng và kết nối',
+    'Features and connections',
+    'công ty đổi tên company organization cài đặt bật tắt tạm dừng feature ứng dụng kết nối connection oauth nhật ký audit settings',
+    'whoami organizations_create organizations_update features_list features_set connections_list connections_revoke activity_list events_poll',
   ],
 ]
 const queueReads = new Map([
@@ -138,25 +166,47 @@ const queueReads = new Map([
   ['customers', 'account_followups'],
   ['content', 'briefs_queue'],
 ])
-export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(16).default(6) }
+// Newcomers use everyday words, so only whole phrases lead here. “Mời người mới” asks for an invitation instead.
+const starting =
+  /(?<!(moi|them) )nguoi moi|bat dau|lam quen|onboarding|huong dan su dung|getting started|get started|first (steps?|day)|new here|tutorial|^(help|tro giup|huong dan|how to use|cach dung|cach su dung)( topbxb)?$/g
+// People who say this about themselves need the first steps, whatever else they mention.
+const newHere = /first day|ngay dau( tien| di lam)|lam quen|new here|(toi|minh|em|i am|i m) (la |a )?(nguoi )?(moi|new)\b/
+const filler = new Set(
+  'toi minh em la cho voi ve cua trong tu dau nhu the nao gi giup hay topbxb with for me my the to in on of about from do is am at this and please help'.split(' '),
+)
+const workplace = /\b(o|tai|voi|vao|trong|cua|at|this|the|my) (cong ty|company)\b/g
+// One Vietnamese syllable means little without its neighbour: “dùng” is not “nội dung”.
+const syllable = /^(ngh?|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/
+export const guideInput = { query: ref.optional(), limit: z.number().int().min(1).max(24).default(6) }
 export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, tools: [string, Tool][]) {
   const allowed = new Map(tools)
-  const terms = normalize(input.query ?? '')
-    .split(/[^a-z0-9_]+/)
-    .filter((x) => x.length > 1)
-  const items = paths
+  const asked = normalize(input.query ?? '').trim()
+  // “Cách dùng voucher” asks about vouchers. The words of the question would match other workflows.
+  const topic = asked.replace(/\b(cach dung|cach|lam sao|lam the nao|how (do i|to))\b/g, ' ').trim()
+  const split = (text: string) => text.split(/[^a-z0-9_]+/).filter((x) => x.length > 1)
+  const begins = asked.search(starting) >= 0
+  // “Bắt đầu dự án mới” is about a project. What is left after the phrase decides.
+  const rest = begins ? split(topic.replace(starting, ' ').replace(workplace, ' ')).filter((x) => !filler.has(x)) : []
+  const terms = rest.length ? rest : split(topic || asked)
+  const ranked = paths
     .map(([key, vi, en, tags, names]) => {
       const steps = names
         .split(' ')
         .filter((n) => allowed.has(n))
         .map((name) => ({ name, write: !!allowed.get(name)!.write }))
-      const words = new Set(
-        normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).split(/[^a-z0-9]+/),
-      )
-      const rank = terms.reduce(
-        (s, x) => s + Number(words.has(x)) + (steps.some((t) => t.name === x) ? 10 : 0),
+      const text = normalize([key, vi, en, tags, ...steps.map((t) => t.name)].join(' ')).replace(/[^a-z0-9]+/g, ' ')
+      const words = new Set(text.split(' '))
+      const pair = (x: string, i: number) => ` ${text} `.includes(` ${x} ${terms[i + 1]} `)
+      const matched = terms.reduce(
+        (s, x, i) =>
+          s +
+          Number(words.has(x)) +
+          (pair(x, i) ? 0.5 : 0) +
+          (steps.some((t) => t.name === x) ? 10 : 0),
         0,
       )
+      const named = terms.some((x, i) => pair(x, i) || (words.has(x) && !syllable.test(x)))
+      const rank = key === 'start' ? Number(begins) : matched
       const queue = queueReads.get(key)
       const hint =
         queue && allowed.has(queue)
@@ -165,19 +215,28 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
             ? { name: 'reports_render', arguments: { view: 'standup' } }
             : key === 'reply' && allowed.has('deliveries_status')
               ? { name: 'deliveries_status', arguments: { include_task: true } }
-              : undefined
-      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank }
+              : key === 'start' && allowed.has('my_day')
+                ? { name: 'my_day', arguments: {} }
+                : undefined
+      return { key, title: local(a, en, vi), steps, ...(hint ? { suggested_read: hint } : {}), rank, named }
     })
+    .filter((r) => r.steps.length)
+  // First steps lead unless the rest of the request names another workflow.
+  const first = ranked.find((r) => r.key === 'start')
+  if (first && begins && (newHere.test(asked) || !rest.length || !ranked.some((r) => r !== first && r.named)))
+    first.rank = Infinity
+  const items = ranked
     .filter(
       (r) =>
-        r.steps.length &&
         (!terms.length || r.rank > 0) &&
-        (!['standup', 'reply', 'handoff'].includes(r.key) || (terms.length && r.suggested_read)),
+        (!['standup', 'reply', 'handoff', 'start'].includes(r.key) || (terms.length && r.suggested_read)),
     )
     .sort((a, b) => b.rank - a.rank)
     .slice(0, input.limit)
   return {
-    items: items.map(({ rank, ...item }) => item),
+    items: items.map(({ rank, named, ...item }) => item),
+    // An unknown phrase still shows what this person can ask for.
+    ...(items.length ? {} : { available: ranked.map(({ key, title }) => ({ key, title })) }),
     summary: items.length
       ? local(
           a,
@@ -186,8 +245,8 @@ export function guide(a: Actor, input: z.infer<z.ZodObject<typeof guideInput>>, 
         )
       : local(
           a,
-          'Try a shorter keyword or check your access in whoami.',
-          'Thử một từ khóa ngắn hơn hoặc xem quyền của bạn qua whoami.',
+          'Nothing matched. Search again with a title from available, or check your access in whoami.',
+          'Chưa có mục phù hợp. Tìm lại bằng một tên trong available hoặc xem quyền của bạn qua whoami.',
         ),
   }
 }

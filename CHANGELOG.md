@@ -4,6 +4,36 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-24
+
+### Features
+
+- **onboarding:** Today opens with a short list of first steps for each role, which tick themselves as the work gets done and can be hidden at any time (#48)
+- **onboarding:** a one-minute tour points at the real buttons on the screen, and the question mark on every page shows how that page works (#48)
+- **guide:** a Guide page with pictures for each job, a button that opens the real form, and answers to whole questions there and in Quick find (#48)
+- **agents:** `whoami` returns `newcomer`, a `getting-started` prompt and a `guide_find` path suggest the first step for the person’s role (#48)
+- **workspace:** a dropped connection keeps the loaded page and refreshes by itself, signing in again returns to the page that was open, and unknown addresses offer a way back (#46)
+- **forms:** each invalid field explains itself in the page language, and an expired session keeps the text and links to sign-in (#46)
+- **ui:** one short way to write dates, wide tables become cards on tablets, shorter phone headers and filters, and very long names stay inside their card (#46)
+- **phones:** an icon and a manifest for the home screen, and a description when the sign-in link is shared (#46)
+- **agents:** refusals include `next_step`, `guide_find` covers every operation and returns `available` for an unknown phrase, MCP tools and prompts have Vietnamese and English titles, and the skill opens with the first call for each request (#46)
+- **mcp:** an invalid argument returns the same structured error as HTTP (#46)
+
+### Fixes
+
+- **tasks:** choosing someone who cannot work in a project names that person beside the field, in new and existing tasks, instead of saying you lack permission (#48)
+- **workspace:** the top bar keeps every button whole between tablet and desktop widths, and only the search box gives way (#48)
+- **workspace:** a saved change stays reported as saved, with its Undo, when the connection drops before the list reloads, and unsent feedback on a post survives any reload (#46)
+- **team:** the invite form describes the selected role (#46)
+- **tables:** buttons, amounts and team names no longer break or get cut off on small laptops and tablets (#46)
+- **agents:** a reused `idempotency_key` points to the record already saved instead of suggesting a new key (#46)
+
+### Performance
+
+- **workspace:** pages open complete without moving, and a return visit downloads about 12 KB instead of 730 KB before compression (#46)
+
+## 0.8.0 - 2026-12-23
+
 ### Features
 
 - **workspace:** a new visual foundation with Be Vietnam Pro served from the workspace origin, refreshed light and dark colours, a top bar for quick find and the page’s main action, a private reminder card and a floating create button on phones (#40)

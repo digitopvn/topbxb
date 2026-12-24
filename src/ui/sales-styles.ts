@@ -3,12 +3,13 @@ export const salesStyles = String.raw`
 .sl-nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;min-width:0}
 .sl-nav .ui-tabs{flex:1 1 auto;max-width:100%}
 .sl-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.sl-tools:empty{display:none}
+@media(max-width:760px){.sl-tools{flex-wrap:nowrap}.sl-tools>select{flex:1 1 0;min-width:0}}
 .sl-tools :is(select,input){max-width:190px;font-size:.8125rem;font-weight:600}
 .sl-block{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--s4);min-width:0}
 .sl-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
 .sl-late,.ui-facts .amber,.fin-used .amber{color:var(--warning);font-weight:600}
 .ui-facts .green{color:var(--accent)}.ui-facts .red,.fin-used .red{color:var(--danger)}
-.sl-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.sl-row-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;min-width:0}
 .sl-stack{display:grid;gap:6px;min-width:0}
 .sl-pad{padding:0 18px 14px}.fin-foot{padding-block:14px;border-top:1px solid var(--line)}
 
@@ -32,9 +33,9 @@ export const salesStyles = String.raw`
 .sl-when .ui-icon{width:14px;height:14px;margin-top:2px}
 
 .ui-facts{display:grid;margin:0;min-width:0}
-.ui-facts>div{display:flex;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8438rem;min-width:0}
+.ui-facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8438rem;min-width:0}
 .ui-facts dt{color:var(--muted);min-width:0}
-.ui-facts dd{margin:0;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.ui-facts dd{margin:0 0 0 auto;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
 .ui-facts dd.total{font-size:1.0625rem;font-weight:750}
 .ui-facts.pair{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
 .sl-chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
@@ -68,6 +69,7 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 .sl-chart figcaption{font-size:.7813rem;color:var(--muted)}
 .sl-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .sl-column{position:relative;display:grid;gap:8px;text-align:center;border-radius:8px;min-width:0}
+.sl-column small{font-size:.75rem;overflow-wrap:normal;margin-inline:-3px}
 .sl-plot{position:relative;height:150px;margin-block:24px 18px;background:linear-gradient(var(--border),var(--border)) 0 calc(100% - var(--zero)) / 100% 1px no-repeat}
 .sl-bar{position:absolute;left:50%;width:24px;margin-left:-12px;border-radius:4px 4px 0 0;background:var(--accent)}
 .sl-bar.down{border-radius:0 0 4px 4px}
@@ -99,7 +101,7 @@ dialog.side :is(h3){margin:0;font-size:.9375rem}
 @media(max-width:1180px){.fin-due{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
  .ui-board.sl-board{grid-auto-columns:minmax(260px,84%)}
- .sl-nav{gap:10px}.sl-nav .ui-tabs{flex-basis:100%}
+ .sl-nav{gap:10px}.sl-nav>.sl-tools{flex:1 1 100%;min-width:0}.sl-nav .ui-tabs{flex-basis:100%}
  .sl-tools :is(select,input){font-size:1rem;max-width:100%}
  .ui-td button:not(.ui-row-open,.ui-toggle),.ui-menu>summary{min-height:44px}.ui-menu>summary{width:44px}
  .fin-check{grid-template-columns:minmax(0,1fr)}
