@@ -117,6 +117,6 @@ addEventListener('message',event=>{
  draw()
  if(!valid)items.replaceChildren(text('p',labels.error,'empty'))
 })
-send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.8.0'},appCapabilities:{}}})
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'TOPBXB',version:'0.9.0'},appCapabilities:{}}})
 })()</script></body></html>`
 }
