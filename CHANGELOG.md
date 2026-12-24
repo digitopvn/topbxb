@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-24
+
 ### Features
 
 - **onboarding:** Today opens with a short list of first steps for each role, which tick themselves as the work gets done and can be hidden at any time (#48)
