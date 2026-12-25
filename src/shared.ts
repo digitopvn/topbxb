@@ -31,6 +31,7 @@ export interface Env {
   EMAIL?: { send(message: { to: string; from: string; subject: string; text: string }): Promise<unknown> }
   EMAIL_TRANSPORT?: (to: string, subject: string, body: string) => Promise<void>
   DEWEE_DESTINATIONS?: string
+  DEWEE_GROUPS?: string
   DEWEE_REMINDER_ORIGIN?: string
   DEWEE_REMINDER_KEY?: string
   DEWEE_CCP_CHAT_URL?: string
