@@ -61,6 +61,7 @@ export const calendarStyles = `
 .brief-tile{display:grid;gap:5px;width:100%;padding:13px 14px;border-radius:var(--radius-md);text-align:left;font-weight:400;overflow-wrap:anywhere}
 .brief-tile strong{font-size:.9063rem;font-weight:650}.brief-tile[aria-current]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .brief-main{display:grid;gap:12px;min-width:0}.brief-back{display:none;justify-self:start}
+.brief-digest{overflow-wrap:anywhere}
 .brief-body{padding:16px;border-radius:12px;background:var(--wash);color:var(--ink);font-size:.9063rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .brief-decide{display:grid;gap:10px}.brief-decide label{font-size:.8438rem;font-weight:650}
 .brief-decide textarea{width:100%;min-height:86px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:1rem;font-weight:400;resize:vertical}

@@ -44,8 +44,8 @@ async function webReviewDetails(scope,op,input,signal){
   if(ambiguous)throw Object.assign(Error(),{code:'AMBIGUOUS_MATCH'})
   if(brief.version!==input.expected_version)throw Object.assign(Error(),{code:'VERSION_CONFLICT'})
   input.brief_ref=brief.ref
-  const {title,body,provider,destination,scheduled_at,assignee_name}=brief
-  return {title,body,provider,destination,scheduled_at,assignee_name,...input}
+  const {title,body,format,media,provider,destination,scheduled_at,assignee_name}=brief
+  return {title,body,format,...(media?.length?{media}:{}),provider,destination,scheduled_at,assignee_name,...input}
 }
 function webConfirm(op,input,signal){
   const root=document.getElementById('web-review-dialog')
@@ -57,6 +57,7 @@ function webConfirm(op,input,signal){
   const fieldNames={
     client:text('Ứng dụng','App'),row_count:text('Số dòng','Rows'),skipped:text('Bỏ qua','Skipped'),
     provider:text('Nền tảng','Platform'),destination:text('Nơi nhận','Destination'),
+    format:text('Định dạng','Format'),media:text('Tệp đính kèm','Media'),
     scheduled_at:text('Lịch đăng','Scheduled for'),assignee_name:text('Người phụ trách','Assignee'),
     task_ref:text('Công việc','Task'),project_ref:text('Dự án','Project'),team_ref:text('Nhóm','Team'),
     member_ref:text('Thành viên','Member'),assignee_ref:text('Phụ trách','Assignee'),customer_ref:text('Khách hàng','Customer'),

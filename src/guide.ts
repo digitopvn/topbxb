@@ -79,7 +79,7 @@ const paths = [
     'content',
     'Duyệt nội dung',
     'Content review',
-    'zernio multix studix social marketing post publish publication review content duyệt bài đăng bàn giao chiến dịch',
+    'zernio multix studix social marketing post publish publication review content duyệt bài đăng bàn giao chiến dịch photo image video motion media ảnh sản xuất',
     'briefs_queue briefs_list briefs_create briefs_update briefs_advance briefs_resume briefs_reassign',
   ],
   [
