@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { app } from '../src/app.js'
 import { chatUser } from '../src/webchat.js'
+import { digest } from '../src/shared.js'
 import { setup } from './fixtures.js'
 import { client } from './hosted.js'
 
@@ -46,7 +47,9 @@ test('Website chat serves only a signed-in member and never another origin', asy
   const request = new Request(origin + '/api/dewee/chat', {
     headers: { cookie, authorization: 'Bearer visitor-token' },
   })
-  assert.deepEqual(await chatUser(request, env), { subject: base.owner.userId })
+  const person = await chatUser(request, env)
+  // One opaque ID per person and company.
+  assert.equal(person?.subject, await digest(base.owner.orgId + '/' + base.owner.userId))
 
   const calls: string[] = []
   const real = globalThis.fetch
@@ -59,6 +62,14 @@ test('Website chat serves only a signed-in member and never another origin', asy
     // A failed exchange never falls back to an anonymous session.
     assert.ok(session.status >= 500, 'status ' + session.status)
     assert.ok(calls.length && calls.every((url) => url === 'https://ccp.example.org'))
+    // A failing or misconfigured chat never blocks signing out.
+    env.DEWEE_IDENTITY_APP_ID = 'not-a-uuid'
+    const out = await app.request(
+      origin + '/logout',
+      { method: 'POST', headers: { origin, cookie }, body: new URLSearchParams({ chat_hint: 'x' }) },
+      Object.assign({}, env),
+    )
+    assert.equal(out.status, 303)
   } finally {
     globalThis.fetch = real
   }

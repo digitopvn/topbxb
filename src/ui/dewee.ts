@@ -26,18 +26,35 @@ function dwLoadChat(){
     document.head.append(tag)
   })
 }
+// The widget knows light, dark and auto. The app calls the last one system.
+function dwChatTheme(chat){
+  const mode=document.documentElement.dataset.theme
+  chat.setAttribute('theme',mode==='light'||mode==='dark'?mode:'auto')
+}
+document.querySelector('form[action="/logout"]')?.addEventListener('submit',event=>{
+  let hint
+  try{hint=sessionStorage.getItem('dewee-webchat:reuse:/api/dewee')}catch{}
+  if(!hint)return
+  const field=node('input');field.type='hidden';field.name='chat_hint';field.value=hint
+  event.target.append(field)
+})
 function dwChatSwitch(endpoint){
   const swap=button(t('Trò chuyện','Chat'),async()=>{
     const chatting=dwBox.classList.toggle('chatting')
     swap.textContent=chatting?t('Lệnh nhanh','Commands'):t('Trò chuyện','Chat')
     if(!chatting)return dwInput.focus()
     const area=dwBox.querySelector('.dw-chat')
-    if(area.querySelector('dewee-chat'))return
+    if(area.querySelector('dewee-chat')){dwChatTheme(area.firstChild);return}
+    if(area.dataset.loading)return
+    area.dataset.loading='1'
     area.replaceChildren(node('p',t('Đang mở trò chuyện…','Opening chat…')))
-    try{await dwLoadChat()}catch{area.replaceChildren(node('p',t('Chưa mở được trò chuyện. Kiểm tra mạng rồi bấm Lệnh nhanh, sau đó thử lại.','Chat could not open. Check your connection, go back to Commands and try again.'),'red'));return}
-    const chat=document.createElement('dewee-chat'),root=document.documentElement
-    for(const [name,value] of Object.entries({endpoint,mode:'inline',title:'Dewee',locale:t('vi','en'),theme:root.dataset.theme||'auto',
-      'accent-color':getComputedStyle(root).getPropertyValue('--accent').trim(),'show-reasoning':'false'}))chat.setAttribute(name,value)
+    try{await dwLoadChat()}catch{delete area.dataset.loading;area.replaceChildren(node('p',t('Chưa mở được trò chuyện. Kiểm tra mạng rồi bấm Lệnh nhanh, sau đó thử lại.','Chat could not open. Check your connection, go back to Commands and try again.'),'red'));return}
+    const chat=document.createElement('dewee-chat')
+    delete area.dataset.loading
+    for(const [name,value] of Object.entries({endpoint,mode:'inline',title:'Dewee',locale:t('vi','en'),
+      'accent-color':'var(--accent)','show-reasoning':'false'}))chat.setAttribute(name,value)
+    chat.style.setProperty('--dw-accent-contrast','var(--light)')
+    dwChatTheme(chat)
     area.replaceChildren(chat)
   },'quiet dw-swap')
   return swap
@@ -59,7 +76,7 @@ function dwBuild(){
   dwTips=group('dw-tips')
   const lead=node('p',t('Tra cứu và đổi việc bằng câu ngắn, theo mẫu có sẵn','Look up and change work with short set phrases'))
   const endpoint=document.querySelector('meta[name="dewee-chat"]')?.content
-  dwBox.append(group('dw-head',group('',title,lead),endpoint&&dwChatSwitch(endpoint),close),dwLog,endpoint&&group('dw-chat'),
+  dwBox.append(group('dw-head',group('',title,lead),endpoint&&dwChatSwitch(endpoint),close),dwLog,...(endpoint?[group('dw-chat')]:[]),
     group('dw-foot',dwTips,dwForm,node('small',t('Chỉ thay đổi dữ liệu khi bạn bấm Xác nhận. Không gửi tin cho khách hàng.','Data changes only when you press Confirm. Nothing is sent to customers.'))))
   dwBox.addEventListener('cancel',event=>{event.preventDefault();dwClose()})
   dwBox.addEventListener('pointerdown',event=>{if(event.target===dwBox)dwClose()})
@@ -84,7 +101,8 @@ function deweeOpen(text=''){
   }
   // A question passed in, such as from quick find, is answered by the set commands.
   if(text&&dwBox.classList.contains('chatting'))dwBox.querySelector('.dw-swap').click()
-  dwInput.focus({preventScroll:true})
+  if(dwBox.classList.contains('chatting'))dwBox.querySelector('.dw-swap').focus()
+  else dwInput.focus({preventScroll:true})
   if(text)dwRun(text)
 }
 function dwClose(){if(dwBox?.open)dwBox.close()}

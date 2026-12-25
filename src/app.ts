@@ -13,7 +13,7 @@ import { missing } from './auth/views.js'
 import { iconFile, manifest } from './ui/brand.js'
 import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
-import { chatUser, webchat, webchatReady } from './webchat.js'
+import { chatSignOut, webchat, webchatReady } from './webchat.js'
 
 type Context = { Bindings: Env; Variables: { actor: Actor; trace: string; fixed?: boolean } }
 export const app = new Hono<Context>()
@@ -124,13 +124,10 @@ app.get('/assets/:version/:name', (c) => {
 })
 // Signing out also ends the person's Dewee identity session.
 app.use('/logout', async (c, next) => {
-  const person = webchatReady(c.env) ? await chatUser(c.req.raw, c.env) : null
-  const request = person && new Request(c.req.raw.url, { headers: c.req.raw.headers })
+  const revoke = await chatSignOut(c.req.raw, c.env)
   await next()
-  if (person && c.res.status === 303)
-    await webchat(c.env)
-      .revoke(person.subject, request!)
-      .catch(() => console.warn(JSON.stringify({ trace: c.get('trace'), code: 'WEBCHAT_REVOKE_FAILED' })))
+  if (revoke && c.res.status === 303)
+    await revoke().catch(() => console.warn(JSON.stringify({ trace: c.get('trace'), code: 'WEBCHAT_REVOKE_FAILED' })))
 })
 app.route('/', authRoutes)
 app.all('/api/dewee/*', (c) => {
