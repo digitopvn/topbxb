@@ -11,7 +11,16 @@ export const types = z.enum([
   'video/mp4',
   'text/plain',
   'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ])
+// A macro-enabled file must not travel under a plain Office name, or the other way round.
+const officeExtensions: Record<string, string> = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+}
 const context = { kind: z.enum(['customer', 'project', 'task']), ref: z.string().min(1).max(256) }
 const fileRef = { file_ref: z.uuid() }
 const read = { scope: 'work:read', feature: 'files' }
@@ -88,6 +97,9 @@ export const fileTools: Record<string, Tool> = {
       version_of: z.uuid().optional(),
     }),
     async run(env, actor, a) {
+      const extension = officeExtensions[a.mime as string]
+      if (extension && !a.name.toLowerCase().endsWith(extension))
+        throw new AppError('INVALID_FILE', 'Use a file name that ends with ' + extension + '.', 422)
       const entity = await getVisibleEntity(env, actor, a.kind, a.ref, true)
       const previous = a.version_of && (await file(env, actor, a.version_of, true))
       if (previous && (previous.entity_id !== entity.id || previous.kind !== a.kind)) throw unavailable()
@@ -215,6 +227,7 @@ export const fileTools: Record<string, Tool> = {
         can_upload: upload,
         files: results.slice(0, a.limit).map((f) => ({
           ...metadata(f),
+          own: f.kind === a.kind && f.entity_id === entity.id,
           can_version: upload && f.kind === a.kind && f.entity_id === entity.id && f.uploader === actor.userId,
         })),
         next: results.length > a.limit ? results[a.limit - 1].id : null,

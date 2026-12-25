@@ -89,7 +89,8 @@ async function webDispatch(scope,op,raw,caller=new AbortController().signal,part
         input.brief_ref=webTargets.get(binding)||input.brief_ref
       }
       check()
-      if(webNeedsReview(op,input)){
+      const preview_only=['members_invite','customers_consolidate'].includes(op.name)&&input.confirm!==true
+      if(webNeedsReview(op,input)||scope.review&&!preview_only){
         // A receipt for this exact payload is safe to recover after the record
         // changed. A new proposal still needs live details and a trusted click.
         const preview=await call(op.name,input,signal,true,false,scope.catalog,true)

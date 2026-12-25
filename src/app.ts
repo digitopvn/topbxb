@@ -1,4 +1,5 @@
 import { Hono, type Context as RequestContext } from 'hono'
+import { downloadRoutes } from './automation/downloads.js'
 import { bodyLimit } from 'hono/body-limit'
 import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
@@ -66,7 +67,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.10.0' })
+  return c.json({ status: 'ok', version: '0.11.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -130,6 +131,8 @@ app.use('/logout', async (c, next) => {
     await revoke().catch(() => console.warn(JSON.stringify({ trace: c.get('trace'), code: 'WEBCHAT_REVOKE_FAILED' })))
 })
 app.route('/', authRoutes)
+// The link itself is the credential, so this sits outside the signed-in routes.
+app.route('/', downloadRoutes)
 app.all('/api/dewee/*', (c) => {
   if (!webchatReady(c.env)) return c.notFound()
   if (c.req.method === 'POST' && c.req.header('origin') !== new URL(c.env.PUBLIC_URL).origin) return c.body(null, 403)
@@ -188,7 +191,9 @@ async function browserCatalog(c: RequestContext<Context>, operation?: string) {
   const marker = c.req.header('X-WebMCP')
   const changed = () => new AppError('WORKSPACE_CHANGED', 'Reload the current workspace.', 409)
   if (!actor.sessionId || c.req.header('Authorization') || !c.req.header('X-Workspace')) throw changed()
-  const entries = await available(c.env, actor)
+  // A dashboard spec is for an agent with its own renderer connection, and is
+  // too large and time-stamped for the tab's paged, redacted results.
+  const entries = (await available(c.env, actor)).filter(([name]) => name !== 'reports_dashboard')
   const stamp = await digest(
     JSON.stringify([
       'webmcp:1',

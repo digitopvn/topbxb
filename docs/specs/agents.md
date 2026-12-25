@@ -67,7 +67,9 @@ verified private Dewee DM and never falls back to a group or email destination.
 
 ## Ask Dewee in the workspace
 
-**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer that turns set phrases into the same typed operations as the rest of the page. It is a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
+When the website chat is configured, the drawer opens in free chat. The page gives the agent three browser actions (`topbxb.find_tool`, `topbxb.read`, `topbxb.change`) over the same tools as WebMCP, run in the signed-in tab with the member's cookie and access. `topbxb.change` waits for the member's approval, and tools that need a review still show it. Results pass through the Dewee conversation and are kept in its history. Switching to the set commands is remembered until the page reloads.
+
+**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer. Its set commands turn phrases into the same typed operations as the rest of the page. They are a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
 
 It understands Vietnamese, with or without accents, and English:
 
@@ -147,6 +149,6 @@ For task search results, `can_update` covers progress and status. `can_manage` c
 
 In Dewee, connect the remote server for the individual principal in a direct conversation. Have each person verify their own Zalo and Discord accounts in Dewee. Complete TOPBXB consent for the same person and company on each private path. Confirm the returned account before using it. Apply the [group rules](../adr/0002-dewee.md). Until a host proves the speaker and limits the response audience, direct group requests to private sign-in.
 
-Use one Zalo Personal spokesperson. Other specialists can prepare suggestions privately. A Discord room can have several speakers, each limited to their own approved work. Give scheduled delivery only a [verified private destination](automation.md). Changing the destination requires fresh approval. Never forward an owner's grant or raw data to a renderer.
+Use one Zalo Personal spokesperson. Other specialists can prepare suggestions privately. A Discord room can have several speakers, each limited to their own approved work. Give scheduled delivery only a [verified private destination](automation.md). Changing the destination requires fresh approval. Never forward an owner's grant or raw data to a renderer. For a dashboard use [`reports_dashboard`](work.md#dashboard-in-chat), which returns only the view a renderer needs.
 
 For ChatGPT, Claude, Gemini or another host, use the remote endpoint only where that client supports its transport and hosted authorization. Validate discovery, a private read, a denied operation and disconnect in each client. Record the host and version. A successful SDK call does not establish client or group compatibility.

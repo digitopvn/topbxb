@@ -222,13 +222,17 @@ export const csvTools: Record<string, Tool> = {
 }
 
 export const csvRoutes = new Hono<{ Bindings: Env; Variables: { actor: Actor } }>()
-csvRoutes.get('/exports/:id/content', async (c) => {
-  const a = c.get('actor')
-  const job = await jobFor(c.env, a, c.req.param('id'))
+export async function exportFile(env: Env, a: Actor, id: string) {
+  const job = await jobFor(env, a, id)
   if (job.direction !== 'exports' || job.status !== 'ready' || Date.parse(job.expires_at) <= Date.now())
     throw unavailable()
   // Recompute under today's permissions rather than returning a previously authorized attachment.
-  const { csv, digest } = await snapshot(c.env, a, job.kind, job.row_offset)
+  const { csv, digest } = await snapshot(env, a, job.kind, job.row_offset)
   if (digest !== job.digest) throw stale()
-  return attachment(new TextEncoder().encode(csv).buffer, job.kind + '.csv', 'text/csv; charset=utf-8')
+  return { name: job.kind + '.csv', bytes: new TextEncoder().encode(csv).buffer }
+}
+
+csvRoutes.get('/exports/:id/content', async (c) => {
+  const { name, bytes } = await exportFile(c.env, c.get('actor'), c.req.param('id'))
+  return attachment(bytes, name, 'text/csv; charset=utf-8')
 })
