@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+- Record who contributed what in a project or task, from chat through your agent or from the project and member pages, and see a summary for any period. People are listed by name, never ranked (#56).
+
 ## 0.10.0 - 2026-12-25
 
 - Google and GitHub sign-in now join your existing account when the provider verified the same email address.

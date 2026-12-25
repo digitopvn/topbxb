@@ -62,6 +62,13 @@ const paths = [
     'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render reports_dashboard projects_activity',
   ],
   [
+    'recognition',
+    'Ghi nhận đóng góp',
+    'Contribution recognition',
+    'đóng góp ghi nhận khen cảm ơn tuyên dương công sức tổng kết contribution recognition kudos thanks credit appreciate',
+    'recognitions_summary recognitions_record recognitions_withdraw members_find projects_list tasks_find',
+  ],
+  [
     'calendar',
     'Lịch hẹn',
     'Calendar',

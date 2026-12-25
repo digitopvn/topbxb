@@ -34,6 +34,12 @@ A task requires project access even after assignment. Moving a project or removi
 
 Access rules require `org:admin`. Pausing a feature hides its records from linked views. Work reports require both projects and tasks to be enabled.
 
+## Contributions
+
+`recognitions_record` saves what a colleague did in a project, optionally linked to a task, under the name of the signed-in person. The colleague must be able to take part in the project. Pass the chat message reference as `source` so one message is recorded once per person, even when several agents read it. `recognitions_withdraw` takes a record back; its author, an owner or admin, or the project’s team lead can do it.
+
+`recognitions_summary` covers the last 30 days by default, or `from` and `to` (Vietnam days, one year at most), filtered by `project_ref`, `team_ref` or `member_ref`. It lists the recorded recognitions and, per person, tasks finished (credited to the task owner) and updates written. Members see their own task history and everyone’s recognitions in projects they can open. Owners, admins and leads also see colleagues’ history, limited to the tasks they can open. People are listed by name. TOPBXB does not score or rank them.
+
 ## Task rules and reports
 
 - Set `parent_ref` for a subtask, `depends_on` for prerequisites, and `collaborator_refs` for additional participants. Lists replace existing values. Subtasks and dependencies stay within one project and cannot form cycles.

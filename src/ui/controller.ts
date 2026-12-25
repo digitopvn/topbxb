@@ -16,7 +16,7 @@ const labels={
   files:t('Tệp riêng','Files'),imports:t('Nhập CSV','CSV imports'),exports:t('Xuất CSV','CSV exports'),
   reports:t('Báo cáo','Reports'),dashboards:t('Dashboard','Dashboards'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections'),
   campaigns:t('Chiến dịch','Campaigns'),insights:t('Phân tích','Insights'),payroll:t('Bảng lương','Payroll'),
-  goals:t('Mục tiêu','Goals'),attendance:t('Chấm công','Attendance'),crm:t('Chăm sóc khách hàng','Customer care'),
+  goals:t('Mục tiêu','Goals'),recognitions:t('Ghi nhận đóng góp','Contributions'),attendance:t('Chấm công','Attendance'),crm:t('Chăm sóc khách hàng','Customer care'),
   sales:t('Bán hàng','Sales'),finance:t('Tài chính','Finance'),people:t('Nhân sự','People'),calendar:t('Lịch','Calendar')
 }
 function node(tag,text,cls) {

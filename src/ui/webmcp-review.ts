@@ -8,6 +8,15 @@ async function webReviewDetails(scope,op,input,signal){
     const job=await read('jobs_get',{job_ref:input.job_ref})
     return {kind:job.kind,row_count:job.row_count,skipped:job.skipped,...input}
   }
+  if(op.name==='recognitions_withdraw'){
+    let cursor,row
+    do{
+      const page=await read('recognitions_summary',{from:dayShift(bDay(),-365),limit:100,cursor})
+      row=page.items.find(r=>r.ref===input.recognition_ref);cursor=page.next_cursor
+    }while(!row&&cursor)
+    // An older record is outside the summary window; the reference alone is still shown.
+    return row?{member_ref:row.member_name,project_ref:row.project_name,note:row.note,...input}:input
+  }
   if(op.name==='connections_revoke'){
     const {connections}=await read('connections_list',{})
     const app=connections.find(r=>r.connection_ref===input.connection_ref)
@@ -52,7 +61,7 @@ function webConfirm(op,input,signal){
     task_ref:text('Công việc','Task'),project_ref:text('Dự án','Project'),team_ref:text('Nhóm','Team'),
     member_ref:text('Thành viên','Member'),assignee_ref:text('Phụ trách','Assignee'),customer_ref:text('Khách hàng','Customer'),
     expected_version:text('Phiên bản','Version'),subject_ref:text('Cấp cho','Subject'),subject_type:text('Đối tượng','Type'),
-    connection_ref:text('Kết nối','Connection'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
+    connection_ref:text('Kết nối','Connection'),recognition_ref:text('Lời ghi nhận','Recognition'),source:text('Nguồn','Source'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
     kind:text('Loại','Type'),role:text('Vai trò','Role'),effect:text('Quyền','Permission'),
     company:text('Công ty','Organization'),target:text('Đối tượng','Target'),
     name:text('Tên','Name'),title:text('Tên việc','Task'),description:text('Mô tả','Description'),

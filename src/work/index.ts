@@ -7,6 +7,7 @@ import { tasksGet } from './tasks.js'
 import { reportTools } from './reports.js'
 import { dashboardTools } from './dashboard.js'
 import { sharingTools } from './sharing.js'
+import { recognitionTools } from './recognitions.js'
 
 export { getVisibleEntity, validateAssignee, visibility } from './access.js'
 export { deadline } from './core.js'
@@ -19,4 +20,5 @@ export const workTools: Record<string, Tool> = {
   ...reportTools,
   ...dashboardTools,
   ...sharingTools,
+  ...recognitionTools,
 }
