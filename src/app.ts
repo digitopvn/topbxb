@@ -66,7 +66,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.9.0' })
+  return c.json({ status: 'ok', version: '0.10.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
