@@ -61,7 +61,24 @@ delivery key before retrying, then record an existing receipt if it was delivere
 The page lists the riskiest plan first and shows one plan with its five steps. Its address keeps
 the plan, so a manager can approve one exact version or return it with feedback there.
 
-Editing destination or release copy requires returning the brief to draft and reviewing it
+### Photos and videos
+
+A brief has a `format` (`text`, `photo`, `video` or `motion_video`) and up to ten `media`
+items. An item is a ready project file (`file_ref`) or an https link with the `sha256` of its
+bytes. Submission needs an image for `photo` and a video for both video formats; a `text` brief
+carries no media. Media belongs to the version under review and travels with the handoff.
+Omitting `media` or `format` in `briefs_update` keeps the current value; `media: []` removes
+the files.
+
+TOPBXB never fetches a link, so its digest is the attaching person's or agent's statement. The
+publisher downloads the file, compares the digest and publishes those bytes, or stops. Project
+files download through the signed-in workspace or the `/v1` API, which an MCP-only agent cannot
+call, so agents attach links. The [media rules](../../src/calendar/media.ts) own the limits.
+
+An older worker cannot submit, approve or claim a brief with media: the database refuses it.
+After a rollback, do not resume or publish such a brief from the older version.
+
+Editing destination, media or release copy requires returning the brief to draft and reviewing it
 again. Reassignment returns open unclaimed work to draft; a claimed handoff stays claimed.
 This feature records a plan and receipt. It does not post, publish, contact a provider or send
 an external message.

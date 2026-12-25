@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+- A content plan can carry its photos, videos and motion videos. The reviewer approves those exact files and the handoff returns them for publishing.
+
 ## 0.10.0 - 2026-12-25
 
 - Google and GitHub sign-in now join your existing account when the provider verified the same email address.

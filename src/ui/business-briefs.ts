@@ -14,6 +14,44 @@ function copyAction(label,value,symbol='copy',cls=''){
 }
 const briefChannels=[['zernio','Zernio'],['studix','Studix'],['multix','Multix'],['google_workspace','Google Workspace'],['ak_render','AK Render']]
 const briefStates={draft:t('Đang soạn','Draft'),review:t('Chờ duyệt','In review'),approved:t('Đã duyệt','Approved'),claimed:t('Đã nhận bàn giao','Claimed'),delivered:t('Đã ghi biên nhận','Receipt recorded'),cancelled:statuses.cancelled}
+const briefFormats=[['text',t('Chữ','Text')],['photo',t('Ảnh','Photo')],['video','Video'],['motion_video',t('Video motion','Motion video')]]
+const briefFormat=r=>briefFormats.find(x=>x[0]===r.format)?.[1]
+// An update replaces the draft, so it sends back every field it does not change.
+const briefUpdate=(r,change)=>({brief_ref:r.ref,expected_version:r.version,title:r.title,body:r.body,provider:r.provider,destination:r.destination,...(r.scheduled_at?{scheduled_at:r.scheduled_at}:{}),...change})
+function briefMedia(r,edit){
+  if(!r.media?.length&&!edit)return null
+  const rows=(r.media||[]).map(m=>{
+    const open=link(m.name,m.url||m.download_path)
+    open.target='_blank';open.rel='noopener noreferrer'
+    return group('spread',group('b-detail',open,node('small',[m.mime,m.url?new URL(m.url).host:t('Tệp của dự án','Project file'),'sha256 '+m.sha256.slice(0,12),
+      m.url&&t('TOPBXB chưa kiểm tra mã này','digest not checked by TOPBXB')].filter(Boolean).join(' · '))),
+      edit&&button(t('Gỡ','Remove'),()=>openForm(t('Gỡ tệp','Remove file'),[node('p',m.name)],(v,w)=>w('briefs_update',briefUpdate(r,{media:r.media.filter(x=>x!==m)})),t('Gỡ','Remove')),'quiet'))
+  })
+  return group('b-detail',node('strong',t('Ảnh và video','Photos and videos')),...rows,
+    !rows.length&&node('small',t('Chưa gắn tệp nào.','Nothing attached yet.')),
+    edit&&r.media.length<10&&group('ui-actions',
+      enabled('files')&&button(t('Gắn tệp của dự án','Attach a project file'),()=>briefPick(r)),
+      button(t('Gắn liên kết','Attach a link'),()=>openForm(t('Gắn liên kết','Attach a link'),[
+        briefLongLink(),field('name',t('Tên tệp','File name')),
+        field('mime',t('Loại tệp','File type'),[['image/jpeg','JPG'],['image/png','PNG'],['image/webp','WebP'],['video/mp4','MP4']]),
+        field('sha256','SHA-256')],
+        (v,w)=>w('briefs_update',briefUpdate(r,{media:[...r.media,v]})))))
+  )
+}
+function briefLongLink(){
+  const f=field('url',t('Liên kết https của tệp','Https link to the file'),'url')
+  f.querySelector('input').maxLength=2000
+  return f
+}
+async function briefPick(r){
+  const {files}=await call('files_list',{kind:'project',ref:r.project_ref,limit:100})
+  const taken=new Set(r.media.map(m=>m.file_ref))
+  const usable=files.filter(f=>(f.mime.startsWith('image/')||f.mime==='video/mp4')&&!taken.has(f.file_ref))
+  openForm(t('Gắn tệp của dự án','Attach a project file'),usable.length
+    ?[field('file_ref',t('Tệp','File'),usable.map(f=>[f.file_ref,f.name+' · v'+f.version]))]
+    :[node('p',t('Dự án chưa có ảnh hoặc video nào khác. Tải lên ở trang dự án trước.','This project has no other photo or video. Upload one on the project page first.'))],
+    usable.length?(v,w)=>w('briefs_update',briefUpdate(r,{media:[...r.media,v]})):null)
+}
 const briefOrder=['draft','review','approved','claimed','delivered']
 // The server ranks the queue by risk and names the next permitted step for this person.
 function briefChip(r,guide){
@@ -72,6 +110,7 @@ function briefEdit(r){
     briefFeedback(r),
     !r&&field('project_ref',t('Dự án','Project'),choices(projects),params().get('project')),
     field('title',t('Tiêu đề','Title'),'text',r?.title),
+    field('format',t('Định dạng','Format'),briefFormats,r?.format),
     field('provider',t('Công cụ','Provider'),briefChannels,r?.provider),
     field('destination',t('Kênh hoặc nơi nhận','Destination'),'text',r?.destination),
     field('scheduled_at',t('Giờ đăng dự kiến · giờ Việt Nam','Planned · Vietnam time'),'datetime-local',r?.scheduled_at?bStamp(r.scheduled_at):'',false),
@@ -93,8 +132,9 @@ function briefDetail(r,guide){
   const keep=result=>{briefNotes.delete(r.ref);for(const key of ['review','plan','version'])setFilter(key,'');setFilter('brief',r.ref);return result}
   const actions={submit:t('Gửi duyệt','Submit for review'),approve:t('Duyệt bản ','Approve version ')+r.version,claim:t('Nhận bàn giao','Claim'),record:t('Ghi biên nhận','Record receipt'),cancel:t('Hủy kế hoạch','Cancel plan')}
   const step=(action,cls='',symbol)=>{const control=button(actions[action],()=>openForm(actions[action],[
-    opsFacts([[t('Bài','Post'),r.title],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned]]),
+    opsFacts([[t('Bài','Post'),r.title],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned],[t('Định dạng','Format'),briefFormat(r)]]),
     ['approve','claim','submit'].includes(action)&&node('p',r.body,'brief-body'),
+    ['approve','claim','submit'].includes(action)&&briefMedia(r),
     action==='approve'&&byId('brief-feedback')?.value.trim()&&uiNote('amber','',t('Góp ý bạn đang viết sẽ không được gửi khi duyệt.','Your unsent feedback is not included in an approval.')),
     action==='record'&&field('receipt',t('Mã biên nhận từ nơi đăng','Provider receipt')),
     action==='record'&&node('small',t('Chỉ điền mã, không dán liên kết.','Enter the reference only, not a link.')),
@@ -159,12 +199,12 @@ function briefDetail(r,guide){
   const title=opsHome('brief-act',r.title+' · '+t('bản ','version ')+r.version)
   return uiCard(title,{right:briefChip(r,guide)},
     r.status!=='cancelled'&&opsTrack([t('Nháp','Draft'),briefStates.review,briefStates.approved,briefStates.claimed,briefStates.delivered],briefOrder.indexOf(r.status)),
-    opsFacts([[t('Dự án','Project'),r.project_name],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned],[t('Mã biên nhận','Receipt'),r.receipt]]),
-    node('p',r.body,'brief-body'),briefFeedback(r),
+    opsFacts([[t('Dự án','Project'),r.project_name],[t('Nơi đăng','Destination'),r.destination+' · '+provider],[t('Người chịu trách nhiệm','Responsible'),r.assignee_name],[t('Giờ đăng dự kiến','Planned'),planned],[t('Định dạng','Format'),briefFormat(r)],[t('Mã biên nhận','Receipt'),r.receipt]]),
+    node('p',r.body,'brief-body'),briefMedia(r,write&&r.status==='draft'&&owns),briefFeedback(r),
     guide&&!reviews&&uiNote(blocked?'red':r.status==='claimed'?'amber':'',t('Bước tiếp theo','Next step'),guide.next_step),
     decision,next&&next.childElementCount&&next,handoff,
     r.review_url&&group('ui-actions',copyAction(t('Sao chép liên kết duyệt riêng','Copy private review link'),r.review_url,'link','quiet'),reviews&&reassign),
-    reviews?uiNote('blue','',t('Bạn duyệt đúng bản '+r.version+'. Nếu nội dung hoặc nơi đăng thay đổi, bài quay về Nháp và cần duyệt lại. TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài.','You approve exactly version '+r.version+'. If the copy or destination changes, the post returns to draft and needs a new approval. TOPBXB records the plan and receipt and never publishes.'))
+    reviews?uiNote('blue','',t('Bạn duyệt đúng bản '+r.version+'. Nếu nội dung, tệp hoặc nơi đăng thay đổi, bài quay về Nháp và cần duyệt lại. TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài.','You approve exactly version '+r.version+'. If the copy, media or destination changes, the post returns to draft and needs a new approval. TOPBXB records the plan and receipt and never publishes.'))
       :node('small',t('TOPBXB chỉ ghi kế hoạch và biên nhận, không tự đăng bài.','TOPBXB records the plan and receipt and never publishes.')))
 }
 `
