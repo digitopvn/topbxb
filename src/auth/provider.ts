@@ -40,7 +40,9 @@ export function provider(env: Env, choice?: { authId: string; orgId: string }) {
     logger: { disabled: true },
     rateLimit: { enabled: true, storage: 'database' },
     advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
-    account: { accountLinking: { disableImplicitLinking: true }, encryptOAuthTokens: true },
+    // Google or GitHub joins the existing account with the same address, only when that provider
+    // verified the address. No provider is trusted without that check.
+    account: { accountLinking: { enabled: true }, encryptOAuthTokens: true },
     socialProviders: providers(env),
     databaseHooks: {
       user: {

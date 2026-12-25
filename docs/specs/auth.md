@@ -13,7 +13,7 @@ Optional social sign-in requires a separate provider application per environment
 | Google   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `/api/auth/callback/google` |
 | GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `/api/auth/callback/github` |
 
-Open `/login` with the invited address. If you already use a different sign-in method, sign in first and link the provider from `/organizations?manage=1`. Matching email addresses alone do not link two providers. Use the same page to switch companies in the browser. Each assistant connection keeps its own company.
+Open `/login` with the invited address. Google or GitHub joins your existing account when it reports the same address as verified. An unverified address never joins. You can also link a provider from `/organizations?manage=1`. Use the same page to switch companies in the browser. Each assistant connection keeps its own company.
 
 ## Connect Dewee or another OAuth client
 
