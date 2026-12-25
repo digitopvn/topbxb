@@ -183,18 +183,10 @@ export function metrics(a: Actor, rows: Awaited<ReturnType<typeof taskRows>>) {
   }
 }
 
-export async function brief(
-  env: Env,
-  a: Actor,
-  args: {
-    project_ref?: string
-    team_ref?: string
-    member_ref?: string
-    limit: number
-    cursor?: string
-    view?: 'standup'
-  },
-) {
+type Scope = { project_ref?: string; team_ref?: string; member_ref?: string; view?: 'standup' }
+
+// The rows a report may describe, after feature, visibility and member checks.
+export async function scoped(env: Env, a: Actor, args: Scope) {
   const paused = await env.DB.prepare(
     "SELECT 1 FROM feature_overrides WHERE org_id=? AND feature IN ('tasks','projects') AND enabled=0 LIMIT 1",
   )
@@ -218,8 +210,13 @@ export async function brief(
   const range = { project: project?.id, team: group?.id, standup: args.view === 'standup' }
   const all = await taskRows(env, a, range)
   const rows = person ? all.filter((row) => row.assignee_ref === person.id) : all
-  const report = { ...metrics(a, rows), name: project?.name ?? group?.name ?? person?.name }
-  if (range.standup) return { ...report, ...standup(a, rows, report, args) }
+  return { rows, name: project?.name ?? group?.name ?? person?.name }
+}
+
+export async function brief(env: Env, a: Actor, args: Scope & { limit: number; cursor?: string }) {
+  const { rows, name } = await scoped(env, a, args)
+  const report = { ...metrics(a, rows), name }
+  if (args.view === 'standup') return { ...report, ...standup(a, rows, report, args) }
   return { ...report, ...paginate(rows, args) }
 }
 export const reportTools = {

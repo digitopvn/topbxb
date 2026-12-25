@@ -188,7 +188,9 @@ async function browserCatalog(c: RequestContext<Context>, operation?: string) {
   const marker = c.req.header('X-WebMCP')
   const changed = () => new AppError('WORKSPACE_CHANGED', 'Reload the current workspace.', 409)
   if (!actor.sessionId || c.req.header('Authorization') || !c.req.header('X-Workspace')) throw changed()
-  const entries = await available(c.env, actor)
+  // A dashboard spec is for an agent with its own renderer connection, and is
+  // too large and time-stamped for the tab's paged, redacted results.
+  const entries = (await available(c.env, actor)).filter(([name]) => name !== 'reports_dashboard')
   const stamp = await digest(
     JSON.stringify([
       'webmcp:1',
