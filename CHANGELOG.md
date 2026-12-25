@@ -4,6 +4,7 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+- Ask Dewee opens in free chat when it is configured, and the agent can read and change your work with your own access. Changes ask for your approval first. The set commands stay one click away.
 - A content plan can carry its photos, videos and motion videos. The reviewer approves those exact files and the handoff returns them for publishing.
 - Record who contributed what in a project or task, from chat through your agent or from the project and member pages, and see a summary for any period. People are listed by name, never ranked (#56).
 - Files on customers, projects and tasks can be Word, Excel or PowerPoint documents.

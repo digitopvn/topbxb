@@ -67,7 +67,9 @@ verified private Dewee DM and never falls back to a group or email destination.
 
 ## Ask Dewee in the workspace
 
-**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer that turns set phrases into the same typed operations as the rest of the page. It is a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
+When the website chat is configured, the drawer opens in free chat. The page gives the agent three browser actions (`topbxb.find_tool`, `topbxb.read`, `topbxb.change`) over the same tools as WebMCP, run in the signed-in tab with the member's cookie and access. `topbxb.change` waits for the member's approval, and tools that need a review still show it. Results pass through the Dewee conversation and are kept in its history. Switching to the set commands is remembered until the page reloads.
+
+**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer. Its set commands turn phrases into the same typed operations as the rest of the page. They are a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
 
 It understands Vietnamese, with or without accents, and English:
 
