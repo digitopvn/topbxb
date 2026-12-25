@@ -17,6 +17,7 @@ Start with whoami, then my_day. Confirm the organization in a private conversati
 | Is the design or code ready · bàn giao | tasks_handoff | files_open, tasks_comment |
 | Which posts need review · duyệt bài | briefs_queue | briefs_list, briefs_advance |
 | What is due to collect or pay · công nợ | finance_due | finance_report |
+| Who did what · ghi nhận, cảm ơn, tổng kết đóng góp | recognitions_summary | recognitions_record |
 | What is on this week · lịch tuần này | calendar_list | meetings_create |
 | A reply to a reminder · “xong rồi” | deliveries_status with include_task=true | tasks_complete, reminders_snooze |
 | I am new here · người mới, cách dùng | guide_find with “getting started” | my_day, schedules_set |
@@ -50,6 +51,12 @@ Only send a requested invitation after preview and confirmation. Show private co
 ## When a call fails
 
 Every error returns a code, a message and usually a next_step. Follow next_step instead of repeating the call. When a listed tool is suddenly not found, an administrator paused its feature or the role changed: refresh the tool list, check whoami and tell the person. After a timeout or an internal error, read the record first, then retry with the same idempotency_key. Share a trace_id only privately for support.
+
+## Contributions
+
+When someone thanks a colleague or reports who did a piece of work, and the person you act for asks you to record it or agrees, call recognitions_record with the colleague, the project or task, what they did in plain words and a stable message reference as source. Never infer a contribution from silence or chatter, and never record one nobody stated. The record carries the name of the signed-in person, so never record on another member's authority. DUPLICATE_SOURCE means it is already saved.
+
+For “tuần này ai đã đóng góp gì” call recognitions_summary with from and to. People are listed by name. Do not rank, score or compare them. A group may only hear what every reader there may see, so give task details in a private conversation. Correct a mistake with recognitions_withdraw.
 
 ## Private handoffs
 

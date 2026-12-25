@@ -160,7 +160,7 @@ function permitted(t: Tool, a: Actor) {
   )
 }
 function dependsOn(name: string, t: Tool) {
-  if (t.feature === 'campaigns' || name === 'tasks_handoff') return 'projects'
+  if (t.feature === 'campaigns' || t.feature === 'recognitions' || name === 'tasks_handoff') return 'projects'
   if (t.feature === 'crm') return 'customers'
   if (name === 'sales_forecast') return 'sales'
   return ''
