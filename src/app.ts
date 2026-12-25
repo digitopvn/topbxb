@@ -13,6 +13,7 @@ import { missing } from './auth/views.js'
 import { iconFile, manifest } from './ui/brand.js'
 import { fontFile } from './ui/fonts.js'
 import { skill } from './skill.js'
+import { chatSignOut, webchat, webchatReady } from './webchat.js'
 
 type Context = { Bindings: Env; Variables: { actor: Actor; trace: string; fixed?: boolean } }
 export const app = new Hono<Context>()
@@ -121,7 +122,19 @@ app.get('/assets/:version/:name', (c) => {
   c.set('fixed', file.fixed)
   return c.body(file.body, 200, { 'Content-Type': file.type })
 })
+// Signing out also ends the person's Dewee identity session.
+app.use('/logout', async (c, next) => {
+  const revoke = await chatSignOut(c.req.raw, c.env)
+  await next()
+  if (revoke && c.res.status === 303)
+    await revoke().catch(() => console.warn(JSON.stringify({ trace: c.get('trace'), code: 'WEBCHAT_REVOKE_FAILED' })))
+})
 app.route('/', authRoutes)
+app.all('/api/dewee/*', (c) => {
+  if (!webchatReady(c.env)) return c.notFound()
+  if (c.req.method === 'POST' && c.req.header('origin') !== new URL(c.env.PUBLIC_URL).origin) return c.body(null, 403)
+  return webchat(c.env)(c.req.raw)
+})
 for (const path of ['/v1/*', '/mcp', '/app'])
   app.use(path, async (c, next) => {
     const req = c.req.raw,
@@ -255,7 +268,11 @@ app.get('/app', async (c) => {
   ])
     .then(([person, flags]) => ({ person, flags }) as Start)
     .catch(() => null)
+  const chat = webchatReady(c.env) ? '<meta name="dewee-chat" content="/api/dewee">' : ''
   return c.html(
-    workspace(actor.locale, start).replace('<head>', '<head><meta name="workspace" content="' + workspaceId + '">'),
+    workspace(actor.locale, start).replace(
+      '<head>',
+      '<head><meta name="workspace" content="' + workspaceId + '">' + chat,
+    ),
   )
 })

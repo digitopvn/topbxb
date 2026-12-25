@@ -2,6 +2,11 @@ export const deweeStyles = String.raw`
 dialog#dewee{width:min(500px,100vw);max-width:none;height:100dvh;max-height:100dvh;margin:0 0 0 auto;padding:0;border:0;border-left:1px solid var(--line);border-radius:0;overflow:hidden}
 dialog#dewee[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
 .dw-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px 14px;border-bottom:1px solid var(--line)}
+.dw-head>div{flex:1;min-width:0}.dw-swap{flex:none}
+.dw-chat{display:none;min-height:0;grid-row:2/4}.dw-chat>p{margin:16px 24px}
+.dw-chat dewee-chat{display:block;width:100%;height:100%;--dw-radius:0px}
+dialog#dewee.chatting .dw-chat{display:block}
+dialog#dewee.chatting :is(.dw-log,.dw-foot,.dw-head p){display:none}
 .dw-head h2{font-size:1.25rem}.dw-head p{margin:2px 0 0;color:var(--muted);font-size:var(--tiny)}
 .dw-close{width:var(--hit);height:var(--hit);padding:0;display:grid;place-items:center;flex:none;background:var(--wash)}
 .dw-log{display:flex;flex-direction:column;gap:14px;overflow-y:auto;overscroll-behavior:contain;padding:16px 24px 24px;min-width:0}
