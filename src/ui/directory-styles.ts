@@ -47,6 +47,7 @@ button.dir-new small{max-width:28ch}
 .dir-links small{font-weight:400}
 .dir-log{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .dir-log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}.dir-log li>div{display:grid;gap:2px;min-width:0}
+.credit-log{padding:14px 22px}.credit-log button.quiet{justify-self:start;padding-inline:0}
 .dir-log p{font-size:.8438rem;color:var(--ink)}.dir-log-note{font-size:.8125rem;color:var(--muted);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 button.dir-text{display:inline;min-height:0;padding:0;border:0;background:transparent;color:var(--accent);font-size:inherit;font-weight:600;text-align:left}
 button.dir-text:hover{text-decoration:underline;background:transparent}

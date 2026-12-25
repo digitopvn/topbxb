@@ -58,7 +58,7 @@ function teamPage(top) {
   }else body.append(uiNote('blue',t('Thành viên đang tạm dừng','Members are paused'),t('Danh sách thành viên sẽ trở lại khi quản trị viên bật lại.','The member list returns when an administrator enables it.')),...(tools?[group('ui-actions',tools)]:[]))
   const roleCard=uiCard(t('Vai trò làm được gì','What each role can do'),{},...Object.keys(roles).map(key=>{const line=node('p',null,'team-role');line.append(node('b',roles[key]),' · '+teamRoleHelp[key]);return line}),node('small',t('Không ai tự đổi vai trò hay gỡ chính mình.','Nobody can change or remove their own membership.')))
   roleCard.id='team-roles'
-  const lower=group('team-lower',roleCard);body.append(lower)
+  const lower=group('team-lower',roleCard);body.append(contribCard(chosen?{team_ref:chosen.ref}:{}),lower)
   if(on&&manage)teamInvites(lower)
   main.append(group(side?'team-layout':'',side,body))
 }
@@ -90,6 +90,6 @@ function teamMember(top,ref) {
   const role=uiCard(t('Vai trò','Role'),{},teamRole(person),node('p',teamRoleAbout(person.role)),person.ref===me.member_ref&&node('small',t('Bạn không thể đổi vai trò của chính mình.','You cannot change your own role.')))
   const work=enabled('tasks')&&enabled('projects')&&uiCard(t('Việc đang mở','Open tasks'),{flush:true,right:node('small',own.length)},own.length?group('proj-tree',...own.map(r=>projTask(r,0))):node('p',t('Không có việc mở nào bạn được xem.','No open tasks you can see.'),'proj-none'))
   const care=clients.length&&uiCard(t('Khách hàng phụ trách','Customers owned'),{flush:true,right:node('small',clients.length)},uiTable([labels.customers,t('Bước tiếp theo','Next step')],clients.map(c=>({href:'#customers?customer='+encodeURIComponent(c.ref),cells:[c.name,c.next_step||'—']})),'1fr 1.4fr',t('Khách hàng phụ trách','Customers owned')))
-  main.append(group('dir-split',group('dir-side',work,care),group('dir-side',role)))
+  main.append(group('dir-split',group('dir-side',work,care,contribCard({member_ref:ref})),group('dir-side',role)))
 }
 `
