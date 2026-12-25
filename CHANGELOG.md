@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+- Free chat with Dewee inside the Ask Dewee panel for signed-in members, once the Dewee website chat integration is configured.
+
 ## 0.9.0 - 2026-12-24
 
 ### Features

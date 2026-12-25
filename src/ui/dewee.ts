@@ -15,6 +15,33 @@ function syncDewee(){
   dwTrigger.setAttribute('aria-label',t('Hỏi Dewee','Ask Dewee'))
   if(dwTrigger.hidden&&dwBox?.open)dwClose()
 }
+// The free chat widget. The integrity hash pins the exact published file.
+let dwChatFile
+function dwLoadChat(){
+  return dwChatFile||=new Promise((done,fail)=>{
+    const tag=node('script')
+    tag.src='https://webchat-cdn.dewee.sh/dewee-webchat@0.4.2/dewee-webchat.js'
+    tag.integrity='sha384-3cl6K+IqczJXDJqyqG5I6iGkwmLwyQQ2MxAESyBDLsT5+X5mvFsADGRLPMbTxR/H';tag.crossOrigin='anonymous'
+    tag.onload=done;tag.onerror=()=>{dwChatFile=null;tag.remove();fail()}
+    document.head.append(tag)
+  })
+}
+function dwChatSwitch(endpoint){
+  const swap=button(t('Trò chuyện','Chat'),async()=>{
+    const chatting=dwBox.classList.toggle('chatting')
+    swap.textContent=chatting?t('Lệnh nhanh','Commands'):t('Trò chuyện','Chat')
+    if(!chatting)return dwInput.focus()
+    const area=dwBox.querySelector('.dw-chat')
+    if(area.querySelector('dewee-chat'))return
+    area.replaceChildren(node('p',t('Đang mở trò chuyện…','Opening chat…')))
+    try{await dwLoadChat()}catch{area.replaceChildren(node('p',t('Chưa mở được trò chuyện. Kiểm tra mạng rồi bấm Lệnh nhanh, sau đó thử lại.','Chat could not open. Check your connection, go back to Commands and try again.'),'red'));return}
+    const chat=document.createElement('dewee-chat'),root=document.documentElement
+    for(const [name,value] of Object.entries({endpoint,mode:'inline',title:'Dewee',locale:t('vi','en'),theme:root.dataset.theme||'auto',
+      'accent-color':getComputedStyle(root).getPropertyValue('--accent').trim(),'show-reasoning':'false'}))chat.setAttribute(name,value)
+    area.replaceChildren(chat)
+  },'quiet dw-swap')
+  return swap
+}
 function dwBuild(){
   dwBox=node('dialog');dwBox.id='dewee';dwBox.setAttribute('aria-labelledby','dewee-title')
   const title=node('h2',t('Hỏi Dewee','Ask Dewee')),close=button('',dwClose,'dw-close')
@@ -31,7 +58,8 @@ function dwBuild(){
   dwForm.onsubmit=event=>{event.preventDefault();const text=dwInput.value.trim();if(text&&!dwBusy){dwInput.value='';dwRun(text)}}
   dwTips=group('dw-tips')
   const lead=node('p',t('Tra cứu và đổi việc bằng câu ngắn, theo mẫu có sẵn','Look up and change work with short set phrases'))
-  dwBox.append(group('dw-head',group('',title,lead),close),dwLog,
+  const endpoint=document.querySelector('meta[name="dewee-chat"]')?.content
+  dwBox.append(group('dw-head',group('',title,lead),endpoint&&dwChatSwitch(endpoint),close),dwLog,endpoint&&group('dw-chat'),
     group('dw-foot',dwTips,dwForm,node('small',t('Chỉ thay đổi dữ liệu khi bạn bấm Xác nhận. Không gửi tin cho khách hàng.','Data changes only when you press Confirm. Nothing is sent to customers.'))))
   dwBox.addEventListener('cancel',event=>{event.preventDefault();dwClose()})
   dwBox.addEventListener('pointerdown',event=>{if(event.target===dwBox)dwClose()})
@@ -44,7 +72,7 @@ function deweeOpen(text=''){
   closePanels();closeQuickFinder()
   // Another company or person never sees an earlier exchange in this page.
   const owner=me.organization+'/'+me.member_ref
-  if(dwOwner!==owner){dwOwner=owner;dwPending=null;dwLog.replaceChildren()}
+  if(dwOwner!==owner){dwOwner=owner;dwPending=null;dwLog.replaceChildren();dwBox.querySelector('.dw-chat')?.replaceChildren()}
   const here=main.querySelector('h1')?.textContent||''
   dwWatching.replaceChildren(uiChip(t('Đang xem: ','Viewing: ')+here,'',current()),uiChip(t('Dùng quyền của bạn','Uses your access'),'green','lock'))
   if(!dwLog.contains(dwWatching))dwLog.prepend(dwWatching)
@@ -54,6 +82,8 @@ function deweeOpen(text=''){
     dwReturn=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:dwTrigger
     dwBox.showModal();dwFit()
   }
+  // A question passed in, such as from quick find, is answered by the set commands.
+  if(text&&dwBox.classList.contains('chatting'))dwBox.querySelector('.dw-swap').click()
   dwInput.focus({preventScroll:true})
   if(text)dwRun(text)
 }
@@ -76,7 +106,8 @@ function dwHelp(first){
       :first||t('Dewee ở đây làm được những việc này:','Here is what Dewee can do on this page:')),
     group('dw-set',node('strong',t('Tra cứu','Look up')),...ask.map(dwTip)),
     doing.length>0&&group('dw-set',node('strong',t('Thay đổi, luôn hỏi lại trước khi lưu','Change, always asks before saving')),...doing.map(dwTip)),
-    node('small',t('Muốn hỏi tự do, hãy nhắn riêng cho Dewee trong kênh bạn đã kết nối.','For free-form questions, message Dewee privately in the channel you connected.')))
+    node('small',document.querySelector('meta[name="dewee-chat"]')?t('Muốn hỏi tự do, bấm Trò chuyện ở đầu khung.','For free-form questions, press Chat at the top.')
+      :t('Muốn hỏi tự do, hãy nhắn riêng cho Dewee trong kênh bạn đã kết nối.','For free-form questions, message Dewee privately in the channel you connected.')))
 }
 async function dwRun(text){
   dwDrop()

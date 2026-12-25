@@ -33,6 +33,12 @@ export interface Env {
   DEWEE_DESTINATIONS?: string
   DEWEE_REMINDER_ORIGIN?: string
   DEWEE_REMINDER_KEY?: string
+  DEWEE_CCP_CHAT_URL?: string
+  DEWEE_WEBCHAT_INTEGRATION_ID?: string
+  DEWEE_WEBCHAT_INTEGRATION_SECRET?: string
+  DEWEE_WEBCHAT_SECRET?: string
+  DEWEE_IDENTITY_APP_ID?: string
+  DEWEE_IDENTITY_ASSERTION_SECRET?: string
 }
 export type Tool = {
   description: string
