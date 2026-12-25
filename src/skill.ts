@@ -62,6 +62,10 @@ Match the verified company with whoami. Use guide_find or one relevant read, sta
 
 For a team check-in call reports_render with view set to standup. Start with up to three issues that need help. Name the project, blocker, who can act and what they should do next. Distinguish waiting on someone from blocking others. Follow next_cursor for more. Only share work the audience may see.
 
+## Send a file into the chat
+
+Find the file with files_list, then call files_open. A client that can receive files gets it attached; send that attachment to the person who asked, in their private conversation. If no file arrived, say so and point to Files on the record in the workspace. Never paste a download link into chat. For a spreadsheet, exports_create gives a CSV the same way. To make it a Google Sheet, upload the CSV with the workspace's Google Drive tool and convert it; TOPBXB itself does not write to Google.
+
 ## Private reminders
 
 Stay in a verified direct conversation. Check the company with whoami and read schedules_list.

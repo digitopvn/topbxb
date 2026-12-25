@@ -11,9 +11,9 @@ function attachmentButton(kind,record,webStamp){
   event.stopPropagation()
   const list=group('file-list'),status=node('p'),feedback=group('b-tools'),picker=node('input')
   status.setAttribute('role','status');feedback.setAttribute('role','alert')
-  const formats={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',txt:'text/plain',csv:'text/csv'}
+  const formats={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',txt:'text/plain',csv:'text/csv',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
   picker.type='file';picker.hidden=true;picker.accept=Object.keys(formats).map(ext=>'.'+ext).join(',')
-  const hint=t('PDF, JPG, PNG, WebP, MP4, TXT hoặc CSV, tối đa 25 MiB.','PDF, JPG, PNG, WebP, MP4, TXT or CSV, up to 25 MiB.')
+  const hint=t('PDF, Word, Excel, PowerPoint, ảnh, MP4, TXT hoặc CSV, tối đa 25 MiB.','PDF, Word, Excel, PowerPoint, images, MP4, TXT or CSV, up to 25 MiB.')
   const policy=node('small',t('Chỉ người tải tệp lên mới có thể thêm phiên bản tại hồ sơ gốc.','Only the uploader can add versions on the original record.'))
   policy.hidden=true
   const upload=group('b-detail',button(t('Tải tệp lên','Upload file'),()=>choose(),'primary'),node('small',hint),picker)

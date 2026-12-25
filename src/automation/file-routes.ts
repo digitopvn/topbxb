@@ -5,6 +5,14 @@ import { file, fileAccess } from './files.js'
 
 export const fileRoutes = new Hono<{ Bindings: Env; Variables: { actor: Actor } }>()
 
+// An Office file is a ZIP whose entry names stay readable. Require the main part of the
+// named format and refuse a macro project, which these three types never carry.
+function officeFile(bytes: Uint8Array, mainPart: string) {
+  if (bytes[0] !== 80 || bytes[1] !== 75 || bytes[2] !== 3 || bytes[3] !== 4) return false
+  const names = new TextDecoder('latin1').decode(bytes)
+  return names.includes('[Content_Types].xml') && names.includes(mainPart) && !names.includes('vbaProject.bin')
+}
+
 function matchesType(bytes: Uint8Array, mime: string) {
   const prefix = new TextDecoder().decode(bytes.subarray(0, 12))
   switch (mime) {
@@ -26,6 +34,12 @@ function matchesType(bytes: Uint8Array, mime: string) {
       } catch {
         return false
       }
+    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      return officeFile(bytes, 'word/document.xml')
+    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+      return officeFile(bytes, 'xl/workbook.xml')
+    case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+      return officeFile(bytes, 'ppt/presentation.xml')
     default:
       return false
   }
@@ -100,14 +114,16 @@ export function attachment(bytes: ArrayBuffer, filename: string, mime = 'applica
   })
 }
 
-fileRoutes.get('/files/:id/content', async (c) => {
-  const actor = c.get('actor')
-  await checkFeature(c.env, actor, 'files')
+// One permission check for every way of reading a stored file.
+export async function fileContent(env: Env, actor: Actor, id: string) {
+  await checkFeature(env, actor, 'files')
   if (!actor.scopes.includes('work:read')) throw unavailable()
-  const f = await file(c.env, actor, c.req.param('id'))
-  const blob = await c.env.FILES.get(f.object_key)
+  const f = await file(env, actor, id)
+  const blob = await env.FILES.get(f.object_key)
   if (!blob) throw unavailable()
   const bytes = await blob.arrayBuffer()
   if ((await sha256(bytes)) !== f.sha256) throw invalid()
   return attachment(bytes, f.name)
-})
+}
+
+fileRoutes.get('/files/:id/content', (c) => fileContent(c.env, c.get('actor'), c.req.param('id')))

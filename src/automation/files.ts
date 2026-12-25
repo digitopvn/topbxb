@@ -11,6 +11,9 @@ export const types = z.enum([
   'video/mp4',
   'text/plain',
   'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ])
 const context = { kind: z.enum(['customer', 'project', 'task']), ref: z.string().min(1).max(256) }
 const fileRef = { file_ref: z.uuid() }

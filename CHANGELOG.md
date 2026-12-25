@@ -4,6 +4,9 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+- Files on customers, projects and tasks can be Word, Excel or PowerPoint documents.
+- An agent that can receive files now gets the stored file or CSV export itself, so it can send it to you in chat.
+
 ## 0.10.0 - 2026-12-25
 
 - Google and GitHub sign-in now join your existing account when the provider verified the same email address.
