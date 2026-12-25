@@ -96,6 +96,21 @@ test('A client that declares downloads gets a link that lives only as long as th
   assert.deepEqual(Buffer.from(await got.arrayBuffer()), workbook)
   assert.equal((await app.request(env.PUBLIC_URL + '/downloads/' + 'a'.repeat(64), {}, env)).status, 404)
 
+  const wrongName = { kind: 'project', ref, name: 'macro.xlsm', mime: xlsx, size: 1, sha256: 'a'.repeat(64) }
+  await assert.rejects(invoke(env, owner, 'files_prepare_upload', wrongName), { code: 'INVALID_FILE' })
+
+  // Revoking the key that asked ends its links while the person stays a member.
+  await env.DB.prepare(
+    "INSERT INTO api_keys(id,org_id,user_id,name,hash,scopes,expires_at) VALUES('k',?,?,'test','h','[]','2999-01-01')",
+  )
+    .bind(owner.orgId, owner.userId)
+    .run()
+  const viaKey = await open(env, { ...owner, apiKeyId: 'k' }, stored.file_ref, capabilities)
+  const keyUrl = viaKey._meta['io.modelcontextprotocol/files'].downloads[0].url
+  assert.equal((await app.request(keyUrl, {}, env)).status, 200)
+  await env.DB.prepare("UPDATE api_keys SET revoked_at='2000-01-01' WHERE id='k'").run()
+  assert.equal((await app.request(keyUrl, {}, env)).status, 404)
+
   // Losing membership ends the link at once.
   await env.DB.prepare('UPDATE memberships SET active=0 WHERE org_id=? AND user_id=?')
     .bind(owner.orgId, owner.userId)

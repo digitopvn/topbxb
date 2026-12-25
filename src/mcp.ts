@@ -157,9 +157,13 @@ export function mcp(req: Request, env: Env, actor: Actor) {
               const declared =
                 declaresDownload((context.mcpReq as { envelope?: unknown }).envelope) ||
                 declaresDownload(context.mcpReq._meta)
-              const target = declared
-                ? await downloadTarget(env, { ...caller, feature: tool.feature }, name, data)
-                : undefined
+              let target
+              try {
+                if (declared) target = await downloadTarget(env, { ...caller, feature: tool.feature }, name, data)
+              } catch (e) {
+                // The call itself succeeded and may have written. Answer it without the file.
+                console.warn(JSON.stringify({ trace: actor.traceId, tool: name, code: problem(e).code }))
+              }
               return {
                 ...(target ? { _meta: { [filesExtension]: { downloads: [target] } } } : {}),
                 structuredContent: { ...data, trace_id: actor.traceId },
