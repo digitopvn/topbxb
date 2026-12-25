@@ -91,7 +91,7 @@ function webValid(input,{properties,required}){
   })
 }
 function webDraft(){
-  return save.disabled||document.querySelector('dialog[open],main form :is(input,textarea,select),main [contenteditable=true]')
+  return save.disabled||document.querySelector('dialog[open]:not(#dewee.chatting),main form :is(input,textarea,select),main [contenteditable=true]')
 }
 async function webExecute(scope,name,input,schema,readOnly,caller,run){
   if(!webValid(input,schema))return webError('INVALID_INPUT','Kiểm tra tên và bộ lọc rồi thử lại.','Check the name and supported filters, then retry.')

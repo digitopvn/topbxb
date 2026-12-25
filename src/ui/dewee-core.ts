@@ -225,7 +225,7 @@ function dwPlan(intent,d){
   }
   if(intent.type==='create'){
     if(!intent.project&&!intent.project_ref){
-      if(!d.projects.length)return dwSay(t('Chưa có dự án nào để thêm việc.','There is no project to add the task to yet.'))
+      if(!d.projects.length)return dwSay(t('Chưa có dự án nào để thêm việc. Hãy tạo dự án ở trang Dự án trước, rồi gửi lại câu này.','There is no project to add the task to yet. Create one on the Projects page first, then send this again.'))
       return {kind:'choose',text:t('Thêm “'+intent.title+'” vào dự án nào?','Which project should “'+intent.title+'” go in?'),more:Math.max(0,d.projects.length-8),
         options:d.projects.slice(0,8).map(r=>({label:r.name,hint:r.team_name||'',intent:{...intent,project_ref:r.ref}}))}
     }

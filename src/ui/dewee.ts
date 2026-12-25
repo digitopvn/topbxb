@@ -1,7 +1,9 @@
+import { deweeActions } from './dewee-actions.js'
 import { deweeCore } from './dewee-core.js'
 
 export const dewee = String.raw`
 ${deweeCore}
+${deweeActions}
 const dwTrigger=byId('dewee-trigger')
 let dwBox,dwLog,dwInput,dwForm,dwTips,dwWatching,dwReturn,dwOwner,dwBusy=false,dwPending=null
 function dwState(){
@@ -41,6 +43,8 @@ document.querySelector('form[action="/logout"]')?.addEventListener('submit',even
 function dwChatSwitch(endpoint){
   const swap=button(t('Trò chuyện','Chat'),async()=>{
     const chatting=dwBox.classList.toggle('chatting')
+    // Someone who chose the set commands gets them again next time.
+    dwBox.dataset.commands=chatting?'':'1'
     swap.textContent=chatting?t('Lệnh nhanh','Commands'):t('Trò chuyện','Chat')
     if(!chatting)return dwInput.focus()
     const area=dwBox.querySelector('.dw-chat')
@@ -56,6 +60,11 @@ function dwChatSwitch(endpoint){
     chat.style.setProperty('--dw-accent-contrast','var(--light)')
     dwChatTheme(chat)
     area.replaceChildren(chat)
+    try{
+      chat.configure({getPageContext:()=>({app:'TOPBXB',page:location.hash.slice(0,200),
+        help:'For TOPBXB data call topbxb.find_tool, then topbxb.read or topbxb.change.'})})
+      chat.registerActions(await dwActions())
+    }catch{area.prepend(node('p',t('Dewee chưa đọc được dữ liệu TOPBXB. Tải lại trang để thử lại.','Dewee cannot read TOPBXB data yet. Reload the page to try again.'),'red'))}
   },'quiet dw-swap')
   return swap
 }
@@ -100,8 +109,10 @@ function deweeOpen(text=''){
     dwBox.showModal();dwFit()
   }
   // A question passed in, such as from quick find, is answered by the set commands.
-  if(text&&dwBox.classList.contains('chatting'))dwBox.querySelector('.dw-swap').click()
-  if(dwBox.classList.contains('chatting'))dwBox.querySelector('.dw-swap').focus()
+  if(text&&dwBox.classList.contains('chatting')){dwBox.querySelector('.dw-swap').click();dwBox.dataset.commands=''}
+  const swap=dwBox.querySelector('.dw-swap')
+  if(!text&&swap&&!dwBox.dataset.commands&&!dwBox.classList.contains('chatting'))swap.click()
+  if(dwBox.classList.contains('chatting'))swap.focus()
   else dwInput.focus({preventScroll:true})
   if(text)dwRun(text)
 }
