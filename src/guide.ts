@@ -41,6 +41,13 @@ const paths = [
     'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze schedules_workday deliveries_status reminders_unlink delivery_targets_set',
   ],
   [
+    'group-reminders',
+    'Nhắc việc trong nhóm',
+    'Group reminders',
+    'nhóm group channel kênh zalo discord nhắc việc tiến độ timeline digest',
+    'group_reminders_list group_reminders_preview group_reminders_set group_reminders_remove',
+  ],
+  [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',

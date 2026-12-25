@@ -267,6 +267,7 @@ const recovery: Record<string, string> = {
   SCHEDULE_INACTIVE: 'Offer to start their reminders with schedules_set, then retry once they agree.',
   DESTINATION_UNAVAILABLE: 'Read delivery_targets_list and help the person reconnect a private channel. Do not switch to email.',
   UNLINK_PENDING: 'Delivery has stopped here. Call reminders_unlink again to finish in Dewee.',
+  GROUP_NOT_CONFIGURED: 'Read group_reminders_list. An operator must add the verified group to the deployment before an admin can approve it. Do not retry.',
   REMINDER_NOT_CONFIGURED: 'An administrator must finish the reminder setup. Say so and do not retry.',
   REMINDER_GATEWAY_REFUSED: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
   REMINDER_GATEWAY_UNREACHABLE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
