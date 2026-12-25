@@ -1,7 +1,7 @@
 // Builds an AK Render Page Spec from work the requester can already see. TOPBXB
 // never calls the renderer and never hands it a grant: the agent publishes the
-// returned spec. Only names, statuses, progress and dates leave with it, so keep
-// notes, blocker text, contacts, amounts and record references out.
+// returned spec. Names (as written), statuses, progress and dates leave with it,
+// so keep notes, blocker text, contacts, amounts and record references out.
 import { z } from 'zod'
 import type { Actor, Env } from '../shared.js'
 import { admin, local } from './access.js'
@@ -14,12 +14,19 @@ type Row = Awaited<ReturnType<typeof taskRows>>[number]
 const BOARD_CARDS = 60
 const CHART_ITEMS = 40
 const CHART_LANES = 8
-const DEADLINES = 200
-const MAX_CARDS = 240
+// Lower than the block limits: the agent copies the whole spec into its publish call.
+const DEADLINES = 60
+const MAX_CARDS = 120
 const WEEKS = 16
 
+// Cut by code point, so a limit never leaves half an emoji behind.
 const clip = (text: string, size: number) =>
-  text.length > size ? text.slice(0, size - 1).trimEnd() + '…' : text
+  text.length > size
+    ? text
+        .slice(0, size - 1)
+        .replace(/[\uD800-\uDBFF]$/, '')
+        .trimEnd() + '…'
+    : text
 const shift = (day: string, days: number) => {
   const date = new Date(day + 'T00:00:00Z')
   date.setUTCDate(date.getUTCDate() + days)
@@ -70,12 +77,13 @@ export const dashboardTools = {
     async (env, a, args) => {
       const { rows, name } = await scoped(env, a, args)
       const t = (en: string, vi: string) => local(a, en, vi)
-      const report = metrics(a, rows)
       const teams = await teamsByProject(env, a)
       const today = new Date().toLocaleDateString('sv-SE', {
         timeZone: 'Asia/Ho_Chi_Minh',
       })
       const work = rows.filter((r) => r.leaf && r.status !== 'cancelled')
+      // Tiles count the same leaf tasks as the tables and boards below them.
+      const report = metrics(a, work)
       const open = work.filter((r) => r.open)
       // Open work first, so a limit drops finished cards before unfinished ones.
       const ordered = [...open, ...work.filter((r) => !r.open)]
@@ -215,7 +223,16 @@ export const dashboardTools = {
         })),
       }))
 
-      const deadlines = dated.filter((x) => x.r.open && x.due).sort((x, y) => x.end.localeCompare(y.end))
+      // A parent task with its own deadline is a milestone. Upcoming dates come
+      // first, then the most recently missed, so a limit never hides what is next.
+      const due = rows.flatMap((r) => {
+        const when = r.open ? span(r) : undefined
+        return when?.due ? [{ r, end: when.due }] : []
+      })
+      const deadlines = [
+        ...due.filter((x) => x.end >= today).sort((x, y) => x.end.localeCompare(y.end)),
+        ...due.filter((x) => x.end < today).sort((x, y) => y.end.localeCompare(x.end)),
+      ]
       const timeline = deadlines.length
         ? {
             type: 'timeline',
@@ -224,7 +241,7 @@ export const dashboardTools = {
               title: title(r),
               text: [r.assignee_name ?? unassigned, r.project_name, state(r)]
                 .join(' · ')
-                .replace(/[*`]/g, ''),
+                .replace(/[*`\[\]<>]/g, ''),
             })),
           }
         : {
@@ -239,6 +256,19 @@ export const dashboardTools = {
         outside_gantt: dated.length - inWindow.length,
         deadlines: Math.max(0, deadlines.length - DEADLINES),
       }
+      // Say on the page itself what it leaves out, not only in the tool result.
+      const gaps = [
+        omitted.cards &&
+          t(`${omitted.cards} tasks over the size limit`, `${omitted.cards} việc vượt giới hạn hiển thị`),
+        omitted.outside_gantt &&
+          t(
+            `${omitted.outside_gantt} outside the Gantt weeks`,
+            `${omitted.outside_gantt} việc ngoài khoảng tuần của Gantt`,
+          ),
+        omitted.undated && t(`${omitted.undated} without a date`, `${omitted.undated} việc chưa có ngày`),
+        omitted.deadlines &&
+          t(`${omitted.deadlines} more deadlines`, `${omitted.deadlines} hạn khác chưa liệt kê`),
+      ].filter(Boolean)
       const stats = (label: string, value: number | string) => ({
         label,
         value: String(value),
@@ -259,11 +289,10 @@ export const dashboardTools = {
                 new Date(report.as_of).toLocaleString(a.locale === 'vi' ? 'vi-VN' : 'en-GB', {
                   timeZone: 'Asia/Ho_Chi_Minh',
                 }) +
-                (omitted.cards
-                  ? t(
-                      `. ${omitted.cards} more tasks are not listed; narrow by project or team.`,
-                      `. Còn ${omitted.cards} việc chưa liệt kê; hãy lọc theo dự án hoặc nhóm.`,
-                    )
+                (gaps.length
+                  ? t('. Not shown: ', '. Chưa hiển thị: ') +
+                    gaps.join(', ') +
+                    t('. Narrow by project or team.', '. Hãy lọc theo dự án hoặc nhóm.')
                   : ''),
             },
             {

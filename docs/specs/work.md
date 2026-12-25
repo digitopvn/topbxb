@@ -45,7 +45,7 @@ Access rules require `org:admin`. Pausing a feature hides its records from linke
 
 ## Dashboard in chat
 
-`reports_dashboard` answers a request for a visual view in a private conversation: tables by team, project and member, a kanban, a weekly Gantt chart and upcoming deadlines, optionally for one project, team or member. It returns an AK Render page spec. The agent publishes that spec with its own `ak-render` connection; TOPBXB does not call the renderer and holds no key for it. What the spec may contain and who can switch it off are in [ADR 0007](../adr/0007-dashboard-renderer.md).
+`reports_dashboard` answers a request for a visual view in a private conversation: tables by team, project and member, a kanban, a weekly Gantt chart and upcoming deadlines, optionally for one project, team or member. It returns an AK Render page spec. The agent publishes that spec with its own `ak-render` connection; TOPBXB does not call the renderer and holds no key for it. Browser tools (WebMCP) do not offer it. What the spec may contain and who can switch it off are in [ADR 0007](../adr/0007-dashboard-renderer.md).
 
 ## Daily check-in and handoff
 

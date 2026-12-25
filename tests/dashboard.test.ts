@@ -54,20 +54,33 @@ test('A dashboard carries only visible names, statuses and dates', async () => {
   assert.ok(!JSON.stringify(await dashboard(other)).includes('Đặt địa điểm'))
 })
 
-test('Large workspaces split into blocks the renderer accepts and say what was left out', async () => {
+test('Large workspaces stay within limits, keep upcoming deadlines and say what was left out', async () => {
   const { owner, task, dashboard } = await workspace()
-  for (let i = 0; i < 245; i++) await task('Việc ' + i, { due_date: '2020-12-14' })
+  for (let i = 0; i < 125; i++) await task('Việc ' + i, { due_date: '2020-12-14' })
+  await task('Sắp tới', { due_date: '2099-01-05' })
   const result = await dashboard(owner, { from: '2020-12-14' })
   assert.deepEqual(
     tab(result, 'kanban').map((b: any) => b.cards.length),
-    [60, 60, 60, 60],
+    [60, 60],
   )
   assert.deepEqual(
     tab(result, 'gantt').map((b: any) => b.items.length),
-    [40, 40, 40, 40, 40, 40],
+    [40, 40, 40],
   )
-  assert.equal(tab(result, 'timeline')[0].items.length, 200)
-  assert.deepEqual([result.omitted.cards, result.omitted.deadlines], [5, 40])
+  const deadlines = tab(result, 'timeline')[0].items
+  assert.deepEqual([deadlines.length, deadlines[0].title], [60, 'Sắp tới'])
+  assert.deepEqual([result.omitted.cards, result.omitted.deadlines], [6, 66])
+  assert.match(result.spec.blocks[1].text, /6 việc vượt giới hạn hiển thị.*66 hạn khác/)
+})
+
+test('An overdue parent is a deadline, and the tiles agree with the tables', async () => {
+  const { owner, task, dashboard } = await workspace()
+  const parent = await task('Mốc khai mạc', { due_date: '2020-12-14' })
+  await task('Chuẩn bị', { parent_ref: parent.ref })
+  const result = await dashboard(owner)
+  assert.equal(tab(result, 'timeline')[0].items[0].title, 'Mốc khai mạc')
+  assert.equal(result.spec.blocks[2].items[2].value, '0')
+  assert.equal(tab(result, 'overview')[0].rows[0][3], '0')
 })
 
 test('Pausing dashboards or reports stops data leaving for a renderer', async () => {
