@@ -62,14 +62,14 @@ An organization administrator with `org:admin` must approve each named route wit
 
 ## Group reminders
 
-An owner or admin can let one Zalo group or Discord channel receive a daily digest of chosen projects ([ADR 0007](../adr/0007-group-audience.md)). The scheduler reads with that company grant. No member's permission or personal link is used.
+An owner or admin can let one Zalo group or Discord channel receive a daily digest of chosen projects ([ADR 0008](../adr/0008-group-audience.md)). The scheduler reads with that company grant. No member's permission or personal link is used.
 
 1. **Operator.** Create a message webhook in the Dewee workspace for the channel instance, verify the group's chat ID, and add it to the deployment secret `DEWEE_GROUPS`, keyed by organization ID and then by a short name people recognize: `{"<org>":{"production":{"url":"https://…/v1/webhooks/message","token":"…","channel":"…","chatId":"…","kind":"group"}}}`. Keep it out of tool arguments, logs and source control. A Dewee gateway must accept `peer_kind` on that webhook; an older one can address a quiet Zalo group as a direct chat.
 2. **Admin.** In a private conversation, call `group_reminders_list`, check `group_reminders_preview` with the chosen projects, then `group_reminders_set`. Everyone in that chat can read the digest.
 3. **Delivery.** One digest per group and local day, within four hours of `brief_at` (08:30 Vietnam time by default), weekdays unless `weekends` is on. It lists project and task names, assignee names, deadlines, blocked state and counts. A group with nothing open gets nothing. A timeout is recorded `unknown` and never replayed; there is no email fallback.
 4. **Stop.** `group_reminders_remove` withdraws the grant. Pausing `schedules`, `projects` or `tasks` also stops it. Changing the chat or gateway URL in the secret requires a new approval.
 
-Back up the database and apply [migration 0025](../../migrations/0025-group-reminders.sql) before deploying.
+Back up the database and apply [migration 0026](../../migrations/0026-group-reminders.sql) before deploying.
 
 ## Files
 

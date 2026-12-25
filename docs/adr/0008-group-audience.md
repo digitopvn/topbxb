@@ -1,4 +1,4 @@
-# 0007 · A shared chat has its own grant
+# 0008 · A shared chat has its own grant
 
 Accepted on 2026-12-25 ([issue 59](https://github.com/digitopvn/topbxb/issues/59)).
 

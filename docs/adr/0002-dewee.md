@@ -6,7 +6,7 @@ Use one spokesperson in a Zalo Personal group. Specialists coordinate behind it.
 
 Use a private authenticated conversation or the hosted workspace whenever the host cannot prove which person is acting. Group messages can direct people to their private workspace. Never give the group an owner's personal connection. Return private reports and downloads privately. A production group rollout requires proof with two differently privileged people, a revoked member and a reconnect.
 
-A shared chat gets data only through its own company grant ([ADR 0007](0007-group-audience.md)).
+A shared chat gets data only through its own company grant ([ADR 0008](0008-group-audience.md)).
 
 TOPBXB owns deadlines, deduplication, quiet hours and opt-in. In a private conversation, a member can choose email or one approved private chat route and can pause their own reminders. Scheduled work uses that scoped destination and rechecks membership. Keep personal grants out of cron. Use connected email when an approved chat route is unavailable or definitively refused; never silently retry an ambiguous external send on another channel.
 
