@@ -43,6 +43,10 @@ Access rules require `org:admin`. Pausing a feature hides its records from linke
 - `reports_project`, `reports_team`, `reports_member` and `reports_overview` count visible, unarchived, non-cancelled leaf tasks. Completion is the share marked done. With no eligible leaves, progress is null. Blocked and overdue counts may overlap. `reports_render` produces a private text briefing from live data.
 - `my_day` orders open assignments by deadline. All-day work sorts at the end of the day in its own time zone. Undated tasks come last. `needs_reassignment` identifies open assignments whose owner is inactive or has lost access to the task or its project.
 
+## Dashboard in chat
+
+`reports_dashboard` answers a request for a visual view in a private conversation: tables by team, project and member, a kanban, a weekly Gantt chart and upcoming deadlines, optionally for one project, team or member. It returns an AK Render page spec. The agent publishes that spec with its own `ak-render` connection; TOPBXB does not call the renderer and holds no key for it. What the spec may contain and who can switch it off are in [ADR 0007](../adr/0007-dashboard-renderer.md).
+
 ## Daily check-in and handoff
 
 Call `reports_render` with `view: "standup"` and an optional team, project or member filter. Use the caller's company and rights. The default report remains available. The standup orders open work by explicit blockers, missed deadlines, missing or unavailable owners, work holding others up, waiting work and remaining assignments. Within a group, deadlines and task references break ties. Pagination applies after ranking. `open_total` counts open rows including parents. Completion still counts leaves. Waiting and blocking counts may overlap with each other and with blocked or late work.
