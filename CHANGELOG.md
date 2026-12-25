@@ -4,6 +4,8 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-25
+
 - Google and GitHub sign-in now join your existing account when the provider verified the same email address.
 - Free chat with Dewee inside the Ask Dewee panel for signed-in members, once the Dewee website chat integration is configured.
 
