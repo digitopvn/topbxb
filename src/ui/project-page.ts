@@ -33,7 +33,7 @@ async function projPage(top,ref) {
     stats.end&&uiChip(t('Hạn cuối ','Last due ')+bDate(stats.end)+(days>0?t(' · còn '+days+' ngày',' · '+days+(days===1?' day left':' days left')):days===0?t(' · hôm nay',' · today'):''),days<0?'amber':'','late')))
   if(mayAdd)barAction(button('+ '+t('Thêm việc','Add task'),()=>newTask({project_ref:item.ref}),'primary'))
   const access=dirAdmin()&&!item.archived
-  const tabs=[work&&['tasks',labels.tasks,rows.length],['overview',t('Tổng quan','Overview')],enabled('files')&&!item.archived&&['files',t('Tệp','Files')],work&&['activity',t('Hoạt động','Activity')],access&&['access',t('Quyền truy cập','Access')]].filter(Boolean)
+  const tabs=[work&&['tasks',labels.tasks,rows.length],['overview',t('Tổng quan','Overview')],enabled('files')&&!item.archived&&['files',t('Tệp','Files')],work&&['activity',t('Hoạt động','Activity')],enabled('recognitions')&&!item.archived&&['credit',t('Đóng góp','Contributions')],access&&['access',t('Quyền truy cập','Access')]].filter(Boolean)
   const tab=tabs.some(([key])=>key===p.get('tab'))?p.get('tab'):tabs[0][0],focus=tab==='tasks'?p.get('focus')||'':''
   if(work){
     const count=status=>rows.filter(r=>r.status===status).length
@@ -53,6 +53,7 @@ async function projPage(top,ref) {
   if(tab==='tasks')page.append(group('dir-split',projTree(item,rows,focus,mayAdd),group('dir-side',brief,recent(4),people)))
   else if(tab==='files')page.append(projFiles(item))
   else if(tab==='activity')page.append(recent(20))
+  else if(tab==='credit')page.append(contribCard({project_ref:item.ref}))
   else if(tab==='access')page.append(projAccess(item))
   else{
     const near=rows.filter(r=>r.open&&(r.status==='blocked'||r.overdue||dayOf(r)&&dayOf(r)<=dayShift(bDay(),7))).slice(0,8)

@@ -8,6 +8,15 @@ async function webReviewDetails(scope,op,input,signal){
     const job=await read('jobs_get',{job_ref:input.job_ref})
     return {kind:job.kind,row_count:job.row_count,skipped:job.skipped,...input}
   }
+  if(op.name==='recognitions_withdraw'){
+    let cursor,row
+    do{
+      const page=await read('recognitions_summary',{from:dayShift(bDay(),-365),limit:100,cursor})
+      row=page.items.find(r=>r.ref===input.recognition_ref);cursor=page.next_cursor
+    }while(!row&&cursor)
+    // An older record is outside the summary window; the reference alone is still shown.
+    return row?{member_ref:row.member_name,project_ref:row.project_name,note:row.note,...input}:input
+  }
   if(op.name==='connections_revoke'){
     const {connections}=await read('connections_list',{})
     const app=connections.find(r=>r.connection_ref===input.connection_ref)
@@ -35,8 +44,8 @@ async function webReviewDetails(scope,op,input,signal){
   if(ambiguous)throw Object.assign(Error(),{code:'AMBIGUOUS_MATCH'})
   if(brief.version!==input.expected_version)throw Object.assign(Error(),{code:'VERSION_CONFLICT'})
   input.brief_ref=brief.ref
-  const {title,body,provider,destination,scheduled_at,assignee_name}=brief
-  return {title,body,provider,destination,scheduled_at,assignee_name,...input}
+  const {title,body,format,media,provider,destination,scheduled_at,assignee_name}=brief
+  return {title,body,format,...(media?.length?{media}:{}),provider,destination,scheduled_at,assignee_name,...input}
 }
 function webConfirm(op,input,signal){
   const root=document.getElementById('web-review-dialog')
@@ -48,11 +57,12 @@ function webConfirm(op,input,signal){
   const fieldNames={
     client:text('Ứng dụng','App'),row_count:text('Số dòng','Rows'),skipped:text('Bỏ qua','Skipped'),
     provider:text('Nền tảng','Platform'),destination:text('Nơi nhận','Destination'),
+    format:text('Định dạng','Format'),media:text('Tệp đính kèm','Media'),
     scheduled_at:text('Lịch đăng','Scheduled for'),assignee_name:text('Người phụ trách','Assignee'),
     task_ref:text('Công việc','Task'),project_ref:text('Dự án','Project'),team_ref:text('Nhóm','Team'),
     member_ref:text('Thành viên','Member'),assignee_ref:text('Phụ trách','Assignee'),customer_ref:text('Khách hàng','Customer'),
     expected_version:text('Phiên bản','Version'),subject_ref:text('Cấp cho','Subject'),subject_type:text('Đối tượng','Type'),
-    connection_ref:text('Kết nối','Connection'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
+    connection_ref:text('Kết nối','Connection'),recognition_ref:text('Lời ghi nhận','Recognition'),source:text('Nguồn','Source'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
     kind:text('Loại','Type'),role:text('Vai trò','Role'),effect:text('Quyền','Permission'),
     company:text('Công ty','Organization'),target:text('Đối tượng','Target'),
     name:text('Tên','Name'),title:text('Tên việc','Task'),description:text('Mô tả','Description'),

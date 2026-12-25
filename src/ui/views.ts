@@ -6,6 +6,7 @@ import { projectPage } from './project-page.js'
 import { customerPage } from './customer-page.js'
 import { teamPages } from './team-page.js'
 import { handoffForm } from './handoff.js'
+import { recognitionCards } from './recognitions.js'
 
 export const views =
   dayPlan +
@@ -16,6 +17,7 @@ export const views =
   customerPage +
   teamPages +
   handoffForm +
+  recognitionCards +
   String.raw`
 function dirAdmin() {
   return admin&&me.scopes.includes('org:admin')

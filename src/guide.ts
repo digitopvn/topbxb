@@ -41,6 +41,13 @@ const paths = [
     'schedules_list delivery_targets_list reminders_connect delivery_targets_choose schedules_set schedules_pause reminders_snooze schedules_workday deliveries_status reminders_unlink delivery_targets_set',
   ],
   [
+    'group-reminders',
+    'Nhắc việc trong nhóm',
+    'Group reminders',
+    'nhóm group channel kênh zalo discord nhắc việc tiến độ timeline digest',
+    'group_reminders_list group_reminders_preview group_reminders_set group_reminders_remove',
+  ],
+  [
     'customers',
     'Chăm sóc khách hàng',
     'Customer care',
@@ -58,8 +65,15 @@ const paths = [
     'projects',
     'Quản lý dự án',
     'Project planning',
-    'kanban gantt timeline project team dự án thành viên nhóm tiến độ',
-    'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render projects_activity',
+    'kanban gantt timeline dashboard biểu đồ bảng điều khiển project team dự án thành viên nhóm tiến độ',
+    'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render reports_dashboard projects_activity',
+  ],
+  [
+    'recognition',
+    'Ghi nhận đóng góp',
+    'Contribution recognition',
+    'đóng góp ghi nhận khen cảm ơn tuyên dương công sức tổng kết contribution recognition kudos thanks credit appreciate',
+    'recognitions_summary recognitions_record recognitions_withdraw members_find projects_list tasks_find',
   ],
   [
     'calendar',
@@ -72,7 +86,7 @@ const paths = [
     'content',
     'Duyệt nội dung',
     'Content review',
-    'zernio multix studix social marketing post publish publication review content duyệt bài đăng bàn giao chiến dịch',
+    'zernio multix studix social marketing post publish publication review content duyệt bài đăng bàn giao chiến dịch photo image video motion media ảnh sản xuất',
     'briefs_queue briefs_list briefs_create briefs_update briefs_advance briefs_resume briefs_reassign',
   ],
   [

@@ -9,6 +9,8 @@ type Brief = {
   title: string
   version: number
   status: 'draft' | 'review' | 'approved' | 'claimed'
+  format: string
+  media_count: number
   project_name: string
   assignee_name: string
   scheduled_at: string | null
@@ -27,7 +29,10 @@ type Brief = {
 }
 
 function guidance(a: Actor, b: Brief) {
-  const step = (action: string, en: string, vi: string) => ({ action, next_step: local(a, en, vi) })
+  const step = (action: string, en: string, vi: string) => ({
+    action,
+    next_step: local(a, en, vi),
+  })
   if (b.status === 'claimed' && !b.authorized)
     return step(
       'blocked',
@@ -114,7 +119,7 @@ export const briefsQueue = tool(
         SELECT ref,MAX(seq)=MAX(CASE WHEN action='briefs_return' THEN seq END) returned
         FROM audit_events WHERE org_id=? AND entity='brief' AND action<>'briefs_update' GROUP BY ref
       ), visible AS (
-        SELECT b.id ref,b.title,b.status,b.version,b.scheduled_at,p.name project_name,u.name assignee_name,
+        SELECT b.id ref,b.title,b.status,b.format,json_array_length(b.media) media_count,b.version,b.scheduled_at,p.name project_name,u.name assignee_name,
           b.status='draft' AND COALESCE(c.returned,0) returned,${feedback.sql} feedback,
           b.scheduled_at IS NOT NULL AND julianday(b.scheduled_at)<julianday(?) overdue,
           b.assignee_id=? owns,b.creator_id=? created,${manage.sql} manages,
@@ -160,7 +165,8 @@ export const briefsQueue = tool(
       )
     const { total = 0, past_due = 0, unconfirmed = 0 } = results[0] ?? {}
     const items = results.map((b) => {
-      const { ref, title, version, status, scheduled_at, project_name, assignee_name } = b
+      const { ref, title, version, status, format, media_count, scheduled_at, project_name, assignee_name } =
+        b
       const guide = guidance(a, b)
       const state = b.returned
         ? local(a, 'Returned for edits', 'Cần sửa')
@@ -175,6 +181,8 @@ export const briefsQueue = tool(
         title,
         version,
         status,
+        format,
+        media_count,
         scheduled_at,
         project_name,
         assignee_name,

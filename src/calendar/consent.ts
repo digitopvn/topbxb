@@ -1,5 +1,6 @@
 import { AppError, type Actor, type Env } from '../shared.js'
 import { denied, local, visibility, type Row } from '../work/access.js'
+import type { Media } from './media.js'
 
 export function reviewUrl(e: Env, ref: string, version: number) {
   return new URL(
@@ -36,6 +37,8 @@ export function handoff(b: Row) {
     provider: b.provider,
     destination: b.destination,
     content: b.body,
+    format: b.format,
+    media: b.media as Media[],
     scheduled_at: b.scheduled_at,
     deduplication_key: b.ref,
   }

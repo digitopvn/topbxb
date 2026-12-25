@@ -208,8 +208,9 @@ function setFeatureCopy(){
     calendar:t('Lịch hẹn và xuất .ics','Appointments and .ics export'),schedules:t('Bản tin sáng và nhắc hạn riêng','Morning briefs and private deadline reminders'),
     customers:t('Danh bạ khách và người phụ trách','Customer records and owners'),crm:t('Hàng đợi liên hệ lại, giai đoạn, phân nhóm','Follow-up queue, stages and segments'),
     sales:t('Cơ hội, báo giá, hợp đồng, đơn hàng, hỗ trợ','Deals, quotes, contracts, orders and support'),campaigns:t('Kế hoạch và duyệt nội dung','Content plans and approvals'),
-    relations:t('Liên kết giữa hồ sơ','Links between records'),attendance:t('Ca làm và duyệt giờ','Shifts and hour approvals'),
+    relations:t('Liên kết giữa hồ sơ','Links between records'),recognitions:t('Lời ghi nhận đóng góp và bản tổng hợp','Recognitions and contribution summaries'),attendance:t('Ca làm và duyệt giờ','Shifts and hour approvals'),
     payroll:t('Phiếu lương, kể cả phiếu đã khóa','Payslips, including locked ones'),goals:t('Mục tiêu, kết quả then chốt, cập nhật','Goals, key results and check-ins'),
+    dashboards:t('Dashboard gửi qua AK Render','Dashboards sent through AK Render'),
     finance:t('Dòng tiền, hóa đơn, đề nghị mua, ngân sách','Cash, invoices, purchases and budgets'),
     files:t('Tệp trong dự án, việc và khách hàng','Files on projects, tasks and customers'),imports:t('Nhập khách hàng và công việc từ CSV','Importing customers and tasks from CSV'),
     exports:t('Tải dữ liệu ra CSV','Downloading data as CSV'),reports:t('Tổng quan tiến độ và báo cáo nhóm','Progress overview and team reports'),
@@ -239,7 +240,7 @@ function setFeatures(){
   const groups=[
     [t('Làm việc hằng ngày','Daily work'),['projects','tasks','teams','members','calendar','schedules','files']],
     [t('Khách hàng và bán hàng','Customers and sales'),['customers','crm','sales','insights','campaigns','relations']],
-    [t('Vận hành','Operations'),['finance','people','attendance','payroll','goals']],
+    [t('Vận hành','Operations'),['finance','people','attendance','payroll','goals','dashboards']],
     [t('Dữ liệu và kết nối','Data and integrations'),['reports','imports','exports','connections']]
   ]
   const assigned=new Set(groups.flatMap(([,keys])=>keys)),copy=setFeatureCopy()

@@ -60,6 +60,17 @@ Use a dedicated Standard message webhook in the correct Dewee workspace. The ope
 
 An organization administrator with `org:admin` must approve each named route with `delivery_targets_set` using `member_email`, `channel` and `enabled`. Omitting `channel` keeps the legacy `dewee` approval behavior. Reapprove after any endpoint or peer change. A missing or unapproved route uses connected email when available. The same fallback applies to a definitive webhook refusal; a timeout or interrupted request stays `unknown` and never triggers a second channel. A route configuration and a transport receipt are not proof of external acceptance, so check the intended private conversation before relying on it.
 
+## Group reminders
+
+An owner or admin can let one Zalo group or Discord channel receive a daily digest of chosen projects ([ADR 0008](../adr/0008-group-audience.md)). The scheduler reads with that company grant. No member's permission or personal link is used.
+
+1. **Operator.** Create a message webhook in the Dewee workspace for the channel instance, verify the group's chat ID, and add it to the deployment secret `DEWEE_GROUPS`, keyed by organization ID and then by a short name people recognize: `{"<org>":{"production":{"url":"https://…/v1/webhooks/message","token":"…","channel":"…","chatId":"…","kind":"group"}}}`. Keep it out of tool arguments, logs and source control. A Dewee gateway must accept `peer_kind` on that webhook; an older one can address a quiet Zalo group as a direct chat.
+2. **Admin.** In a private conversation, call `group_reminders_list`, check `group_reminders_preview` with the chosen projects, then `group_reminders_set`. Everyone in that chat can read the digest.
+3. **Delivery.** One digest per group and local day, within four hours of `brief_at` (08:30 Vietnam time by default), weekdays unless `weekends` is on. It lists project and task names, assignee names, deadlines, blocked state and counts. A group with nothing open gets nothing. A timeout is recorded `unknown` and never replayed; there is no email fallback.
+4. **Stop.** `group_reminders_remove` withdraws the grant. Pausing `schedules`, `projects` or `tasks` also stops it. Changing the chat or gateway URL in the secret requires a new approval.
+
+Back up the database and apply [migration 0026](../../migrations/0026-group-reminders.sql) before deploying.
+
 ## Files
 
 Keep the `FILES` bucket private. Use `work:write` and call `files_prepare_upload` with the source `kind`, its `ref`, file `name`, `mime`, byte `size` and hexadecimal `sha256`. PUT the raw bytes to the returned `upload_path` with the matching Content-Type, then call `files_finalize` with `file_ref` before expiry. Uploads have a 25 MiB limit. Use `version_of` to keep a previous version. Word, Excel and PowerPoint files need the matching extension and are checked for the main part of that format. A VBA project under its usual name is refused; this is not a malware scan. See [allowed content types](../../src/automation/files.ts).
@@ -68,7 +79,7 @@ With `work:read`, use `files_list`, then `files_open` and GET the returned `down
 
 ### Files for chat agents
 
-An MCP token cannot call `/v1`. A client that declares `download` under the [`io.modelcontextprotocol/files` extension](https://github.com/modelcontextprotocol/experimental-ext-file-uploads/blob/main/specification/draft/file-uploads.md) on a call also gets a download target in the result `_meta` of `files_open` and `exports_create`. The link is the credential: it lives ten minutes, only its hash is stored, and fetching it rechecks the connection that asked, membership, the feature and record access. Do not log it. Platform request logs can record full URLs, so check them after a deploy and turn off invocation logs if the link shows. See [the implementation](../../src/automation/downloads.ts). The extension is a draft, so expect its shape to change.
+An MCP token cannot call `/v1`. Back up the database and apply [migration 0027](../../migrations/0027-download-grants.sql) before deploying. A client that declares `download` under the [`io.modelcontextprotocol/files` extension](https://github.com/modelcontextprotocol/experimental-ext-file-uploads/blob/main/specification/draft/file-uploads.md) on a call also gets a download target in the result `_meta` of `files_open` and `exports_create`. The link is the credential: it lives ten minutes, only its hash is stored, and fetching it rechecks the connection that asked, membership, the feature and record access. Do not log it. Platform request logs can record full URLs, so check them after a deploy and turn off invocation logs if the link shows. See [the implementation](../../src/automation/downloads.ts). The extension is a draft, so expect its shape to change.
 
 Open **Files** on a customer, project or task. `files_list` returns `can_upload` and `can_version` for this caller. Only the original uploader with current write rights can create a version from the original record. A secondary link grants no extra rights. Close Files to return to an unfinished task form.
 

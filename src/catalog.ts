@@ -160,9 +160,10 @@ function permitted(t: Tool, a: Actor) {
   )
 }
 function dependsOn(name: string, t: Tool) {
-  if (t.feature === 'campaigns' || name === 'tasks_handoff') return 'projects'
+  if (t.feature === 'campaigns' || t.feature === 'recognitions' || name === 'tasks_handoff') return 'projects'
   if (t.feature === 'crm') return 'customers'
   if (name === 'sales_forecast') return 'sales'
+  if (t.feature === 'dashboards') return 'reports'
   return ''
 }
 export async function available(e: Env, a: Actor) {
@@ -211,7 +212,14 @@ export async function invoke(
     )
   // Older list operations represent a paused parent as an empty list.
   // An action queue must distinguish a paused source from a cleared backlog.
-  const dependency = ['tasks_handoff', 'briefs_queue', 'account_followups'].includes(name)
+  const parentRequired = [
+    'tasks_handoff',
+    'briefs_queue',
+    'account_followups',
+    'recognitions_summary',
+    'reports_dashboard',
+  ]
+  const dependency = parentRequired.includes(name)
     ? dependsOn(name, t)
     : ''
   if (
@@ -253,7 +261,7 @@ const recovery: Record<string, string> = {
   PERIOD_LOCKED: 'The approved pay run protects this shift. Ask the person before reopening it with payroll_update.',
   SHIFT_OVERLAP: 'Read attendance_list for that day and ask which shift is right. Correct the existing shift instead of adding another.',
   STALE_DRAFT: 'Draft the pay again with payroll_draft, show the new amount, then ask for approval.',
-  DUPLICATE_SOURCE: 'This update is already saved. Read the task to confirm and do not send it again.',
+  DUPLICATE_SOURCE: 'This update is already saved. Read the task, or recognitions_summary for a recognition, to confirm and do not send it again.',
   DUPLICATE_ROW: 'Remove the repeated row from the file, then request a fresh preview.',
   SOURCE_CONFLICT: 'This row was imported before with other values. Update the existing record instead of importing it again.',
   ALREADY_LINKED: 'The link already exists. Nothing else is needed.',
@@ -267,6 +275,7 @@ const recovery: Record<string, string> = {
   SCHEDULE_INACTIVE: 'Offer to start their reminders with schedules_set, then retry once they agree.',
   DESTINATION_UNAVAILABLE: 'Read delivery_targets_list and help the person reconnect a private channel. Do not switch to email.',
   UNLINK_PENDING: 'Delivery has stopped here. Call reminders_unlink again to finish in Dewee.',
+  GROUP_NOT_CONFIGURED: 'Read group_reminders_list. An operator must add the verified group to the deployment before an admin can approve it. Do not retry.',
   REMINDER_NOT_CONFIGURED: 'An administrator must finish the reminder setup. Say so and do not retry.',
   REMINDER_GATEWAY_REFUSED: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',
   REMINDER_GATEWAY_UNREACHABLE: 'Read schedules_list and delivery_targets_list first. Do not send or connect again until the state is clear.',

@@ -12,6 +12,7 @@ import {
   type Row,
 } from '../work/access.js'
 import { note, ref, tool, page, version, paginate, invalid } from '../work/core.js'
+import { attach, formats, mediaInput, requireMedia, stored, view, type Media } from './media.js'
 
 const provider = z.enum(['zernio', 'studix', 'multix', 'google_workspace', 'ak_render'])
 const edit = { brief_ref: ref, ...version }
@@ -21,6 +22,8 @@ const body = {
   provider,
   destination: ref,
   scheduled_at: z.iso.datetime({ offset: true }).optional(),
+  format: formats.optional().describe('Omit to keep the current format. New plans default to text'),
+  media: mediaInput.optional().describe('Produced photos and videos. Omit to keep them, [] removes them'),
 }
 // Feedback is private to the people revising or managing this visible project brief.
 export function readableFeedback(a: Actor) {
@@ -35,7 +38,7 @@ async function drafts(e: Env, a: Actor, key?: string, project?: string) {
   const v = visibility(a, 'project', 'p')
   const feedback = key ? { sql: 'NULL', params: [] } : readableFeedback(a)
   const { results } = await e.DB.prepare(
-    `SELECT b.id ref,b.title,b.body,b.provider,b.destination,b.scheduled_at,b.version,b.status,
+    `SELECT b.id ref,b.title,b.body,b.format,b.media,b.provider,b.destination,b.scheduled_at,b.version,b.status,
  b.project_id project_ref,p.name project_name,u.name assignee_name,b.assignee_id=? mine,b.creator_id=? created_by_me,b.receipt,
  ${feedback.sql} feedback
  FROM creative_briefs b JOIN projects p ON p.id=b.project_id AND p.org_id=b.org_id JOIN users u ON b.assignee_id=u.id
@@ -55,7 +58,10 @@ async function drafts(e: Env, a: Actor, key?: string, project?: string) {
       key ?? null,
     )
     .all<Row & { ref: string }>()
-  return results
+  return results.map((b) => ({
+    ...b,
+    media: view(stored(b.media)),
+  })) as (Row & { ref: string; media: Media[] })[]
 }
 async function one(e: Env, a: Actor, key: string) {
   const rows = await drafts(e, a, key)
@@ -76,7 +82,7 @@ const transition = {
 export const briefTools = {
   briefs_create: tool(
     'campaigns',
-    'Draft a project handoff. Name the provider, audience or destination and accountable member. Does not contact the provider.',
+    'Draft a project handoff. Name the provider, audience or destination and accountable member, plus the format and any produced media. Does not contact the provider.',
     {
       ...body,
       project_ref: ref,
@@ -90,13 +96,14 @@ export const briefTools = {
       const id = crypto.randomUUID(),
         v = visibility(a, 'project', 'p', user.id !== a.userId),
         v2 = visibility({ ...a, userId: user.id, role: user.role }, 'project', 'p')
+      const media = await attach(e, a, project.id, p.media ?? [])
       await mutate(
         e,
         a,
         [
           e.DB.prepare(
-            `INSERT INTO creative_briefs(org_id,id,project_id,title,body,destination,provider,assignee_id,creator_id,status,scheduled_at)
- SELECT ?,?,?,?,?,?,?,?,?,'draft',? FROM projects p WHERE p.id=? AND p.archived=0 AND ${v.sql} AND ${v2.sql}`,
+            `INSERT INTO creative_briefs(org_id,id,project_id,title,body,destination,provider,assignee_id,creator_id,status,scheduled_at,format,media)
+ SELECT ?,?,?,?,?,?,?,?,?,'draft',?,?,? FROM projects p WHERE p.id=? AND p.archived=0 AND ${v.sql} AND ${v2.sql}`,
           ).bind(
             a.orgId,
             id,
@@ -108,6 +115,8 @@ export const briefTools = {
             user.id,
             a.userId,
             p.scheduled_at ?? null,
+            p.format ?? 'text',
+            JSON.stringify(media),
             project.id,
             ...v.params,
             ...v2.params,
@@ -117,7 +126,13 @@ export const briefTools = {
         id,
         'briefs_create',
       )
-      return { ref: id, version: 1, status: 'draft', title: p.title, assignee_name: user.name }
+      return {
+        ref: id,
+        version: 1,
+        status: 'draft',
+        title: p.title,
+        assignee_name: user.name,
+      }
     },
   ),
   briefs_list: tool(
@@ -140,19 +155,20 @@ export const briefTools = {
   ),
   briefs_update: tool(
     'campaigns',
-    'Replace a draft before submitting it for approval. Return a brief to draft before changing the destination or the release copy.',
+    'Replace a draft before submitting it for approval, or attach the produced media. Return a brief to draft before changing the destination, the release copy or the media.',
     { ...edit, ...body },
     true,
     async (e, a, p) => {
       const b = await one(e, a, p.brief_ref)
       if (!b.mine && !b.created_by_me) denied(a)
       const v = visibility(a, 'project', 'p')
+      const media = p.media && (await attach(e, a, b.project_ref, p.media, b.media))
       await mutate(
         e,
         a,
         [
           e.DB.prepare(
-            `UPDATE creative_briefs SET title=?,body=?,provider=?,destination=?,scheduled_at=?,version=version+1,updated_at=?
+            `UPDATE creative_briefs SET title=?,body=?,provider=?,destination=?,scheduled_at=?,format=COALESCE(?,format),media=COALESCE(?,media),version=version+1,updated_at=?
  WHERE org_id=? AND id=? AND version=? AND status='draft' AND EXISTS(SELECT 1 FROM projects p WHERE p.id=creative_briefs.project_id AND p.archived=0 AND ${v.sql})`,
           ).bind(
             p.title,
@@ -160,6 +176,8 @@ export const briefTools = {
             p.provider,
             p.destination,
             p.scheduled_at ?? null,
+            p.format ?? null,
+            media ? JSON.stringify(media) : null,
             new Date().toISOString(),
             a.orgId,
             b.ref,
@@ -171,7 +189,13 @@ export const briefTools = {
         b.ref,
         'briefs_update',
       )
-      return { ref: b.ref, status: 'draft', version: b.version + 1 }
+      return {
+        ref: b.ref,
+        status: 'draft',
+        version: b.version + 1,
+        format: p.format ?? b.format,
+        media_count: (media ?? b.media).length,
+      }
     },
   ),
   briefs_resume: tool(
@@ -195,11 +219,17 @@ export const briefTools = {
         version: b.version,
         delivery: 'unknown',
         handoff: handoff(b),
-        next_step: local(
-          a,
-          'Check provider history before retrying. Record the existing receipt if delivered.',
-          'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận.',
-        ),
+        next_step: b.media.length
+          ? local(
+              a,
+              'Check provider history before retrying. Record the existing receipt if delivered. Otherwise publish only files whose sha256 matches.',
+              'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận. Nếu chưa, chỉ đăng tệp khớp sha256.',
+            )
+          : local(
+              a,
+              'Check provider history before retrying. Record the existing receipt if delivered.',
+              'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận.',
+            ),
       }
     },
   ),
@@ -237,7 +267,11 @@ export const briefTools = {
         b.ref,
         'briefs_reassign',
       )
-      return { ref: b.ref, version: b.version + 1, status: b.status === 'claimed' ? 'claimed' : 'draft' }
+      return {
+        ref: b.ref,
+        version: b.version + 1,
+        status: b.status === 'claimed' ? 'claimed' : 'draft',
+      }
     },
   ),
   briefs_advance: tool(
@@ -278,6 +312,8 @@ export const briefTools = {
       const [before, next] = p.action === 'cancel' ? [b.status, 'cancelled'] : transition[p.action]
       if (b.status !== before || (p.action === 'cancel' && !['draft', 'review', 'approved'].includes(before)))
         invalid(a, 'Refresh the brief and check its state.', 'Tải lại và kiểm tra trạng thái bản nháp.')
+      if (['submit', 'approve', 'claim'].includes(p.action))
+        await requireMedia(e, a, b.format as string, b.media)
       const v = visibility(a, 'project', 'p', review)
       if (p.action === 'claim') {
         const check = await reviewer(e, a, b)
@@ -289,7 +325,7 @@ export const briefTools = {
         a,
         [
           e.DB.prepare(
-            `UPDATE creative_briefs SET status=?,version=version+1,receipt=?,feedback=?,updated_at=?,
+            `UPDATE creative_briefs SET status=?,version=version+1,media_version=version+1,receipt=?,feedback=?,updated_at=?,
  reviewer_id=CASE WHEN ?='approved' THEN ? ELSE reviewer_id END
  WHERE org_id=? AND id=? AND version=? AND status=? AND EXISTS(SELECT 1 FROM projects p WHERE p.id=creative_briefs.project_id AND p.archived=0 AND ${v.sql})`,
           ).bind(
@@ -318,11 +354,17 @@ export const briefTools = {
         ...(next === 'claimed'
           ? {
               handoff: handoff(b),
-              next_step: local(
-                a,
-                'Check provider permissions and use the same delivery key once. Record its receipt.',
-                'Kiểm tra quyền trên kênh, dùng khóa gửi một lần rồi ghi lại biên nhận.',
-              ),
+              next_step: b.media.length
+                ? local(
+                    a,
+                    'Download each file, check its sha256 and stop on a mismatch. Publish those bytes once, at the planned time, with the delivery key. Then record the receipt.',
+                    'Tải từng tệp, đối chiếu sha256 và dừng nếu lệch. Đăng đúng các tệp đó một lần, đúng giờ dự kiến, với khóa gửi rồi ghi biên nhận.',
+                  )
+                : local(
+                    a,
+                    'Check provider permissions and use the same delivery key once. Record its receipt.',
+                    'Kiểm tra quyền trên kênh, dùng khóa gửi một lần rồi ghi lại biên nhận.',
+                  ),
             }
           : {}),
       }
