@@ -6,6 +6,7 @@ import {
   local,
   member,
   missing,
+  projectParticipant,
   team,
   validateAssignee,
   visibility,
@@ -57,23 +58,20 @@ async function record(
       [{ field: 'member_ref' }],
     )
   }
-  const userId = await validateAssignee(env, a, project.id, args.member_ref).catch(refusal)
-  const person = await member(env, a, userId)
+  // A mistyped name stays "not found"; only a real colleague can be refused for the project.
+  const person = await member(env, a, args.member_ref)
+  const userId = await validateAssignee(env, a, project.id, person.id).catch(refusal)
   const duplicate = () =>
     new AppError(
       'DUPLICATE_SOURCE',
       local(a, 'This message was already recorded for this person.', 'Tin nhắn này đã được ghi nhận cho người này.'),
       409,
     )
-  if (
-    args.source &&
-    (await env.DB.prepare(
-      'SELECT 1 FROM recognitions WHERE org_id=? AND user_id=? AND source=? AND withdrawn_at IS NULL',
-    )
-      .bind(a.orgId, userId, args.source)
-      .first())
-  )
-    throw duplicate()
+  const recorded = () =>
+    env.DB.prepare('SELECT 1 FROM recognitions WHERE org_id=? AND user_id=? AND source=? AND withdrawn_at IS NULL')
+      .bind(a.orgId, userId, args.source ?? null)
+      .first()
+  if (args.source && (await recorded())) throw duplicate()
   const id = crypto.randomUUID()
   const v = visibility(a, 'project', 'p')
   try {
@@ -83,7 +81,8 @@ async function record(
       [
         env.DB.prepare(
           `INSERT INTO recognitions(id,org_id,project_id,task_id,user_id,recorded_by,note,source,created_at)
-          SELECT ?,?,?,?,?,?,?,?,? FROM projects p WHERE p.id=? AND p.archived=0 AND ${v.sql}`,
+          SELECT ?,?,?,?,?,?,?,?,? FROM projects p WHERE p.id=? AND p.archived=0 AND ${v.sql}
+            AND ${projectParticipant('p', '?')}`,
         ).bind(
           id,
           a.orgId,
@@ -96,6 +95,7 @@ async function record(
           new Date().toISOString(),
           project.id,
           ...v.params,
+          userId,
         ),
       ],
       'recognition',
@@ -104,7 +104,9 @@ async function record(
     )
   } catch (error) {
     // Another agent recorded the same message between the check and the write.
-    if (args.source && error instanceof AppError && error.code === 'VERSION_CONFLICT') throw duplicate()
+    // Every other refused write keeps its own error, so nothing is reported as saved when it is not.
+    if (args.source && error instanceof AppError && error.code === 'VERSION_CONFLICT' && (await recorded()))
+      throw duplicate()
     throw error
   }
   return {
@@ -138,8 +140,18 @@ async function withdraw(env: Env, a: Actor, args: { recognition_ref: string }) {
     a,
     [
       env.DB.prepare(
-        'UPDATE recognitions SET withdrawn_at=?,withdrawn_by=? WHERE org_id=? AND id=? AND withdrawn_at IS NULL',
-      ).bind(new Date().toISOString(), a.userId, a.orgId, args.recognition_ref),
+        `UPDATE recognitions SET withdrawn_at=?,withdrawn_by=? WHERE org_id=? AND id=? AND withdrawn_at IS NULL
+        AND EXISTS (SELECT 1 FROM projects p WHERE p.org_id=recognitions.org_id AND p.id=recognitions.project_id
+          AND ${v.sql} AND (recognitions.recorded_by=? OR ${edit.sql}))`,
+      ).bind(
+        new Date().toISOString(),
+        a.userId,
+        a.orgId,
+        args.recognition_ref,
+        ...v.params,
+        a.userId,
+        ...edit.params,
+      ),
     ],
     'recognition',
     args.recognition_ref,
@@ -227,7 +239,10 @@ async function summary(
 
   // Task history of colleagues is for managers, like reports_member.
   const who = admin(a) || a.role === 'lead' ? (person?.id ?? null) : a.userId
-  const activity = (await isEnabled(env, a.orgId, 'tasks')) && (!person || !who || person.id === who)
+  const activity =
+    (await isEnabled(env, a.orgId, 'tasks')) &&
+    (await isEnabled(env, a.orgId, 'reports')) &&
+    (!person || !who || person.id === who)
   if (activity) {
     const filters = [a.orgId, range.since, range.until, ...tv.params, ...scoped]
     const history = `FROM contributions c JOIN tasks t ON t.org_id=c.org_id AND t.id=c.task_id
@@ -240,6 +255,10 @@ async function summary(
         LEFT JOIN contributions b ON b.org_id=c.org_id AND b.task_id=c.task_id AND b.version=c.version-1
         JOIN users u ON u.id=COALESCE(t.assignee_id,c.user_id)
         ${where} AND t.status='done' AND c.status='done' AND COALESCE(b.status,'')<>'done'
+          AND NOT EXISTS (SELECT 1 FROM contributions n
+            LEFT JOIN contributions m ON m.org_id=n.org_id AND m.task_id=n.task_id AND m.version=n.version-1
+            WHERE n.org_id=c.org_id AND n.task_id=c.task_id AND n.version>c.version AND n.status='done'
+              AND COALESCE(m.status,'')<>'done')
           AND (? IS NULL OR u.id=?) GROUP BY u.id,u.name`,
       ).bind(...filters, who, who),
       env.DB.prepare(

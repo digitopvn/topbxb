@@ -1,11 +1,11 @@
 // Contribution summary for a project, a person or a team, and the form that records one.
 export const recognitionCards = String.raw`
 const thankable=()=>enabled('recognitions')&&enabled('projects')&&me.role!=='viewer'&&me.scopes.includes('work:write')
-function thankForm({project_ref,member_ref,done}) {
-  const people=members.filter(r=>r.role!=='viewer'),open=projects.filter(r=>!r.archived)
+function thankForm({project_ref,member_ref,team_ref,done}) {
+  const people=members.filter(r=>r.role!=='viewer'),open=projects.filter(r=>!r.archived&&(!team_ref||r.team_ref===team_ref))
   const who=field('member_ref',t('Người được ghi nhận','Who contributed'),choices(people),member_ref||people[0]?.ref)
   const where=!project_ref&&field('project_ref',t('Dự án','Project'),choices(open),open[0]?.ref)
-  const about=field('task_ref',t('Công việc (không bắt buộc)','Task (optional)'),[['','—']],'',false)
+  const about=field('task_ref',t('Công việc','Task'),[['','—']],'',false)
   const tasksOf=id=>{
     about.lastChild.replaceChildren(...[['','—'],...tasks.filter(r=>r.project_ref===id).map(r=>[r.ref,r.title])].map(([value,text])=>{const o=node('option',text);o.value=value;return o}))
     about.hidden=!enabled('tasks')
@@ -24,7 +24,7 @@ function contribCard(filter,title) {
     try{
       const data=await call('recognitions_summary',{...filter,limit:10,cursor})
       if(!root.isConnected)return
-      const rows=[...shown,...data.items],list=node('ul',null,'dir-log')
+      const rows=[...shown,...data.items],list=node('ul',null,'dir-log credit-log')
       for(const row of rows){
         const task=row.task_ref&&tasks.find(r=>r.ref===row.task_ref)
         const line=dirLog(row.member_name,[node('b',row.member_name),' · ',...(filter.project_ref?[]:[row.project_name,' · ']),...(task?[button('“'+task.title+'”',()=>editTask(task),'dir-text')]:row.task_title?['“'+row.task_title+'”']:[])],row.note,
@@ -37,7 +37,8 @@ function contribCard(filter,title) {
         }
         list.append(line)
       }
-      const add=thankable()&&projects.some(r=>!r.archived)&&button('+ '+t('Ghi nhận','Recognize'),()=>thankForm({...filter,done:()=>load()}),'soft')
+      // Never offer a form that would preselect someone else: viewers cannot be recognized.
+      const add=thankable()&&projects.some(r=>!r.archived&&(!filter.team_ref||r.team_ref===filter.team_ref))&&!(filter.member_ref&&members.find(r=>r.ref===filter.member_ref)?.role==='viewer')&&button('+ '+t('Ghi nhận','Recognize'),()=>thankForm({...filter,done:()=>load()}),'soft')
       root.replaceChildren(uiCard(title||t('Đóng góp 30 ngày qua','Contributions, last 30 days'),{flush:true,right:add||undefined},
         data.people.length?uiTable([t('Thành viên','Member'),t('Ghi nhận','Recognized'),t('Việc xong','Finished'),t('Cập nhật','Updates')],
           data.people.map(r=>({cells:[r.name,String(r.recognitions),count(r.completed),count(r.updates)]})),'minmax(120px,2fr) 1fr 1fr 1fr',t('Đóng góp theo thành viên','Contributions by member')):node('p',t('Chưa có đóng góp nào trong 30 ngày qua.','No contributions in the last 30 days.'),'proj-none'),

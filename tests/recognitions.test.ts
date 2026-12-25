@@ -68,3 +68,19 @@ test('Recognitions follow project and task access, and only the author or a mana
   await run('features_set', { feature: 'recognitions', enabled: false })
   await assert.rejects(run('recognitions_summary', {}), { code: 'FEATURE_DISABLED' })
 })
+
+test('A refused write is not reported as saved, and a reopened task counts once', async () => {
+  const { env, run, owner, mai } = await workspace()
+  const thanks = { member_ref: 'mai', project_ref: 'Gala', note: 'Booked the venue', source: 'discord:2' }
+  await assert.rejects(run('recognitions_record', thanks, { ...owner, sessionId: 'gone' }), { code: 'VERSION_CONFLICT' })
+  await assert.rejects(run('recognitions_record', { ...thanks, member_ref: 'Nobdy' }), { code: 'NOT_FOUND' })
+
+  const task = await run('tasks_create', { project_ref: 'Gala', title: 'Venue', assignee_ref: 'mai' })
+  await run('tasks_complete', { task_ref: task.ref, expected_version: 1 }, mai)
+  await env.DB.exec(`UPDATE contributions SET created_at='2001-01-15T05:00:00.000Z' WHERE version=2`)
+  await run('tasks_reopen', { task_ref: task.ref, expected_version: 2 }, mai)
+  await run('tasks_complete', { task_ref: task.ref, expected_version: 3 }, mai)
+  const past = await run('recognitions_summary', { from: '2001-01-01', to: '2001-01-31' })
+  assert.ok(past.people.every((r: { completed?: number }) => !r.completed))
+  assert.equal((await run('recognitions_summary', {})).people.find((r: { ref: string }) => r.ref === 'mai').completed, 1)
+})
