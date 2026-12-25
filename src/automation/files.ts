@@ -215,6 +215,7 @@ export const fileTools: Record<string, Tool> = {
         can_upload: upload,
         files: results.slice(0, a.limit).map((f) => ({
           ...metadata(f),
+          own: f.kind === a.kind && f.entity_id === entity.id,
           can_version: upload && f.kind === a.kind && f.entity_id === entity.id && f.uploader === actor.userId,
         })),
         next: results.length > a.limit ? results[a.limit - 1].id : null,

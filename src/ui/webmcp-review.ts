@@ -36,7 +36,7 @@ async function webReviewDetails(scope,op,input,signal){
   if(brief.version!==input.expected_version)throw Object.assign(Error(),{code:'VERSION_CONFLICT'})
   input.brief_ref=brief.ref
   const {title,body,format,media,provider,destination,scheduled_at,assignee_name}=brief
-  return {title,body,format,media,provider,destination,scheduled_at,assignee_name,...input}
+  return {title,body,format,...(media?.length?{media}:{}),provider,destination,scheduled_at,assignee_name,...input}
 }
 function webConfirm(op,input,signal){
   const root=document.getElementById('web-review-dialog')

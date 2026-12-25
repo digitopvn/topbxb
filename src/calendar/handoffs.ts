@@ -162,7 +162,7 @@ export const briefTools = {
       const b = await one(e, a, p.brief_ref)
       if (!b.mine && !b.created_by_me) denied(a)
       const v = visibility(a, 'project', 'p')
-      const media = p.media && (await attach(e, a, b.project_ref, p.media))
+      const media = p.media && (await attach(e, a, b.project_ref, p.media, b.media))
       await mutate(
         e,
         a,
@@ -219,11 +219,17 @@ export const briefTools = {
         version: b.version,
         delivery: 'unknown',
         handoff: handoff(b),
-        next_step: local(
-          a,
-          'Check provider history before retrying. Record the existing receipt if delivered.',
-          'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận.',
-        ),
+        next_step: b.media.length
+          ? local(
+              a,
+              'Check provider history before retrying. Record the existing receipt if delivered. Otherwise publish only files whose sha256 matches.',
+              'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận. Nếu chưa, chỉ đăng tệp khớp sha256.',
+            )
+          : local(
+              a,
+              'Check provider history before retrying. Record the existing receipt if delivered.',
+              'Kiểm tra lịch sử trên kênh trước khi thử lại. Nếu đã gửi, ghi biên nhận.',
+            ),
       }
     },
   ),
@@ -351,8 +357,8 @@ export const briefTools = {
               next_step: b.media.length
                 ? local(
                     a,
-                    'Download each file, check its sha256 and stop on a mismatch. Publish those bytes once with the delivery key, then record the receipt.',
-                    'Tải từng tệp, đối chiếu sha256 và dừng nếu lệch. Đăng đúng các tệp đó một lần với khóa gửi rồi ghi biên nhận.',
+                    'Download each file, check its sha256 and stop on a mismatch. Publish those bytes once, at the planned time, with the delivery key. Then record the receipt.',
+                    'Tải từng tệp, đối chiếu sha256 và dừng nếu lệch. Đăng đúng các tệp đó một lần, đúng giờ dự kiến, với khóa gửi rồi ghi biên nhận.',
                   )
                 : local(
                     a,

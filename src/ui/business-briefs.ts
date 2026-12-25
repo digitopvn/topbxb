@@ -23,8 +23,8 @@ function briefMedia(r,edit){
   const rows=(r.media||[]).map(m=>{
     const open=link(m.name,m.url||m.download_path)
     open.target='_blank';open.rel='noopener noreferrer'
-    return group('spread',group('b-detail',open,node('small',[m.mime,m.url?new URL(m.url).host:t('Tệp của dự án','Project file'),'sha256 '+m.sha256.slice(0,12),
-      m.url&&t('TOPBXB chưa kiểm tra mã này','digest not checked by TOPBXB')].filter(Boolean).join(' · '))),
+    return group('spread',group('b-detail',open,node('small',[m.mime,m.url?new URL(m.url).host:t('Tệp của dự án','Project file'),
+      m.url&&t('TOPBXB chưa đối chiếu liên kết với mã này','TOPBXB has not checked the link against this digest')].filter(Boolean).join(' · ')),node('small','sha256 '+m.sha256,'brief-digest')),
       edit&&button(t('Gỡ','Remove'),()=>openForm(t('Gỡ tệp','Remove file'),[node('p',m.name)],(v,w)=>w('briefs_update',briefUpdate(r,{media:r.media.filter(x=>x!==m)})),t('Gỡ','Remove')),'quiet'))
   })
   return group('b-detail',node('strong',t('Ảnh và video','Photos and videos')),...rows,
@@ -34,7 +34,7 @@ function briefMedia(r,edit){
       button(t('Gắn liên kết','Attach a link'),()=>openForm(t('Gắn liên kết','Attach a link'),[
         briefLongLink(),field('name',t('Tên tệp','File name')),
         field('mime',t('Loại tệp','File type'),[['image/jpeg','JPG'],['image/png','PNG'],['image/webp','WebP'],['video/mp4','MP4']]),
-        field('sha256','SHA-256')],
+        briefDigest()],
         (v,w)=>w('briefs_update',briefUpdate(r,{media:[...r.media,v]})))))
   )
 }
@@ -43,10 +43,22 @@ function briefLongLink(){
   f.querySelector('input').maxLength=2000
   return f
 }
+function briefDigest(){
+  const f=field('sha256','SHA-256'),input=f.querySelector('input')
+  input.pattern='[a-fA-F0-9]{64}';input.title=t('64 ký tự 0-9, a-f','64 characters 0-9, a-f')
+  return f
+}
 async function briefPick(r){
-  const {files}=await call('files_list',{kind:'project',ref:r.project_ref,limit:100})
+  const files=[]
+  try{
+    let before
+    do{
+      const page=await call('files_list',{kind:'project',ref:r.project_ref,limit:100,...(before?{before}:{})})
+      files.push(...page.files);before=page.next
+    }while(before)
+  }catch(err){return notice(err.message,'error')}
   const taken=new Set(r.media.map(m=>m.file_ref))
-  const usable=files.filter(f=>(f.mime.startsWith('image/')||f.mime==='video/mp4')&&!taken.has(f.file_ref))
+  const usable=files.filter(f=>f.own&&(f.mime.startsWith('image/')||f.mime==='video/mp4')&&!taken.has(f.file_ref))
   openForm(t('Gắn tệp của dự án','Attach a project file'),usable.length
     ?[field('file_ref',t('Tệp','File'),usable.map(f=>[f.file_ref,f.name+' · v'+f.version]))]
     :[node('p',t('Dự án chưa có ảnh hoặc video nào khác. Tải lên ở trang dự án trước.','This project has no other photo or video. Upload one on the project page first.'))],
@@ -184,7 +196,7 @@ function briefDetail(r,guide){
       const response=await call('briefs_resume',{brief_ref:r.ref}),h=response.handoff
       if(r.version!==response.version)throw Error(t('Kế hoạch đã thay đổi. Tải lại để kiểm tra.','The plan changed. Refresh before continuing.'))
       handoff.replaceChildren(uiNote('amber',t('Chưa rõ kết quả đăng','Delivery unconfirmed'),response.next_step),
-        opsFacts([[t('Nơi đăng','Destination'),h.destination]]),copyAction(t('Sao chép mã đối chiếu','Copy delivery key'),h.deduplication_key))
+        opsFacts([[t('Nơi đăng','Destination'),h.destination]]),...(h.media.length?[briefMedia(h)]:[]),copyAction(t('Sao chép mã đối chiếu','Copy delivery key'),h.deduplication_key))
     }catch(e){handoff.replaceChildren(node('p',e.message,'red'))}
     finally{check.disabled=false}
   },'primary'))

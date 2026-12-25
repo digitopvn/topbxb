@@ -20,8 +20,9 @@ const link = z
   .max(2000)
   .refine((value) => {
     const u = URL.parse(value)
-    return !!u && !u.username && !u.password && !u.hash
-  }, 'Use an https link without credentials or a fragment')
+    // "https:host" parses as absolute here but as relative in the reviewer's browser.
+    return /^https:\/\//i.test(value) && !!u && !u.username && !u.password && !u.hash
+  }, 'Use an https:// link without credentials or a fragment')
 
 // Extra fields are dropped so that a client can send back the items it read.
 export const mediaInput = z
@@ -49,11 +50,19 @@ export async function attach(
   a: Actor,
   projectId: string,
   items: z.infer<typeof mediaInput>,
+  attached: Media[] = [],
 ): Promise<Media[]> {
   const out: Media[] = []
   for (const item of items) {
     if ('url' in item) {
       out.push({ ...item, sha256: item.sha256.toLowerCase() })
+      continue
+    }
+    // A file that is already on the plan stays without a new check, so others can be removed.
+    const kept = attached.find((m) => m.file_ref === item.file_ref)
+    if (kept) {
+      const { file_ref, name, mime, size, sha256 } = kept
+      out.push({ file_ref, name, mime, size, sha256 })
       continue
     }
     await checkFeature(e, a, 'files')

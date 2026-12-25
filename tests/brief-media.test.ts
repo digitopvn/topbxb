@@ -55,7 +55,11 @@ test('Approval covers the produced files and the handoff returns them', async ()
       code: 'INVALID_INPUT',
     },
   )
-  for (const url of ['http://media.example.test/a.mp4', 'https://user:pass@media.example.test/a.mp4'])
+  for (const url of [
+    'http://media.example.test/a.mp4',
+    'https://user:pass@media.example.test/a.mp4',
+    'https:/v1/files/x/content',
+  ])
     await assert.rejects(update(1, { media: [{ ...clip, url }] }), {
       code: 'INVALID_INPUT',
     })

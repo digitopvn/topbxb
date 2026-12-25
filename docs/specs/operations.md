@@ -75,8 +75,15 @@ publisher downloads the file, compares the digest and publishes those bytes, or 
 files download through the signed-in workspace or the `/v1` API, which an MCP-only agent cannot
 call, so agents attach links. The [media rules](../../src/calendar/media.ts) own the limits.
 
+Review opens the link as it is at that moment and does not compare it with the digest, so
+prefer a version-pinned link or a project file. Only the author or assignee attaches media.
+
 An older worker cannot submit, approve or claim a brief with media: the database refuses it.
-After a rollback, do not resume or publish such a brief from the older version.
+It can still resume a claimed one without showing the files, so during a rolling upgrade or
+after a rollback do not publish such a brief from the older version.
+
+[Browser tools](../adr/0005-browser-tools.md) withhold links and download paths, so they can
+review and track a media brief but cannot publish it. Use MCP, `/v1` or the workspace.
 
 Editing destination, media or release copy requires returning the brief to draft and reviewing it
 again. Reassignment returns open unclaimed work to draft; a claimed handoff stays claimed.
