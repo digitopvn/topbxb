@@ -14,7 +14,7 @@ const labels={
   tasks:t('Công việc','Tasks'),projects:t('Dự án','Projects'),customers:t('Khách hàng','Customers'),
   members:t('Thành viên','Members'),teams:t('Nhóm','Teams'),schedules:t('Nhắc việc','Reminders'),
   files:t('Tệp riêng','Files'),imports:t('Nhập CSV','CSV imports'),exports:t('Xuất CSV','CSV exports'),
-  reports:t('Báo cáo','Reports'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections'),
+  reports:t('Báo cáo','Reports'),dashboards:t('Dashboard','Dashboards'),relations:t('Liên kết','Relationships'),connections:t('Kết nối','Connections'),
   campaigns:t('Chiến dịch','Campaigns'),insights:t('Phân tích','Insights'),payroll:t('Bảng lương','Payroll'),
   goals:t('Mục tiêu','Goals'),recognitions:t('Ghi nhận đóng góp','Contributions'),attendance:t('Chấm công','Attendance'),crm:t('Chăm sóc khách hàng','Customer care'),
   sales:t('Bán hàng','Sales'),finance:t('Tài chính','Finance'),people:t('Nhân sự','People'),calendar:t('Lịch','Calendar')

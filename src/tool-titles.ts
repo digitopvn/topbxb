@@ -119,6 +119,7 @@ export const toolTitles: Record<string, [string, string]> = {
   reports_team: ['Xem báo cáo của nhóm', 'View a team report'],
   reports_member: ['Xem báo cáo công việc của thành viên', 'View a member’s work report'],
   reports_overview: ['Xem tổng quan công việc', 'View a work overview'],
+  reports_dashboard: ['Dựng dashboard tiến độ riêng', 'Build a private progress dashboard'],
   reports_render: ['Tạo bản tóm tắt công việc riêng', 'Prepare a private work summary'],
   my_day: ['Xem công việc đang mở của tôi', 'View my open tasks'],
   tasks_find: ['Tìm công việc', 'Find tasks'],

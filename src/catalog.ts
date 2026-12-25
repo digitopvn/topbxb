@@ -163,6 +163,7 @@ function dependsOn(name: string, t: Tool) {
   if (t.feature === 'campaigns' || t.feature === 'recognitions' || name === 'tasks_handoff') return 'projects'
   if (t.feature === 'crm') return 'customers'
   if (name === 'sales_forecast') return 'sales'
+  if (t.feature === 'dashboards') return 'reports'
   return ''
 }
 export async function available(e: Env, a: Actor) {
@@ -211,7 +212,14 @@ export async function invoke(
     )
   // Older list operations represent a paused parent as an empty list.
   // An action queue must distinguish a paused source from a cleared backlog.
-  const dependency = ['tasks_handoff', 'briefs_queue', 'account_followups', 'recognitions_summary'].includes(name)
+  const parentRequired = [
+    'tasks_handoff',
+    'briefs_queue',
+    'account_followups',
+    'recognitions_summary',
+    'reports_dashboard',
+  ]
+  const dependency = parentRequired.includes(name)
     ? dependsOn(name, t)
     : ''
   if (
