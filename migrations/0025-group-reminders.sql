@@ -11,6 +11,7 @@ CREATE TABLE group_reminders (
   binding_digest TEXT NOT NULL,
   approved_by TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY(org_id,name)
 );
 -- One row per group and local day keeps a digest from being sent twice.

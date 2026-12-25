@@ -6,7 +6,7 @@ Teams want reminders about tasks and timelines where they already talk. [ADR 000
 
 ## Decision
 
-An owner or admin binds one operator-verified group to named projects. That binding is the audience's permission: the scheduler reads only those projects and posts a fixed set of fields. TOPBXB writes the message and picks the destination; no model does either.
+An owner or admin binds one operator-verified group to named projects. That binding is the audience's permission (per project; a task with an explicit deny rule is always left out): the scheduler reads only those projects and posts a fixed set of fields. TOPBXB writes the message and picks the destination; no model does either.
 
 A shared personal credential was rejected: the group would see whatever that person can see, and it would change silently with their role. A general nudge that sends everyone to private chat was rejected because it does not remind anyone of a task or a date.
 
