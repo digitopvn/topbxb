@@ -1,3 +1,4 @@
+import { declaresDownload } from './automation/downloads.js'
 import {
   CLIENT_CAPABILITIES_META_KEY,
   PROTOCOL_VERSION_META_KEY,
@@ -70,7 +71,9 @@ export function exportExtensions(env: Env, a: Actor): ServerExtension[] {
               }),
             })
             .safeParse(context.mcpReq.envelope)
-          if (params?.name !== 'exports_create' || !negotiated.success) return next(request, context)
+          // A queued result carries no download target, so a client that receives files gets the direct call.
+          if (params?.name !== 'exports_create' || !negotiated.success || declaresDownload(context.mcpReq.envelope))
+            return next(request, context)
           const input = schema(automationTools.exports_create).safeParse(params.arguments)
           if (!input.success) return next(request, context)
           const {

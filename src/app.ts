@@ -1,4 +1,5 @@
 import { Hono, type Context as RequestContext } from 'hono'
+import { downloadRoutes } from './automation/downloads.js'
 import { bodyLimit } from 'hono/body-limit'
 import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
@@ -130,6 +131,8 @@ app.use('/logout', async (c, next) => {
     await revoke().catch(() => console.warn(JSON.stringify({ trace: c.get('trace'), code: 'WEBCHAT_REVOKE_FAILED' })))
 })
 app.route('/', authRoutes)
+// The link itself is the credential, so this sits outside the signed-in routes.
+app.route('/', downloadRoutes)
 app.all('/api/dewee/*', (c) => {
   if (!webchatReady(c.env)) return c.notFound()
   if (c.req.method === 'POST' && c.req.header('origin') !== new URL(c.env.PUBLIC_URL).origin) return c.body(null, 403)
