@@ -40,6 +40,13 @@ document.querySelector('form[action="/logout"]')?.addEventListener('submit',even
   const field=node('input');field.type='hidden';field.name='chat_hint';field.value=hint
   event.target.append(field)
 })
+// While the agent works, the drawer stays where its status and approvals can be seen.
+let dwRunning=0
+function dwActing(event){
+  const {phase,sensitivity}=event.detail
+  dwRunning=Math.max(0,dwRunning+(phase==='start'?1:-1))
+  if(phase==='start'&&sensitivity==='mutate'&&!dwBox.open&&!dialog.open)dwBox.showModal()
+}
 function dwChatSwitch(endpoint){
   const swap=button(t('Trò chuyện','Chat'),async()=>{
     const chatting=dwBox.classList.toggle('chatting')
@@ -59,12 +66,25 @@ function dwChatSwitch(endpoint){
       'accent-color':'var(--accent)','show-reasoning':'false'}))chat.setAttribute(name,value)
     chat.style.setProperty('--dw-accent-contrast','var(--light)')
     dwChatTheme(chat)
-    area.replaceChildren(chat)
     try{
-      chat.configure({getPageContext:()=>({app:'TOPBXB',page:location.hash.slice(0,200),
-        help:'For TOPBXB data call topbxb.find_tool, then topbxb.read or topbxb.change.'})})
+      chat.configure({
+        // Long enough for a person to read the review before the call times out.
+        actionTimeoutMs:600000,
+        // Saved changes are approved in the app's review. Downloads and uploads ask here.
+        confirm:(_,args)=>!['files_open','upload_attachment'].includes(args?.tool)||window.confirm(t('Cho Dewee mở hoặc tải tệp?','Let Dewee open or upload a file?')),
+        getPageContext:()=>{
+          // Search text stays in the tab.
+          const [route,query='']=location.hash.split('?'),params=new URLSearchParams(query)
+          params.delete('q');params.delete('feature')
+          return {app:'TOPBXB',page:(route+(params.size?'?'+params:'')).slice(0,200),
+            help:'For TOPBXB data call topbxb.find_tool, then topbxb.read or topbxb.change. One TOPBXB action per reply.'}
+        }})
+      chat.addEventListener('dewee:action',dwActing)
       chat.registerActions(await dwActions())
-    }catch{area.prepend(node('p',t('Dewee chưa đọc được dữ liệu TOPBXB. Tải lại trang để thử lại.','Dewee cannot read TOPBXB data yet. Reload the page to try again.'),'red'))}
+    }catch{area.append(node('p',t('Dewee chưa đọc được dữ liệu TOPBXB. Tải lại trang để thử lại.','Dewee cannot read TOPBXB data yet. Reload the page to try again.'),'red'))}
+    // Shown only once the actions are registered, so no first message goes without them.
+    area.append(chat)
+    area.querySelector(':scope>p:not(.red)')?.remove()
   },'quiet dw-swap')
   return swap
 }
@@ -261,7 +281,7 @@ function dwPropose(change,text){
 }
 dwTrigger.onclick=()=>deweeOpen()
 window.visualViewport?.addEventListener('resize',dwFit)
-window.addEventListener('hashchange',()=>{if(dwBox?.open){dwReturn=null;dwClose()}})
+window.addEventListener('hashchange',()=>{if(dwBox?.open&&!dwRunning){dwReturn=null;dwClose()}})
 document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='j'&&!dwTrigger.hidden&&!document.querySelector('dialog[open]')){event.preventDefault();deweeOpen()}
 })
