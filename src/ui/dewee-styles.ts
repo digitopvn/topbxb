@@ -4,8 +4,13 @@ export const deweeStyles = String.raw`
 body:has(#dewee:not([hidden])) main{isolation:isolate}
 #dewee{position:fixed;z-index:2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
   background:var(--paper);color:var(--ink);overflow:hidden;container:dock / size;isolation:isolate}
+.dw-resize{position:absolute;z-index:2;touch-action:none;user-select:none;display:grid;place-items:center;outline-offset:-2px}
+.dw-resize::before{content:"";width:4px;height:46px;border-radius:4px;background:var(--muted)}
+.dw-resize:is(:hover,:focus-visible,[data-dragging]){background:var(--soft);outline:2px solid var(--accent)}
+.dw-resize:is(:hover,:focus-visible,[data-dragging])::before{background:var(--accent)}
 @media(min-width:1280px){
-  body:has(#dewee:not([hidden])){--dock-width:clamp(360px,28vw,456px);padding-right:var(--dock-width)}
+  .dw-resize{inset:0 auto 0 0;width:12px;cursor:ew-resize}
+  body:has(#dewee:not([hidden])){--dock-width:var(--dw-width,clamp(360px,28vw,456px));padding-right:var(--dock-width)}
   #dewee{inset:0 0 0 auto;width:var(--dock-width);border-left:1px solid var(--line)}
   body:has(#dewee:not([hidden])) #notice{right:calc(var(--dock-width) + var(--gutter))}
 }
@@ -16,7 +21,10 @@ body:has(#dewee:not([hidden])) main{isolation:isolate}
 }
 /* The lower pane leaves the navigation, page action and notices in the workspace. */
 @media(width < 1280px){
-  html:has(#dewee:not([hidden])){--dock-height:min(46dvh,440px);scroll-padding-bottom:calc(var(--dock-height) + var(--foot,0px) + var(--s4))}
+  .dw-resize{inset:0 0 auto;height:14px;cursor:ns-resize}
+  .dw-resize::before{width:46px;height:4px}
+  #dewee .dw-head{padding-top:14px}
+  html:has(#dewee:not([hidden])){--dock-height:var(--dw-height,min(46dvh,440px));scroll-padding-bottom:calc(var(--dock-height) + var(--foot,0px) + var(--s4))}
   body:has(#dewee:not([hidden])) main{padding-bottom:calc(var(--dock-height) + 56px)}
   body:has(#dewee:not([hidden])) #notice{bottom:calc(var(--dock-height) + var(--s4))}
   #dewee{inset:auto 0 max(var(--foot,0px),var(--dw-keyboard,0px)) var(--side);
@@ -24,7 +32,7 @@ body:has(#dewee:not([hidden])) main{isolation:isolate}
 }
 @media(max-width:880px){
   #dewee{left:0}
-  html:has(#dewee:not([hidden])){--dock-height:min(48dvh,480px)}
+  html:has(#dewee:not([hidden])){--dock-height:var(--dw-height,min(48dvh,480px))}
   body:has(#dewee:not([hidden])) main{padding-bottom:calc(var(--dock-height) + var(--foot) + 96px)}
   body:has(#dewee:not([hidden])) #notice{bottom:calc(var(--dock-height) + var(--foot) + var(--s2))}
 }

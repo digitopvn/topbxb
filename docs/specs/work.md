@@ -26,6 +26,10 @@ When `whoami.can_start_first_project` is true, show the proposed project and new
 
 This requires a lead with work write access, no active team membership and no prior project creation in the company. Teams and Projects must be enabled, and Tasks must be enabled for a first task or template. The server checks eligibility again while saving the team, membership, project and optional work in one transaction. Leaving a team or archiving the project does not reset eligibility. A lead cannot add other people, join an existing team or create a team independently.
 
+This first-project confirmation is a narrow self-serve setup exception: it creates only the new team,
+the project and optional work for the requesting lead, and does not change that person’s role,
+organization permissions or any other team-membership rights.
+
 ## Project and customer pages
 
 In the workspace, `#projects?project=REF` opens one project and `#customers?customer=REF` opens one customer. The tabs and list filters stay in the URL. A project page shows visible tasks, the brief, files, activity and, for administrators, access rules. `projects_activity` returns recent updates newest first and leaves out tasks the reader cannot see. Saving a brief that changed in the meantime shows the saved text beside the draft before replacing it.
@@ -52,6 +56,7 @@ Access rules require `org:admin`. Pausing a feature hides its records from linke
 - In **Today**, the list, board and 14-day timeline use the same filters. Use `start_on` for the first working day, or `null` to clear it. It cannot be later than the deadline in the task's timezone. A single date is a milestone. Undated work stays in the list and board.
 - Set `due_date` to a local calendar date for all-day work or use `due_at` with an explicit offset. Timed deadlines are stored in UTC. The default `timezone` is `Asia/Ho_Chi_Minh`.
 - Use `tasks_comment` with `note` and an optional stable `source` to avoid recording one contribution twice. `tasks_complete` leaves children unchanged.
+- In Ask Dewee, the workload answer counts open steps per assignee. It lists ownership of parent tasks separately so a lead stays visible even when all steps are unassigned.
 - `reports_project`, `reports_team`, `reports_member` and `reports_overview` count visible, unarchived, non-cancelled leaf tasks. Completion is the share marked done. With no eligible leaves, progress is null. Blocked and overdue counts may overlap. `reports_render` produces a private text briefing from live data.
 - `my_day` orders open assignments by deadline. All-day work sorts at the end of the day in its own time zone. Undated tasks come last. `needs_reassignment` identifies open assignments whose owner is inactive or has lost access to the task or its project.
 
