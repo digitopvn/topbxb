@@ -4,6 +4,12 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-28
+
+- Open a customer’s deal directly, check potential duplicates while entering a customer and see how each discount changes a quote. Sales now offers the next eligible step through the recorded signature. Invalid entries keep their draft and explain how to fix it (#88).
+- Open List, Kanban and Timeline / Gantt inside Projects. The selected view survives a reload. Language choices persist in the browser and clicking outside a dialog respects pending changes (#88).
+- Open Profile, notes and documents from the account menu. A personal photo, display name, notes and private files belong to the signed-in member in the selected company. Existing installations need migration 0028 (#88).
+
 ## 0.13.1 - 2026-12-28
 
 - Private reports explain how open checklists count toward the workload, show local dates and prompt the owner to review a checklist at 100% before closing it (#83).

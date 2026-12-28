@@ -17,6 +17,7 @@ function dirHash(view,update={}) {
 // A record keeps the filters of its list in the URL, so the way back restores the same results.
 function dirCrumb(top,view,name) {
   const clear=Object.fromEntries(['project','customer','member','tab','focus','hide','sort','topic'].map(key=>[key,null]))
+  if(view==='projects')Object.assign(clear,{view:projDirectoryLayout(params()),layout:null,from:null})
   const label=byId('nav-'+view).querySelector('span').textContent,href=dirHash(view,clear)
   dirTrail(label,href,name)
   const small=link(label,href);small.className='dir-back';small.prepend(icon('prev'));top.before(small)
@@ -146,14 +147,15 @@ function projectCard(project,stats) {
     group('dir-card-name',node('h2',project.name),node('small',project.customer_name||(admin?t('Chưa gắn khách hàng','No customer'):''))))
   if(work)card.append(group('dir-bar',uiBar(stats.percent,stats.blocked||stats.overdue?'amber':'',t('Tiến độ','Progress')),node('strong',stats.total?stats.percent+'%':'—')),
     group('dir-card-foot',dirState(stats),stats.open>0&&node('small',dirOpenTasks(stats.open)),dirFaces(stats.people)))
-  return card
+  // Keep quick links beside the project link, never nested inside it.
+  return work?group('proj-preview',card,projShortcuts(project)):card
 }
 function dirProjectTable(rows,stats) {
   const work=enabled('tasks')
-  return uiCard(null,{flush:true},uiTable([labels.projects,t('Nhóm','Team'),work&&t('Tiến độ','Progress'),work&&t('Tình trạng','Status'),work&&t('Hạn cuối','Last due')].filter(Boolean),rows.map(r=>{
+  return uiCard(null,{flush:true},uiTable([labels.projects,t('Nhóm','Team'),work&&t('Tiến độ','Progress'),work&&t('Tình trạng','Status'),work&&t('Hạn cuối','Last due'),work&&labels.tasks].filter(Boolean),rows.map(r=>{
     const s=stats.get(r.ref)
-    return {href:dirHash('projects',{project:r.ref}),cells:[uiTwo(r.name,r.customer_name),r.team_name,...(work?[group('dir-bar',uiBar(s.percent),node('strong',s.total?s.percent+'%':'—')),dirState(s),bDate(s.end)||'—']:[])]}
-  }),work?'minmax(180px,2.2fr) 1fr 1.3fr 1.1fr .8fr':'2fr 1fr',labels.projects))
+    return {href:dirHash('projects',{project:r.ref}),cells:[uiTwo(r.name,r.customer_name),r.team_name,...(work?[group('dir-bar',uiBar(s.percent),node('strong',s.total?s.percent+'%':'—')),dirState(s),bDate(s.end)||'—',projShortcuts(r)]:[])]}
+  }),work?'minmax(152px,2.2fr) 1fr 1.3fr 1.1fr .8fr minmax(146px,1fr)':'2fr 1fr',labels.projects))
 }
 async function dirArchive(top,view) {
   const project=view==='projects',one=project?'project':'customer'

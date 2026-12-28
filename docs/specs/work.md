@@ -34,6 +34,10 @@ organization permissions or any other team-membership rights.
 
 In the workspace, `#projects?project=REF` opens one project and `#customers?customer=REF` opens one customer. The tabs and list filters stay in the URL. A project page shows visible tasks, the brief, files, activity and, for administrators, access rules. `projects_activity` returns recent updates newest first and leaves out tasks the reader cannot see. Saving a brief that changed in the meantime shows the saved text beside the draft before replacing it.
 
+Open **Kanban** or **Timeline / Gantt** on a project card or table row, or switch layouts in **Tasks**. The list keeps its workstream hierarchy. Kanban groups tasks by status. Use a card’s menu or focus its move button and press Space, the arrow keys and Enter. Escape cancels the move. The two-week timeline shows date ranges as Gantt bars, single dates as milestones and tasks without dates under **Unscheduled**. Open a task to set its dates if permitted. Read-only tasks have no move or scheduling controls.
+
+A project link can include `view=board` or `view=timeline` and a timeline start date such as `from=2027-01-04`. The layout, date and task filters survive a reload. Returning to Projects restores the directory filters and the cards or table layout. All three task layouts use the same visible tasks from the selected project. Pausing Tasks or archiving the project removes its task layouts.
+
 The New project form previews the starter tasks. With every task kept and no assignee or due date, the project and its tasks are saved together. Otherwise each task is added after the project. If one fails, the form says how many were added and continues from there on retry.
 
 ## Ownership and access

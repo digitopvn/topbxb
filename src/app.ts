@@ -3,7 +3,9 @@ import { downloadRoutes } from './automation/downloads.js'
 import { bodyLimit } from 'hono/body-limit'
 import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
+import { language, rememberLanguage } from './auth/page.js'
 import { automationRoutes } from './automation/index.js'
+import { personalRoutes } from './personal/index.js'
 import { identify } from './access.js'
 import { browserWorkAccess } from './work/browser-access.js'
 import { visibleWorkRevision } from './work/access.js'
@@ -65,10 +67,15 @@ app.onError((e, c) => {
     err.status as 400,
   )
 })
+// Save the language before a sign-in redirect can drop the query string.
+app.on('GET', ['/', '/app', '/login', '/organizations', '/connections'], async (c, next) => {
+  rememberLanguage(c)
+  await next()
+})
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.13.1' })
+  return c.json({ status: 'ok', version: '0.14.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -113,7 +120,7 @@ app.get('/icons/:version/:name', (c) => {
   return c.body(file.body, 200, { 'Content-Type': file.type })
 })
 app.get('/app.webmanifest', (c) =>
-  c.body(JSON.stringify(manifest(c.req.query('lang') !== 'en')), 200, {
+  c.body(JSON.stringify(manifest(language(c) === 'vi')), 200, {
     'Content-Type': 'application/manifest+json',
   }),
 )
@@ -177,11 +184,14 @@ for (const path of ['/v1/*', '/mcp', '/app'])
     ) {
       throw new AppError('WORKSPACE_CHANGED', 'Reload the workspace before continuing.', 409)
     }
-    const locale = c.req.query('lang') || req.headers.get('accept-language')?.slice(0, 2)
+    const locale = interactive
+      ? language(c, actor.locale)
+      : c.req.query('lang') || req.headers.get('accept-language')?.slice(0, 2)
     if (locale === 'vi' || locale === 'en') actor.locale = locale
     c.set('actor', { ...actor, traceId: c.get('trace') })
     await next()
   })
+app.route('/v1/personal', personalRoutes)
 app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024 }))
 app.all('/mcp', (c) => mcp(c.req.raw, c.env, c.get('actor')))
 app.all('/mcp/reminders', (c) => reminderMcp(c.req.raw, c.env))

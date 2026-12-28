@@ -31,7 +31,43 @@ const custTiers=()=>loadOnce('tiers',()=>Promise.all([readAll('sales_summary',{k
 const custDuplicates=()=>loadOnce('duplicates',()=>readAll('customers_duplicates'))
 const custExtras=()=>[crmOn()&&custProfiles(),dirLead()&&enabled('sales')&&custTiers(),crmOn()&&dirAdmin()&&!custLater&&custDuplicates()].filter(Boolean)
 const custEditable=item=>dirLead()&&(admin||item.owner_ref===me.member_ref)&&!item.archived
-const custSales=item=>custEditable(item)&&enabled('sales')
+// Keep the customer reference even when several customers share a name.
+function custSales(item) {
+  if(!custEditable(item)||!enabled('customers')||!enabled('sales')||!me.scopes.includes('work:read'))return null
+  const all='#sales?customer='+encodeURIComponent(item.ref)
+  return {all,create:all+'&new=deal',record:(row,tab)=>all+(row.kind==='deal'?'&deal='+encodeURIComponent(row.ref):'&tab='+tab+'&sale='+encodeURIComponent(row.ref))}
+}
+// Match the same keys as customers_create, using only the active records already visible here.
+function custMatches(rows,draft) {
+  const keys=r=>({name:dirFold(r.name).replace(/\s+/g,' '),email:r.email?.trim().toLowerCase(),
+    phone:r.phone?.replace(/\D/g,'').replace(/^(?:0084|84)(?=\d{9}$)/,'0')})
+  const input=keys(draft)
+  return rows.flatMap(r=>{
+    const values=keys(r),fields=Object.keys(input).filter(key=>input[key]&&values[key]===input[key])
+    return fields.length?[{ref:r.ref,name:r.name,fields}]:[]
+  }).sort((a,b)=>b.fields.length-a.fields.length||Number(a.fields.includes('name'))-Number(b.fields.includes('name'))).slice(0,5)
+}
+function custDuplicateHint(name,phone,email) {
+  const labels={name:t('tên','name'),phone:t('điện thoại','phone'),email:'email'}
+  const links=group('dir-links'),hint=uiNote('amber',t('Có thể trùng khách hàng','Possible duplicate'),
+    group('',node('span',t('Mở hồ sơ ở thẻ mới để đối chiếu. Chỉ lưu nếu đây là khách khác.','Review in a new tab. Save only if this is a different customer.')),links))
+  hint.hidden=true
+  let previous='[]'
+  const check=()=>{
+    const matches=custMatches(customers,{name:name.value,phone:phone.value,email:email.value})
+    const key=JSON.stringify(matches)
+    if(previous===key)return
+    previous=key
+    links.replaceChildren(...matches.map(r=>{
+      const entry=link(r.name+' · '+t('trùng ','same ')+r.fields.map(field=>labels[field]).join(', '),'#customers?customer='+encodeURIComponent(r.ref))
+      entry.target='_blank';entry.rel='noopener noreferrer'
+      return uiNamed(entry,t('Mở ở thẻ mới','Open in a new tab'))
+    }))
+    hint.hidden=!matches.length
+  }
+  for(const el of [name,phone,email])el.addEventListener('input',check)
+  return hint
+}
 function custPlan(step,date,done) {
   const when=node('small',dirWhen(date)||(done?t('Đã liên hệ xong','Follow-up complete'):t('Chưa hẹn ngày','No date')),date&&date<bDay()?'red':'')
   return group('ui-two',node('strong',step||(done?'—':t('Chưa có bước tiếp theo','No next step yet')),step||done?'':'amber'),when)
@@ -244,8 +280,11 @@ function custStages(r,edit) {
 async function custWork(root,item,mine,chips) {
   const stats=projectStats(),tasksOn=enabled('tasks')
   const sales=custSales(item),rows=mine.map(r=>{const s=stats.get(r.ref);return {href:'#projects?project='+encodeURIComponent(r.ref),cells:[uiTwo(r.name,t('Dự án · Nhóm ','Project · ')+r.team_name),tasksOn?dirState(s):'',tasksOn&&s.total?s.percent+'%':'—']}})
-  const titled=sales?t('Dự án và bán hàng','Projects and sales'):labels.projects
-  const draw=(more=[],foot)=>root.replaceChildren(uiCard(titled,{flush:true},rows.length+more.length?uiTable([t('Mục','Item'),t('Trạng thái','Status'),sales?t('Giá trị','Value'):t('Tiến độ','Progress')],[...rows,...more],'minmax(140px,2fr) 1.2fr 1fr',titled):node('p',t('Chưa có dự án nào gắn với khách này.','No projects linked to this customer.'),'proj-none'),foot))
+  const withProjects=enabled('projects')
+  if(!sales&&!withProjects)return
+  const titled=sales?withProjects?t('Dự án và bán hàng','Projects and sales'):labels.sales:labels.projects
+  const empty=sales?withProjects?t('Khách này chưa có dự án hay giao dịch.','No projects or sales for this customer yet.'):t('Khách này chưa có giao dịch.','No sales for this customer yet.'):t('Chưa có dự án nào gắn với khách này.','No projects linked to this customer.')
+  const draw=(more=[],status,actions)=>root.replaceChildren(uiCard(titled,{flush:true,right:actions},rows.length+more.length?uiTable([t('Mục','Item'),t('Trạng thái','Status'),sales?t('Giá trị','Value'):t('Tiến độ','Progress')],[...rows,...more],'minmax(140px,2fr) 1.2fr 1fr',titled):!status&&node('p',empty,'proj-none'),status))
   draw([],sales&&dirBusy())
   if(!sales)return
   const kinds={deal:[t('Cơ hội','Deal'),'deals'],quote:[t('Báo giá','Quote'),'quotes'],contract:[t('Hợp đồng','Contract'),'contracts'],order:[t('Đơn hàng','Order'),'orders'],ticket:[t('Hỗ trợ','Support'),'service']}
@@ -260,9 +299,11 @@ async function custWork(root,item,mine,chips) {
       chips.append(chip)
     }
     const list=data.items.filter(r=>kinds[r.kind])
-    draw(list.map(r=>({href:'#sales?tab='+kinds[r.kind][1]+'&customer='+encodeURIComponent(item.ref),cells:[uiTwo(r.name,kinds[r.kind][0]+' · '+bDate(r.updated_at)),uiChip(...(r.kind==='ticket'&&r.status==='open'?[t('Đang mở','Open'),'amber']:state[r.status]||[r.status,''])),r.amount_vnd==null?'—':node('b',cash(r.amount_vnd))]})),
-      data.next_cursor&&link(t('Xem tất cả trong Bán hàng','View all in Sales'),'#sales?customer='+encodeURIComponent(item.ref)))
-  }catch(e){if(root.isConnected)draw([],node('p',t('Chưa tải được dữ liệu bán hàng. ','Sales are unavailable. ')+e.message,'proj-none red'))}
+    const actions=[data.items.length&&uiNamed(link(t('Xem bán hàng','View sales'),sales.all),item.name),
+      uiNamed(link(t('Tạo cơ hội','New deal'),sales.create),item.name)]
+    draw(list.map(r=>({href:sales.record(r,kinds[r.kind][1]),cells:[uiTwo(r.name,kinds[r.kind][0]+' · '+bDate(r.updated_at)),uiChip(...(r.kind==='ticket'&&r.status==='open'?[t('Đang mở','Open'),'amber']:state[r.status]||[r.status,''])),r.amount_vnd==null?'—':node('b',cash(r.amount_vnd))]})),
+      null,actions)
+  }catch(e){if(root.isConnected)draw([],uiNote('amber',t('Chưa tải được dữ liệu bán hàng','Sales are unavailable'),e.message,button(t('Thử lại','Retry'),refresh)))}
 }
 function custContacts(item,edit) {
   const today=bDay(),people=item.contacts

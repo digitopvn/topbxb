@@ -15,6 +15,18 @@ Optional social sign-in requires a separate provider application per environment
 
 Open `/login` with the invited address. Google or GitHub joins your existing account when it reports the same address as verified. An unverified address never joins. You can also link a provider from `/organizations?manage=1`. Use the same page to switch companies in the browser. Each assistant connection keeps its own company.
 
+## Language preference
+
+Human-facing pages accept an explicit `?lang=vi` or `?lang=en`. A valid
+explicit choice is remembered in a host-only `topbxb.lang` cookie for later
+browser visits, including the redirects through sign-in and organization
+selection. The account and Settings language links preserve the current page's
+filters and hash. Unsupported values, signed links and non-page requests do
+not replace the preference. This changes display language only; it does not
+change organization, role, scopes or authorization. See the [personal space
+and workspace interaction contract](personal.md) for the private account
+controls and shared dialog boundary.
+
 ## Connect Dewee or another OAuth client
 
 Point the client at `/mcp`. A first POST without an Origin header or a bearer token returns HTTP 401. Follow the `resource_metadata` URL from `WWW-Authenticate`. The MCP endpoint ignores browser cookies and rejects a foreign Origin. Discover the issuer through `/.well-known/oauth-protected-resource/mcp`, then load `/.well-known/oauth-authorization-server/api/auth`. Use its advertised registration, authorization, token and revocation URLs. The [client flow test](../../tests/auth-flow.test.ts) is an executable example of the public-client request and callback.
