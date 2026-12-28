@@ -17,6 +17,8 @@ The drawer says that it understands set phrases. When a request does not fit, it
 - Answers are predictable, private and free, and work without a new vendor.
 - New phrases need a code change and a test. The grammar should stay small; it is not a path to free-form conversation.
 - A sentence can name one change. Bulk edits stay in their own screens.
-- [WebMCP](0005-browser-tools.md) tools are unaffected. An open drawer counts as a busy page for them, like any other dialog.
+- [WebMCP](0005-browser-tools.md) tools are unaffected. A review dialog or dashboard draft pauses conflicting actions.
 
-If a web conversation with a model is wanted later, it needs its own decision on consent, data handling, cost and credentials. The proposal card and its confirmation rule can stay the same.
+## Update on 2026-12-28
+
+The original decision still applies to set commands. [Configured private chat](../specs/agents.md#ask-dewee-in-the-workspace) also runs in the same modeless panel. Keeping it open while navigating allows a person to inspect records during a conversation. The panel follows the dashboard theme. The app still opens a modal review for a chat write and authorizes the action in the signed-in workspace.

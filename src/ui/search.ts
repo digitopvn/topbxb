@@ -143,7 +143,7 @@ function selectQuickFinder(index=finderActive){
   const target=finderMatches[index];if(!target)return
   const previous=location.hash
   closeQuickFinder();target.run()
-  if(!dialog.open&&location.hash===previous)main.querySelector('h1')?.focus()
+  if(!dialog.open&&target.kind!=='dewee'&&location.hash===previous)main.querySelector('h1')?.focus()
 }
 function closeQuickFinder(){
   if(!finder?.open)return

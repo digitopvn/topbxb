@@ -98,9 +98,10 @@ function dirProjects(top) {
   uiHead(top,{text:t('Theo dõi tiến độ, người phụ trách và việc bị kẹt của từng dự án.','Follow progress, people and blocked work in each project.')})
   if(!projects.length){
     const paused=!enabled('teams')&&dirAdmin()
-    const next=paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
+    const needsTeam=me.role==='lead'&&enabled('teams')&&!teams.length
+    const next=needsTeam&&byId('nav-team')&&!byId('nav-team').hidden?link(t('Xem nhóm','View teams'),'#team'):paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
     main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
-      t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next,helpLink()))
+      needsTeam?t('Bạn chưa thuộc nhóm nào. Nhờ chủ công ty hoặc quản trị viên thêm bạn vào nhóm để tạo dự án.','Ask an owner or administrator to add you to a team so you can create projects.'):t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next,helpLink()))
     const old=dirArchiveLink('projects');if(old)main.append(old)
     return
   }
