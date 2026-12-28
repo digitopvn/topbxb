@@ -1,3 +1,5 @@
+import { webReviewValues } from './webmcp-review-values.js'
+
 // A page-local confirmation keeps consequential browser actions in the user's
 // signed-in context. The payload is rendered into text nodes only; it never
 // travels anywhere beyond this dialog.
@@ -47,21 +49,15 @@ async function webReviewDetails(scope,op,input,signal){
   const {title,body,format,media,provider,destination,scheduled_at,assignee_name}=brief
   return {title,body,format,...(media?.length?{media}:{}),provider,destination,scheduled_at,assignee_name,...input}
 }
-// Match the server's self references only for task assignment. A title or note can literally be “me”.
-function webTaskLabel(operation,key,value){
-  if(!operation.startsWith('tasks_'))return
-  if(key==='progress'&&typeof value==='number')return value+'%'
-  if(typeof value!=='string')return
-  if(key==='status'&&Object.hasOwn(statuses,value))return statuses[value]
-  if(key==='assignee_ref'&&(['me','tôi'].includes(value.trim().toLowerCase())||value===me.member_ref))
-    return t('Bạn','You')+(me.name?' ('+me.name+')':'')
-}
+${webReviewValues}
 function webConfirm(op,input,signal){
   const root=document.getElementById('web-review-dialog')
-  if(root?.open)return Promise.resolve(false)
+  // Only an explicit choice returns a boolean. Losing the dialog is not a user decision.
+  if(root?.open||signal?.aborted)return Promise.resolve()
   const locale=document.documentElement.lang==='vi'
   const text=(vn,en)=>locale?vn:en
   const first=op.name==='projects_start'
+  const download=op.name==='files_open',upload=op.name==='upload_attachment'
   const hidden=text('[Đã ẩn vì bảo mật]','[Hidden for security]')
   const secret=/(?:password|passwd|secret|token|credential|api[_ -]?key|private[_ -]?key|bearer|authorization)/i
   const fieldNames={
@@ -74,6 +70,7 @@ function webConfirm(op,input,signal){
     progress:text('Tiến độ','Progress'),blocker:text('Lý do bị kẹt','Blocker'),start_on:text('Ngày bắt đầu','Start date'),due_at:text('Thời hạn','Due at'),
     parent_ref:text('Việc cha','Parent task'),depends_on:text('Việc cần xong trước','Prerequisites'),collaborator_refs:text('Người cùng làm','Collaborators'),
     expected_version:text('Phiên bản','Version'),subject_ref:text('Cấp cho','Subject'),subject_type:text('Đối tượng','Type'),
+    duplicate_version:text('Phiên bản hồ sơ trùng','Duplicate version'),file_ref:text('Mã tệp','File reference'),
     connection_ref:text('Kết nối','Connection'),recognition_ref:text('Lời ghi nhận','Recognition'),source:text('Nguồn','Source'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
     kind:text('Loại','Type'),role:text('Vai trò','Role'),effect:text('Quyền','Permission'),
     company:text('Công ty','Organization'),target:text('Đối tượng','Target'),
@@ -81,6 +78,10 @@ function webConfirm(op,input,signal){
     team_name:text('Tên nhóm mới','New team name'),first_task:text('Việc đầu tiên giao cho bạn','First task assigned to you'),template:text('Mẫu công việc','Task template'),
     body:text('Nội dung','Content'),note:text('Ghi chú','Note'),reason:text('Lý do','Reason'),
     status:text('Trạng thái','Status'),action:text('Thao tác','Action'),feature:text('Tính năng','Feature'),
+    deal_ref:text('Cơ hội bán hàng','Deal'),product_ref:text('Sản phẩm hoặc dịch vụ','Product or service'),
+    lines:text('Các hạng mục','Line items'),price_vnd:text('Đơn giá','Unit price'),discount_vnd:text('Chiết khấu','Discount'),
+    voucher_ref:text('Phiếu giảm giá','Voucher'),quote_ref:text('Báo giá','Quote'),phone:text('Điện thoại','Phone'),
+    next_step:text('Việc tiếp theo','Next step'),follow_up_on:text('Ngày liên hệ lại','Follow-up date'),
     amount:text('Số tiền','Amount'),amount_vnd:text('Số tiền (VND)','Amount (VND)'),
     threshold:text('Hạn mức','Limit'),budget:text('Ngân sách','Budget'),planned_inflow:text('Dự kiến thu','Planned inflow'),
     date:text('Ngày','Date'),due_date:text('Hạn chót','Due date'),expected_close_on:text('Ngày dự kiến chốt','Expected close'),
@@ -107,6 +108,8 @@ function webConfirm(op,input,signal){
   }
   const actionName=()=>{
     const name=String(op?.name||'').toLowerCase()
+    if(download)return text('Chuẩn bị tải tệp về','Prepare to download a file')
+    if(upload)return text('Thêm tệp đính kèm','Add an attachment')
     if(name==='features_set')return input?.enabled?text('Bật tính năng','Enable feature'):text('Tạm dừng tính năng','Pause feature')
     if(name==='schedules_pause')return input?.paused?text('Tạm dừng nhắc việc','Pause reminders'):text('Bật lại nhắc việc','Resume reminders')
     if(name==='quotes_decide')return input?.status==='accepted'?text('Chấp nhận báo giá','Accept quote'):text('Từ chối báo giá','Decline quote')
@@ -122,7 +125,7 @@ function webConfirm(op,input,signal){
     return row&&(row.title||row.name)
   }
   function appendValue(dd,key,value){
-    const label=webTaskLabel(op.name,key,value)
+    const label=webTaskLabel(op.name,key,value)??webReviewDate(key,value,input?.timezone)
     if(label){dd.append(node('span',label));return}
     const name=resolveLabel(key,value)
     if(name){
@@ -153,31 +156,39 @@ function webConfirm(op,input,signal){
     const eyebrow=document.createElement('p');eyebrow.className='web-review-eyebrow';eyebrow.textContent=text('Xem lại trước khi thực hiện','Review before continuing')
     const title=document.createElement('h2');title.id='web-review-title';title.textContent=actionName()
     const description=document.createElement('p');description.id='web-review-description';description.className='web-review-description'
-    description.textContent=first?firstProjectHint():text('Kiểm tra đúng công ty và nội dung bên dưới trước khi xác nhận.','Check the company and details below before confirming.')
+    description.textContent=first?firstProjectHint():
+      download?text('Bạn sẽ thấy tên tệp trước khi chọn tải về máy.','You’ll see the file name before you choose to download it.'):
+      upload?text('Ở bước sau, bạn chọn tệp trên máy để tải lên.','Next, choose a file on your device to upload.'):
+      text('Kiểm tra đúng công ty và nội dung bên dưới trước khi xác nhận.','Check the company and details below before confirming.')
     header.append(eyebrow,title,description)
     const body=document.createElement('div');body.className='web-review-body'
     const context=document.createElement('dl');context.className='web-review-context'
     const organization=me?.organization||me?.company
     if(organization)appendRow(context,'company',organization)
-    const values=input&&typeof input==='object'&&!Array.isArray(input)?Object.entries(input):[]
-    const visible=values.filter(([key])=>key!=='idempotency_key'&&!(first&&key==='confirm'))
+    const {visible,technical}=webReviewFields(op.name,input)
     if(context.children.length)body.append(context)
     const details=document.createElement('section');details.className='web-review-details'
-    const heading=document.createElement('h3');heading.textContent=text('Nội dung thay đổi','Change details')
+    const heading=document.createElement('h3');heading.textContent=upload?text('Đính kèm vào','Attach to'):text('Nội dung thay đổi','Change details')
     const list=document.createElement('dl');list.className='web-review-fields'
     for(const [key,value] of visible)appendRow(list,key,value)
-    if(!visible.length){const empty=document.createElement('p');empty.className='web-review-empty';empty.textContent=text('Không có thông tin bổ sung.','No additional details.');details.append(heading,empty)}
-    else details.append(heading,list)
+    if(visible.length)details.append(heading,list)
+    else if(!technical.length)details.append(heading,node('p',text('Không có thông tin bổ sung.','No additional details.'),'web-review-empty'))
+    if(technical.length){
+      const disclosure=node('details'),fields=node('dl',null,'web-review-fields')
+      for(const [key,value] of technical)appendRow(fields,key,value)
+      disclosure.append(node('summary',text('Chi tiết kỹ thuật','Technical details')),fields)
+      details.append(disclosure)
+    }
     body.append(details)
     const footer=document.createElement('footer');footer.className='web-review-actions'
     const cancel=document.createElement('button');cancel.type='button';cancel.className='web-review-cancel';cancel.textContent=text('Hủy','Cancel')
     const confirm=document.createElement('button');confirm.type='button';confirm.className='web-review-confirm'
-    confirm.textContent=first?text('Tạo nhóm và dự án','Create team and project'):['tasks_create','projects_create'].includes(op.name)?actionName():text('Xác nhận','Confirm')
+    confirm.textContent=first?text('Tạo nhóm và dự án','Create team and project'):
+      download||upload?text('Tiếp tục','Continue'):['tasks_create','projects_create'].includes(op.name)?actionName():text('Xác nhận','Confirm')
     footer.append(cancel,confirm);shell.append(header,body,footer);dialog.append(shell);document.body.append(dialog)
     return {dialog,cancel,confirm}
   }
   return new Promise((resolve)=>{
-    if(signal?.aborted){resolve(false);return}
     const previous=document.activeElement instanceof HTMLElement?document.activeElement:null
     const {dialog,cancel,confirm}=build()
     let settled=false
@@ -193,18 +204,18 @@ function webConfirm(op,input,signal){
       if(dialog.open)dialog.close()
       dialog.remove()
       if(previous?.isConnected)try{previous.focus({preventScroll:true})}catch{previous.focus()}
-      resolve(accepted===true)
+      resolve(accepted)
     }
-    const abort=()=>finish(false)
+    const abort=()=>finish()
     const accept=(event)=>{if(event.isTrusted===true){event.preventDefault();finish(true)}}
-    const reject=(event)=>{if(event.isTrusted===false)return;event.preventDefault();finish(false)}
+    const reject=(event)=>{if(event.isTrusted!==true)return;event.preventDefault();finish(false)}
     const onCancel=reject
-    const onClose=()=>finish(false)
+    const onClose=()=>finish()
     const onBackdrop=(event)=>{if(event.target===dialog&&event.isTrusted===true)finish(false)}
     confirm.addEventListener('click',accept);cancel.addEventListener('click',reject)
     dialog.addEventListener('cancel',onCancel);dialog.addEventListener('close',onClose);dialog.addEventListener('click',onBackdrop)
     signal?.addEventListener('abort',abort,{once:true})
-    try{dialog.showModal()}catch{finish(false);return}
+    try{dialog.showModal()}catch{finish();return}
     requestAnimationFrame(()=>{if(!settled)cancel.focus()})
   })
 }
@@ -225,6 +236,8 @@ export const webReviewStyles = String.raw`
 .web-review-context dd,.web-review-fields dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .web-review-details{display:grid;gap:var(--s3)}
 .web-review-details h3{margin:0;font-size:var(--body);letter-spacing:0;font-weight:650}
+.web-review-details>details>summary{color:var(--muted);font-size:var(--tiny);cursor:pointer}
+.web-review-details>details[open]>summary{margin-bottom:var(--s2)}
 .web-review-fields dd{font-variant-numeric:tabular-nums}
 .web-review-empty{color:var(--muted)}
 .web-review-actions{display:flex;justify-content:flex-end;gap:var(--s3);padding:var(--s4) var(--s6) var(--s6);border-top:1px solid var(--line)}

@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as DeweeWebchat from 'dewee-webchat'
 import { deweeActions } from '../src/ui/dewee-actions.js'
 import { available, definition, invoke } from '../src/catalog.js'
 import { deweeCore } from '../src/ui/dewee-core.js'
+import { dayPlan } from '../src/ui/day-plan.js'
+import { webDashboard } from '../src/ui/webmcp-dashboard.js'
 import { webReview } from '../src/ui/webmcp-review.js'
 import { webTitles } from '../src/ui/webmcp-titles.js'
+import { webCatalogTools } from '../src/ui/webmcp-catalog.js'
+import { webMCP } from '../src/ui/webmcp.js'
 import { browserWorkAccess } from '../src/work/browser-access.js'
 import { setup } from './fixtures.js'
 
@@ -34,8 +39,9 @@ test('Chat action results stay small enough to reach the agent', () => {
 })
 
 const { dwFind, dwResult, dwDiscovery } = new Function(
+  'window',
   deweeCore + webTitles + deweeActions + '\nreturn {dwFind,dwResult,dwDiscovery}',
-)()
+)({ DeweeWebchat })
 
 test('Dewee discovers authorized operations by Vietnamese title, accentless phrase and exact tool name', async () => {
   const { env, owner, member } = await setup()
@@ -52,6 +58,11 @@ test('Dewee discovers authorized operations by Vietnamese title, accentless phra
     ['tạo nhóm', 'teams_create'],
     ['tasks_create', 'tasks_create'],
     ['create project', 'projects_create'],
+    ['tạo báo giá 40 triệu', 'quotes_create'],
+    ['chấp nhận báo giá cho khách A', 'quotes_decide'],
+    ['decline quote Q', 'quotes_decide'],
+    ['soạn hợp đồng từ báo giá vừa duyệt', 'contracts_create'],
+    ['cập nhật email khách', 'customers_update'],
   ]) {
     const [match] = await search(owner, query)
     assert.equal(match.tool, operation, query)
@@ -60,19 +71,91 @@ test('Dewee discovers authorized operations by Vietnamese title, accentless phra
   }
   assert.ok(!(await search(member, 'teams_create')).some((m: { tool: string }) => m.tool === 'teams_create'))
   assert.equal((await search(member, 'teams_list'))[0].use, 'topbxb.read')
+  assert.equal((await search(owner, 'tra cứu bảng giá'))[0].tool, 'sales_summary')
+  const quote = await search(owner, 'lập báo giá')
+  assert.ok(quote.some((op: { tool: string }) => op.tool === 'sales_summary'))
+  assert.deepEqual(quote[0].input.fields.lines, [{ required: ['product_ref'], fields: { product_ref: 'string', quantity: 'integer' } }])
+  assert.ok(!(await search(member, 'báo giá')).some((op: { tool: string }) => op.tool === 'quotes_create'))
 })
 
-test('Refusals and uncertain outcomes reach the widget as failures without exposing retry keys', () => {
-  assert.throws(() => dwResult({ ok: false, error: 'CANCELLED', message: 'Not saved' }), /CANCELLED/)
-  assert.throws(
-    () =>
-      dwResult({
-        ok: false,
-        error: 'CHECK_RESULT',
-        idempotency_key: 'private',
-      }),
-    (err: Error) => /Do not repeat/.test(err.message) && !err.message.includes('private'),
-  )
+test('Localized chat labels keep the protocol names and the write approval boundary', async () => {
+  const { env, member } = await setup()
+  const catalog = (await available(env, member)).map(definition)
+  const actions = new Function('tools', 't', deweeActions + `
+    const revision=1
+    dwToolSet={stamp:revision,tools:Promise.resolve(tools)}
+    return dwActions()
+  `)
+  const labels = []
+  for (const vi of [true, false]) {
+    const list = await actions(catalog, (vn: string, en: string) => vi ? vn : en)
+    const names = new Map<string, string>()
+    for (const { name, sensitivity, label } of list) {
+      assert.equal(sensitivity, name === 'topbxb.change' ? 'mutate' : 'read')
+      assert.ok(label.trim() && !/[._]/.test(label))
+      names.set(name, label)
+    }
+    assert.deepEqual([...names.keys()].sort(), ['topbxb.change', 'topbxb.find_tool', 'topbxb.read'])
+    assert.equal(new Set(names.values()).size, names.size)
+    labels.push(names)
+  }
+  for (const [name, label] of labels[0]) assert.notEqual(label, labels[1].get(name))
+})
+
+test('Only an explicit review cancellation stops a file request as user_cancelled', async () => {
+  const { env, owner } = await setup()
+  const download = (await available(env, owner)).map(definition).find(op => op.name === 'files_open')
+  const location = new URL(env.PUBLIC_URL)
+  const cancelled = { code: 'user_cancelled', outcome: 'cancelled', message: /CANCELLED/ }
+  const decisions = [false, true, undefined, false, true, undefined, true]
+  const workspace = { content: owner.orgId }
+  const reviewed: object[] = []
+  const { dwConfirmFile, webCancelled, webPaused, upload } = new Function(
+    'me', 't', 'location', 'workspace', 'webConfirm',
+    dayPlan + webMCP + webCatalogTools + webDashboard + deweeActions + `
+      const revision=1,save={disabled:false},unsaved=()=>false
+      const document={querySelector:selector=>selector==='meta[name=workspace]'?workspace:null}
+      const enabled=()=>true,canEdit=true,dayQueueRoutes=()=>[],byId=()=>null,csvButton=()=>null
+      const upload=webTools({}).find(op=>op.name==='upload_attachment')
+      return {dwConfirmFile,webCancelled,webPaused,upload}
+    `,
+  )(owner, (vi: string) => vi, location, workspace, (_op: object, details: object) => {
+    reviewed.push(details)
+    return decisions.shift()
+  })
+  assert.throws(() => dwResult(webCancelled()), cancelled)
+  assert.throws(() => dwResult(webPaused()), { name: 'Error', message: /BUSY/ })
+  const file = { file_ref: crypto.randomUUID() }
+  const destination = { kind: 'task', ref: 'Prepare brief' }
+  assert.equal((await dwConfirmFile(download, { ...file, name: 'Untrusted' })).error, 'INVALID_INPUT')
+  for (const [op, args] of [[download, file], [upload, destination]]) {
+    const declined = await dwConfirmFile(op, args)
+    assert.throws(() => dwResult(declined), cancelled)
+    assert.equal(await dwConfirmFile(op, args), true)
+    assert.equal((await dwConfirmFile(op, args)).error, 'BUSY')
+  }
+  assert.deepEqual(reviewed, [file, file, file, ...Array(3).fill({ task_ref: destination.ref })])
+  const pending = dwConfirmFile(download, file)
+  workspace.content = 'another'
+  assert.equal((await pending).error, 'WORKSPACE_CHANGED')
+  assert.equal(decisions.length, 0)
+})
+
+test('Refusals stay distinct from uncertain writes and never expose retry keys', () => {
+  assert.throws(() => dwResult({ ok: false, error: 'FORBIDDEN' }), { name: 'Error', message: /FORBIDDEN/ })
+  for (const result of [
+    { error: 'CHECK_RESULT' },
+    { error: 'HANDOFF_INTERRUPTED' },
+    { error: 'DELIVERY_UNKNOWN' },
+    { error: 'WORKSPACE_CHANGED', outcome: 'unknown' },
+    { error: 'CANCELLED', applied: true },
+  ]) {
+    assert.throws(
+      () => dwResult({ ok: false, ...result, idempotency_key: 'private' }),
+      (err: Error & { outcome?: string }) =>
+        err.outcome === 'unknown' && /Do not repeat/.test(err.message) && !/private|CANCELLED/.test(err.message),
+    )
+  }
   assert.deepEqual(dwResult({ ok: true, data: { version: 2 } }), {
     ok: true,
     data: { version: 2 },
