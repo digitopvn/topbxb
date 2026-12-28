@@ -263,12 +263,23 @@ async function custPage(top,ref) {
       if(past.items.length){
         const log=node('ul',null,'dir-log')
         past.items.forEach((x,i)=>{const before=past.items[i+1]?.stage,moved=before&&before!==x.stage||!before&&x.stage==='new'
-          log.append(dirLog(x.name,[node('b',x.name),' '+(!before&&x.stage==='new'?t('thêm khách tiềm năng','added this lead'):moved?t('chuyển ','moved from ')+crmStages[before]+' → '+crmStages[x.stage]:t('cập nhật chăm sóc','updated the follow-up'))],x.reason,bDate(x.happened_at,true)))})
+          log.append(dirLog(x.name,[node('b',x.name),' '+(!before&&x.stage==='new'?t('thêm khách tiềm năng','added this lead'):moved?t('chuyển ','moved from ')+crmStages[before]+' → '+crmStages[x.stage]:t('cập nhật chăm sóc','updated the follow-up'))],custHistoryText(x.reason),bDate(x.happened_at,true)))})
         left.append(uiCard(t('Lịch sử','History'),{},log))
       }
       if(tree.items.length)right.append(uiCard(t('Hồ sơ liên quan','Related records'),{},group('dir-links',...tree.items.map(x=>{const el=link(x.name,'#customers?customer='+encodeURIComponent(x.ref));el.append(node('small',crmRelations[x.relation]+' · '+x.parent));return el}))))
     }).catch(e=>{if(page.isConnected)left.append(uiNote('red',t('Chưa tải được lịch sử','History is unavailable'),e.message))})
   }
+}
+// Older entries include the system label in the writer's language. Keep the original audit text intact.
+function custHistoryText(reason){
+  if(!reason)return reason
+  const [label,date,...rest]=reason.split(' · ')
+  if(!['Follow-up completed','Đã hoàn tất theo dõi'].includes(label))return reason
+  const done=t('Đã hoàn tất theo dõi','Follow-up completed')
+  if(date===undefined)return done
+  const parsed=/^\d{4}-\d{2}-\d{2}$/.test(date)&&new Date(date)
+  const valid=parsed&&Number.isFinite(parsed.valueOf())&&parsed.toISOString().startsWith(date)
+  return [done,valid?dateText(date,{year:true}):date,...rest].join(' · ')
 }
 function custStages(r,edit) {
   const keys=['new','contacted','qualified','customer','retained'],at=keys.indexOf(r.stage)
