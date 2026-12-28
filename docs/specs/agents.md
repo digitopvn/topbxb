@@ -67,9 +67,13 @@ verified private Dewee DM and never falls back to a group or email destination.
 
 ## Ask Dewee in the workspace
 
-When the website chat is configured, the drawer opens in free chat. The page gives the agent three browser actions (`topbxb.find_tool`, `topbxb.read`, `topbxb.change`) over the same tools as WebMCP, run in the signed-in tab with the member's cookie and access. `topbxb.change` waits for the member's approval, and tools that need a review still show it. Results pass through the Dewee conversation and are kept in its history. Switching to the set commands is remembered until the page reloads.
+When website chat is configured, the panel opens in free chat. The page gives the agent three browser actions (`topbxb.find_tool`, `topbxb.read`, `topbxb.change`) over the same tools as WebMCP, run in the signed-in tab with the member's cookie and access. `topbxb.change` waits for the member's approval, and tools that need a review still show it. Results pass through the Dewee conversation and are kept in its history. Switching to the set commands is remembered until the page reloads.
 
-**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a drawer. Its set commands turn phrases into the same typed operations as the rest of the page. They are a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
+**Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a panel beside or below the workspace. Navigate, search or open records without losing the conversation or draft. A review dialog still requires a decision before the action runs. Closing and reopening the panel keeps the conversation in this tab for the same user and company.
+
+Search for an operation by its Vietnamese or English title or its exact name. Discovery and the chat view of `whoami` summarize role and work prerequisites at the last dashboard refresh. A browser session's scopes alone cannot grant administrative access. Recheck `teams_list` and `projects_list` after a membership change. A project is created in a permitted team and a task in a permitted project. Wait for the change result before reporting a save. Check the record before retrying any uncertain outcome.
+
+The panel’s set commands turn phrases into the same typed operations as the rest of the page. They are a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
 
 It understands Vietnamese, with or without accents, and English:
 

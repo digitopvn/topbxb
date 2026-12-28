@@ -1,18 +1,65 @@
 export const deweeStyles = String.raw`
-dialog#dewee{width:min(500px,100vw);max-width:none;height:100dvh;max-height:100dvh;margin:0 0 0 auto;padding:0;border:0;border-left:1px solid var(--line);border-radius:0;overflow:hidden}
-dialog#dewee[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;animation:slide-in var(--time) cubic-bezier(.23,1,.32,1)}
-.dw-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 24px 14px;border-bottom:1px solid var(--line)}
-.dw-head>div{flex:1;min-width:0}.dw-swap{flex:none}
-.dw-chat{display:none;min-height:0;grid-row:2/4}.dw-chat>p{margin:16px 24px}
-.dw-chat dewee-chat{display:block;width:100%;height:100%;--dw-radius:0px}
-dialog#dewee.chatting .dw-chat{display:block}
-dialog#dewee.chatting :is(.dw-log,.dw-foot,.dw-head p){display:none}
-.dw-head h2{font-size:1.25rem}.dw-head p{margin:2px 0 0;color:var(--muted);font-size:var(--tiny)}
-.dw-close{width:var(--hit);height:var(--hit);padding:0;display:grid;place-items:center;flex:none;background:var(--wash)}
+/* Keep the document's native scroll and give the assistant its own reading area. */
+#dewee-trigger[aria-expanded=true]{background:var(--soft);border-color:var(--soft);color:var(--accent)}
+body:has(#dewee:not([hidden])) main{isolation:isolate}
+#dewee{position:fixed;z-index:2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  background:var(--paper);color:var(--ink);overflow:hidden;container:dock / size;isolation:isolate}
+@media(min-width:1280px){
+  body:has(#dewee:not([hidden])){--dock-width:clamp(360px,28vw,456px);padding-right:var(--dock-width)}
+  #dewee{inset:0 0 0 auto;width:var(--dock-width);border-left:1px solid var(--line)}
+  body:has(#dewee:not([hidden])) #notice{right:calc(var(--dock-width) + var(--gutter))}
+}
+@media(min-width:1280px) and (max-width:1599px){
+  body:has(#dewee:not([hidden])) :is(.bar .date:not(:has(.dir-crumb)),.finder-trigger kbd){display:none}
+  body:has(#dewee:not([hidden])) .bar .finder-trigger{margin-left:0;margin-right:auto}
+}
+/* The lower pane leaves the navigation, page action and notices in the workspace. */
+@media(width < 1280px){
+  html:has(#dewee:not([hidden])){--dock-height:min(46dvh,440px);scroll-padding-bottom:calc(var(--dock-height) + var(--foot,0px) + var(--s4))}
+  body:has(#dewee:not([hidden])) main{padding-bottom:calc(var(--dock-height) + 56px)}
+  body:has(#dewee:not([hidden])) #notice{bottom:calc(var(--dock-height) + var(--s4))}
+  #dewee{inset:auto 0 max(var(--foot,0px),var(--dw-keyboard,0px)) var(--side);
+    height:min(var(--dock-height),max(132px,calc(var(--dw-visible,100dvh) - 96px)));border-top:1px solid var(--border)}
+}
+@media(max-width:880px){
+  #dewee{left:0}
+  html:has(#dewee:not([hidden])){--dock-height:min(48dvh,480px)}
+  body:has(#dewee:not([hidden])) main{padding-bottom:calc(var(--dock-height) + var(--foot) + 96px)}
+  body:has(#dewee:not([hidden])) #notice{bottom:calc(var(--dock-height) + var(--foot) + var(--s2))}
+}
+@media(max-width:680px){
+  body:has(#dewee:not([hidden])) #bar-actions .primary{bottom:calc(var(--dock-height) + var(--foot) + var(--s3))}
+  body:has(#dewee:not([hidden])):has(#bar-actions .primary) #notice{bottom:calc(var(--dock-height) + var(--foot) + 80px)}
+}
+.dw-head{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4);background:var(--side-bg);border-bottom:1px solid var(--line)}
+.dw-topic{flex:1;min-width:0}
+.dw-heading,.dw-context{display:flex;align-items:center;gap:var(--s2)}
+.dw-heading .ui-icon{color:var(--accent)}
+.dw-context{margin-top:var(--s1);color:var(--muted);font-size:var(--tiny);font-weight:550}
+.dw-context span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-context .ui-icon{width:16px;height:16px}
+.dw-swap,.dw-close{flex:none}
+button.dw-swap{padding-inline:var(--s3);font-size:.875rem;background:var(--soft)}
+.dw-close{width:var(--hit);height:var(--hit);padding:0;display:grid;place-items:center;color:var(--muted)}
+@media(hover:hover){.dw-close:hover{color:var(--ink)}button.dw-swap:hover{background:var(--wash)}}
+.dw-chat{display:none;min-height:0;grid-row:2/4}
+.dw-chat>p{margin:var(--s3) var(--s4)}
+#dewee.chatting .dw-chat{display:flex;flex-direction:column}
+#dewee.chatting :is(.dw-log,.dw-foot),#dewee.chatting:has(dewee-chat) .dw-heading{display:none}
+#dewee.chatting:has(dewee-chat) .dw-context{margin:0;color:var(--ink);font-size:var(--body);font-weight:650}
+#dewee.chatting .dw-context .ui-icon{color:var(--accent);width:18px;height:18px}
+/* Public widget tokens cross the shadow boundary and follow the workspace's current palette. */
+.dw-chat dewee-chat{display:block;flex:1;min-height:0;width:100%;height:100%;color-scheme:inherit;
+  --dw-bg:var(--paper);--dw-surface:var(--wash);--dw-fg:var(--ink);--dw-muted:var(--muted);--dw-border:var(--line);
+  --dw-accent:var(--accent);--dw-accent-contrast:var(--light);--dw-font:var(--font);--dw-radius:0px;--dw-z:auto}
+.dw-chat dewee-chat::part(panel){min-height:0;border:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dw-chat dewee-chat::part(header){flex:none;background:var(--paper);padding:var(--s3) var(--s4)}
+.dw-chat dewee-chat::part(log){min-height:64px;padding:var(--s4);scroll-behavior:auto}
+.dw-chat dewee-chat::part(composer){flex:none;background:var(--wash);padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+.dw-chat dewee-chat::part(cooldown){color:var(--warning);font-size:var(--tiny)}
 .dw-log{display:flex;flex-direction:column;gap:14px;overflow-y:auto;overscroll-behavior:contain;padding:16px 24px 24px;min-width:0}
 .dw-log:focus-visible{outline-offset:-3px}
 .dw-log>*{flex:none}
-.dw-context{display:flex;flex-wrap:wrap;gap:8px}
 .dw-ask{align-self:flex-end;max-width:86%;margin:0;padding:10px 14px;border-radius:14px 14px 4px 14px;background:var(--accent);color:var(--light);overflow-wrap:anywhere;font-size:.9375rem}
 .dw-reply{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;min-width:0}
 .dw-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--soft);color:var(--accent)}.dw-mark .ui-icon{width:16px;height:16px}
@@ -52,10 +99,23 @@ dialog#dewee.chatting :is(.dw-log,.dw-foot,.dw-head p){display:none}
 :is(.dw-card,.dw-options):focus{outline:0;box-shadow:none}
 .dw-send{width:var(--hit);height:var(--hit);padding:0;display:grid;place-items:center;flex:none}
 .dw-foot small{color:var(--muted)}
-@media(max-width:700px){
- dialog#dewee,dialog#dewee[open]{width:100vw;height:var(--dw-height,100dvh);max-height:none;margin:0;border:0;border-radius:0}
- .dw-head{flex-direction:row-reverse;justify-content:flex-end;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
- .dw-log{padding:14px 16px 20px}.dw-foot{padding-inline:16px;gap:8px}
- .dw-tips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.dw-tips .dw-tip{flex:none;white-space:nowrap}
+@container dock (width < 480px){
+  .dw-head{padding-inline:var(--s3)}
+  .dw-log{padding:var(--s4)}
+  .dw-foot{padding-inline:var(--s4);gap:var(--s2)}
+  .dw-tips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .dw-tips .dw-tip{flex:none;white-space:nowrap}
+  .dw-right{max-width:88px;overflow-wrap:anywhere}
+}
+@container dock (height < 560px){
+  .dw-head{padding-block:var(--s1)}
+  .dw-chat dewee-chat::part(header){padding-block:var(--s2)}
+  .dw-chat dewee-chat::part(composer),.dw-foot{padding-block:var(--s2)}
+  .dw-log,.dw-chat dewee-chat::part(log){padding-block:var(--s2)}
+  .dw-tips{display:none}
+}
+@container dock (height < 320px){
+  .dw-foot small,.dw-heading+.dw-context{display:none}
+  #dewee.chatting:has(dewee-chat) .dw-context{display:flex}
 }
 `
