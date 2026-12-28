@@ -4,7 +4,7 @@ import { digest, type Env } from '../shared.js'
 import { account, type Organization } from './identity.js'
 import { provider, origin, providers } from './provider.js'
 import { choose, consentForm, login, requestedAccess } from './views.js'
-import { translate, type AuthContext } from './page.js'
+import { language, translate, type AuthContext } from './page.js'
 
 // Only the hosted forms can request a session or approve an OAuth grant. Forward cookies,
 // never the provider's JSON session token or raw errors, to the browser.
@@ -12,6 +12,7 @@ async function invoke(c: AuthContext, path: string, body: object, choice?: { aut
   const headers = new Headers(c.req.raw.headers)
   headers.set('content-type', 'application/json')
   headers.set('accept', 'application/json')
+  headers.set('accept-language', language(c))
   for (const key of ['content-length', 'sec-fetch-mode', 'authorization']) headers.delete(key)
   const req = new Request(origin(c.env) + '/api/auth/' + path, {
     headers,

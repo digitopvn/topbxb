@@ -1,4 +1,5 @@
 import { html, raw } from 'hono/html'
+import { getCookie, setCookie } from 'hono/cookie'
 import type { Context } from 'hono'
 import type { Env } from '../shared.js'
 import { headIcons } from '../ui/brand.js'
@@ -7,9 +8,25 @@ import { hostedStyles } from './hosted-styles.js'
 
 export type AuthContext = Context<{ Bindings: Env }>
 type Markup = ReturnType<typeof html>
-export const language = (c: AuthContext) => {
-  const chosen = c.req.query('lang') || c.req.header('accept-language')?.toLowerCase() || ''
-  return chosen.startsWith('en') ? 'en' : 'vi'
+const languageCookie = 'topbxb.lang'
+const supported = (value?: string) => (value === 'vi' || value === 'en' ? value : undefined)
+export const language = (c: Context, fallback: 'vi' | 'en' = 'vi') =>
+  supported(c.req.query('lang')) ??
+  supported(getCookie(c, languageCookie)) ??
+  supported(c.req.header('accept-language')?.slice(0, 2).toLowerCase()) ??
+  fallback
+
+// Only an explicit choice on a human-facing page should change future visits.
+export function rememberLanguage(c: Context) {
+  const choice = supported(c.req.query('lang'))
+  if (!choice || c.req.query('sig') || c.req.method !== 'GET') return
+  setCookie(c, languageCookie, choice, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: new URL(c.env.PUBLIC_URL).protocol === 'https:',
+    maxAge: 365 * 24 * 60 * 60,
+  })
 }
 export const translate = (c: AuthContext) => (vi: string, en: string) => (language(c) === 'vi' ? vi : en)
 export const symbol = (key: string) => raw(glyph(key))

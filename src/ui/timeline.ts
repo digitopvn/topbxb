@@ -19,13 +19,19 @@ function timelineSteps(){
  return group('plan-steps',step('prev',t('Lùi 2 tuần','Previous two weeks'),'prev',dayShift(first,-14)),
   step('today',t('Hôm nay','Today'),null,null),step('next',t('Tới 2 tuần','Next two weeks'),'next',dayShift(first,14)))
 }
-function taskTimeline(visible){
- const today=bDay()
+function timelineRows(visible,project){
+ const loose=[]
  const dates=visible.map(r=>{
   // start_on is a calendar date in the task's own time zone.
   const end=r.due_at?new Date(r.due_at).toLocaleDateString('sv-SE',{timeZone:r.timezone}):r.due_date
+  // The project also shows finished, undated work until the reader hides it.
+  if(!end&&!r.start_on&&(project||r.open))loose.push(r)
   return {r,end:end||r.start_on,start:r.start_on||end,range:!!(end&&r.start_on)}
  }).filter(x=>x.start).sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end))
+ return {dates,loose}
+}
+function taskTimeline(visible,{project=false}={}){
+ const today=bDay(),{dates,loose}=timelineRows(visible,project)
  const out=group('plan-wrap'),first=timelineStart()
  const days=Array.from({length:14},(_,i)=>dayShift(first,i)),last=days[13]
  const legend=group('plan-legend',...[['in_progress',statuses.in_progress],['todo',statuses.todo],['blocked',statuses.blocked],['done',statuses.done]]
@@ -90,12 +96,14 @@ function taskTimeline(visible){
  table.tabIndex=0
  table.setAttribute('role','region');table.setAttribute('aria-label',t('Tiến độ trong hai tuần','Two-week timeline'))
  out.append(table)
- const loose=visible.filter(r=>r.open&&!r.start_on&&!dayOf(r)),movable=loose.some(r=>r.can_manage)
+ const movable=loose.some(r=>r.can_manage&&r.open)
  if(loose.length)out.append(group('plan-tray',group('plan-tray-title',icon('late'),node('strong',t('Chưa lên lịch · ','Unscheduled · ')+loose.length)),
   ...loose.map(r=>{
    const chip=button('',()=>editTask(r),'plan-loose')
    chip.id='task-line-'+r.ref;chip.append(uiAvatar(r.assignee_name,22),node('span',r.title))
-   if(r.can_manage){
+   if(project)chip.append(uiStatus(r.status))
+   uiNamed(chip,r.assignee_name)
+   if(r.can_manage&&r.open){
     chip.draggable=true
     chip.ondragstart=e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',r.title);held=r}
     chip.ondragend=()=>{held=null;mark(-1)}

@@ -85,6 +85,7 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
   if(!response.ok || result.error){
     const e=result.error||{}
     if(e.code==='WORKSPACE_CHANGED'){
+      clearPersonalProfile()
       if(!background)location.reload()
       throw Object.assign(Error(t('Công ty đã thay đổi.','Organization changed.')),{code:e.code})
     }
@@ -105,8 +106,8 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
       throw Object.assign(Error(e.message),{code:e.code,field:'team_name',http:response.status})
     const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
     if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
-    const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
-    if(field&&name)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+name.toLocaleLowerCase()+'.'),{code:e.code,field})
+    const fieldLabel=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent
+    if(field&&fieldLabel)throw Object.assign(Error(t('Kiểm tra lại ','Check ')+fieldLabel.toLocaleLowerCase()+'.'),{code:e.code,field})
     // The person saving may act here, but the colleague they chose may not. Say so beside that choice.
     if(['FORBIDDEN','NOT_FOUND'].includes(e.code)&&Array.isArray(e.details)&&e.details[0]?.field&&e.message)throw Object.assign(Error(e.message),{code:e.code,field:e.details[0].field,http:response.status})
     if(e.code==='INVALID_INPUT'&&!field&&e.message&&!Array.isArray(e.details))throw Object.assign(Error(e.message),{code:e.code})
@@ -118,10 +119,10 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
 }
 // Work that would be lost by leaving: typed fields, a save that was sent, a draft beneath another dialog,
 // a quick entry, a file under review, or feedback on a post.
-const unsaved=()=>dialog.open?formTried||!!formLeave||formChanged()||!!dialog.querySelector('.csv-panel')||
-  [...fields.querySelectorAll('.task-add input')].some(entry=>entry.value.trim()):!!byId('brief-feedback')?.value.trim()
+const unsaved=()=>dialog.open?formTried||!!formLeave||formChanged()||!!dialog.querySelector('.csv-panel'):!!byId('brief-feedback')?.value.trim()
 // An ended session opens sign-in, except over unsaved work: that stays and explains itself.
 function signedOut(stay){
+  clearPersonalProfile()
   const draft=unsaved()
   if(!stay&&!draft){keepPlace();location.assign('/login')}
   return Object.assign(Error(draft?t('Phiên đăng nhập đã hết. Đăng nhập ở thẻ mới rồi thử lại, nội dung vẫn còn ở đây.','Your session ended. Sign in from a new tab, then try again. Your text is still here.'):t('Đăng nhập lại.','Sign in again.')),{code:'SIGN_IN_REQUIRED'})
@@ -150,9 +151,13 @@ function setFilter(key,value) {
   history.replaceState(null,'','#'+page()+(p.size?'?'+p:''))
   syncLanguageLink()
 }
+function languageHref(code) {
+  const query=new URLSearchParams(location.search)
+  query.set('lang',code)
+  return '?'+query+location.hash
+}
 function syncLanguageLink() {
-  const lang=byId('lang')
-  if(lang)lang.href='?lang='+(vi?'en':'vi')+location.hash
+  for(const option of document.querySelectorAll('#lang,.set-languages a[lang]'))option.href=languageHref(option.lang)
 }
 function current() {
   const view=page()
@@ -259,6 +264,7 @@ async function refreshWorkspace() {
     }
     loadedAt=0;ready=false
     closePanels();closeQuickFinder()
+    clearPersonalProfile()
     me=null;teams=[];customers=[];projects=[];members=[];tasks=[]
     syncDewee()
     if(!lost)for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'

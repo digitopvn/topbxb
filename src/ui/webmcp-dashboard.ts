@@ -61,7 +61,7 @@ function webDashboardTools(scope,add){
   },['language'],input=>{
     if(!['vi','en'].includes(input?.language))return fail('INVALID_INPUT','Chọn ngôn ngữ hợp lệ.','Choose a supported language.')
     if((input.language==='vi')===vi)return {ok:true,language:input.language,unchanged:true}
-    location.assign('?lang='+input.language+location.hash)
+    location.assign(languageHref(input.language))
     return {ok:true,language:input.language,reloading:true}
   })
 
