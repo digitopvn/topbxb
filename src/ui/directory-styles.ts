@@ -69,7 +69,7 @@ button.dir-text:hover{text-decoration:underline;background:transparent}
 .proj-label{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .proj-bar .ui-bar{height:8px}.proj-bar strong{font-size:1.5rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
 .proj-metrics .ui-metric small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.proj-group,.proj-task{display:grid;align-items:center;gap:12px;padding:8px 18px 8px calc(18px + var(--depth,0)*24px);border-top:1px solid var(--line);min-width:0}
+.proj-group,.proj-task{display:grid;align-items:center;gap:12px;padding:8px 18px 8px calc(18px + min(120px,var(--depth,0)*24px));border-top:1px solid var(--line);min-width:0}
 .proj-group{grid-template-columns:minmax(0,1fr) 150px 36px;background:var(--wash)}
 button.proj-fold{display:flex;align-items:center;gap:9px;min-width:0;border:0;background:transparent;padding:0;text-align:left;color:var(--ink)}
 .proj-fold .ui-icon{width:16px;height:16px;flex:none;transition:transform var(--time)}.proj-fold[aria-expanded=false] .ui-icon{transform:rotate(-90deg)}
@@ -128,7 +128,10 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
   .dir-card{transition:background-color var(--time),border-color var(--time),box-shadow var(--time)}
 }
 @media(hover:hover){a.dir-card:hover{border-color:var(--border);box-shadow:var(--shadow-focus);text-decoration:none}a.dir-card:hover h2{color:var(--accent)}}
-@media(max-width:1180px){.dir-split{grid-template-columns:minmax(0,1fr)}.dir-split>.dir-side:last-child{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}}
+/* A docked chat and the sidebar both take space away from the record. */
+main:has(.dir-split){container:record / inline-size}
+.proj-tree{container:task-tree / inline-size}
+@container record (width < 1000px){.dir-split{grid-template-columns:minmax(0,1fr)}.dir-split>.dir-side:last-child{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}}
 @media(max-width:880px){
   .dir-back{display:inline-flex;align-items:center;gap:4px;width:fit-content;min-height:var(--hit);color:var(--muted);font-size:.875rem;margin-bottom:-14px}.dir-back .ui-icon{width:16px;height:16px}
   .team-layout{grid-template-columns:minmax(0,1fr)}
@@ -139,10 +142,7 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
   .dir-search{flex-basis:100%;max-width:none}.dir-filters>select,.dir-late>select{flex:1 1 140px;max-width:none;min-height:var(--hit)}.dir-seg{flex:1 1 100%}
   .dir-view{display:none}
   .team-table>.ui-card-head>.ui-card-right{width:100%;margin:0}
-  .proj-task{grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px 12px calc(16px + var(--depth,0)*12px)}
-  .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end}.proj-task>.ui-person>span:last-child{display:none}.proj-task .proj-due{grid-column:3;grid-row:1}
-  .proj-group{grid-template-columns:minmax(0,1fr) 76px 44px;padding-inline:calc(16px + var(--depth,0)*12px) 8px}
-  button.proj-open,button.proj-edit{min-height:var(--hit)}.proj-metrics{gap:10px}
+  .proj-metrics{gap:10px}
   .top.cust-top{gap:12px}.top.cust-top>.ui-actions:has(>button:not(.cust-wide)){grid-column:1/-1;margin:0}
   :is([data-view=customers],[data-view=team],[data-view=crm]) .ui-td:last-child:has(>.ui-menu){position:absolute;top:10px;right:8px}
   button.dir-text{min-height:var(--hit)}.dir-log button.dir-text{min-height:0}
@@ -173,7 +173,13 @@ button.team-pick[aria-pressed=true]{border-color:var(--accent);background:var(--
   .dir-chip,.crm-lines a,button.proj-open,button.proj-edit{min-height:var(--hit)}
   button.proj-edit{width:var(--hit)}.proj-group{grid-template-columns:minmax(0,1fr) 150px var(--hit)}
 }
-@media(pointer:coarse) and (max-width:760px){.proj-group{grid-template-columns:minmax(0,1fr) 76px var(--hit)}}
+@container task-tree (width < 700px){
+  .proj-task{grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px 12px calc(16px + min(48px,var(--depth,0)*12px))}
+  .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end;max-width:min(34cqi,180px)}
+  .proj-task .proj-due{grid-column:3;grid-row:1;max-width:34cqi;white-space:normal}
+  .proj-group{grid-template-columns:minmax(0,1fr) 76px var(--hit);padding-inline:calc(16px + min(48px,var(--depth,0)*12px)) 8px}
+  button.proj-open,button.proj-edit{min-height:var(--hit)}
+}
 @media(forced-colors:active){.dir-tile:has(:checked){outline:3px solid Highlight;outline-offset:-3px}}
 @media(max-width:520px){.dir-tiles{grid-template-columns:minmax(0,1fr)}#fields .dir-tile{grid-template-columns:auto minmax(0,1fr);column-gap:12px}.dir-tile .ui-icon{grid-row:1/3}.dir-starter{grid-template-columns:minmax(0,1fr)}#fields .form-pair:has(>label:nth-child(2)){grid-template-columns:minmax(0,1fr)}}
 `

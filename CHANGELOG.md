@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-28
+
+- Project task titles and actions stay readable with Ask Dewee open on a laptop. Project details show the team name once and distinguish created, updated and completed tasks in recent activity (#70).
+
 ## 0.12.0 - 2026-12-28
 
 - A lead without a team can confirm their first project, a new team containing only themselves and an optional first task in one step. Other team permissions stay unchanged (#70).

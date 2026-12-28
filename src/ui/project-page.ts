@@ -1,8 +1,8 @@
 // One project: a filterable task tree, its brief, recent updates and who can open it.
 export const projectPage = String.raw`
 const projClosed=new Set()
-const projActions={tasks_create:t('tạo','created'),tasks_update:t('cập nhật','updated'),tasks_complete:t('hoàn tất','completed'),tasks_comment:t('ghi chú ở','commented on'),
-  tasks_assign:t('giao lại','reassigned'),tasks_reopen:t('mở lại','reopened'),tasks_archive:t('lưu trữ','archived'),tasks_restore:t('khôi phục','restored')}
+const projActions={create:t('tạo','created'),update:t('cập nhật','updated'),complete:t('hoàn tất','completed'),comment:t('ghi chú ở','commented on'),
+  assign:t('giao lại','reassigned'),reopen:t('mở lại','reopened'),archive:t('lưu trữ','archived'),restore:t('khôi phục','restored')}
 async function projPage(top,ref) {
   let item=projects.find(r=>r.ref===ref)
   const page=group('dir-page')
@@ -27,7 +27,7 @@ async function projPage(top,ref) {
   const report=work&&enabled('reports')&&button(t('Báo cáo riêng','Private report'),()=>projReport(item))
   if(report)report.prepend(icon('files')),report.classList.add('with-icon')
   const menu=edit&&!item.archived&&uiMenu(t('Thao tác khác','More actions'),[[t('Sửa dự án','Edit project'),()=>projEdit(item)],[t('Lưu trữ dự án','Archive project'),()=>dirArchiveConfirm('project',item),'red']])
-  uiHead(top,{title:item.name,text:[...(customer?[t('Khách hàng ','Customer '),customer,' · ']:[]),t('Nhóm ','Team ')+item.team_name],actions:[restore,report,menu]})
+  uiHead(top,{title:item.name,text:[...(customer?[t('Khách hàng ','Customer '),customer,' · ']:[]),uiChip(item.team_name,'blue','team')],actions:[restore,report,menu]})
   const days=stats.end&&Math.round((Date.parse(stats.end)-Date.parse(bDay()))/864e5)
   top.firstChild.prepend(group('dir-chips',item.archived?uiChip(t('Đã lưu trữ','Archived')):work&&dirState(stats),
     stats.end&&uiChip(t('Hạn cuối ','Last due ')+bDate(stats.end)+(days>0?t(' · còn '+days+' ngày',' · '+days+(days===1?' day left':' days left')):days===0?t(' · hôm nay',' · today'):''),days<0?'amber':'','late')))
@@ -118,7 +118,7 @@ function projActivity(item,limit) {
       if(!card.isConnected)return
       for(const row of data.items){
         const task=tasks.find(r=>r.ref===row.task_ref),what=task?button('“'+row.title+'”',()=>editTask(task),'dir-text'):node('span','“'+row.title+'”')
-        const change=row.action==='tasks_update'?' · '+statuses[row.status]+(row.status==='in_progress'?' '+row.progress+'%':''):''
+        const change=row.action==='update'?' · '+statuses[row.status]+(row.status==='in_progress'?' '+row.progress+'%':''):''
         list.append(dirLog(row.name,[node('b',row.name),' '+(projActions[row.action]||t('cập nhật','updated'))+' ',what,change],row.note,bDate(row.created_at,true)))
       }
       foot.replaceChildren(...(!list.childElementCount?[node('p',t('Chưa có cập nhật nào.','No updates yet.'))]:!data.next_cursor?[]:limit>9?[button(t('Xem thêm','Show more'),()=>load(data.next_cursor))]:[link(t('Xem tất cả','View all'),dirHash('projects',{tab:'activity',focus:null}))]))
