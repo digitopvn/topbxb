@@ -49,7 +49,9 @@ async function webReviewDetails(scope,op,input,signal){
 }
 // Match the server's self references only for task assignment. A title or note can literally be “me”.
 function webTaskLabel(operation,key,value){
-  if(!operation.startsWith('tasks_')||typeof value!=='string')return
+  if(!operation.startsWith('tasks_'))return
+  if(key==='progress'&&typeof value==='number')return value+'%'
+  if(typeof value!=='string')return
   if(key==='status'&&Object.hasOwn(statuses,value))return statuses[value]
   if(key==='assignee_ref'&&(['me','tôi'].includes(value.trim().toLowerCase())||value===me.member_ref))
     return t('Bạn','You')+(me.name?' ('+me.name+')':'')
@@ -69,6 +71,8 @@ function webConfirm(op,input,signal){
     scheduled_at:text('Lịch đăng','Scheduled for'),assignee_name:text('Người phụ trách','Assignee'),
     task_ref:text('Công việc','Task'),project_ref:text('Dự án','Project'),team_ref:text('Nhóm','Team'),
     member_ref:text('Thành viên','Member'),assignee_ref:text('Phụ trách','Assignee'),customer_ref:text('Khách hàng','Customer'),
+    progress:text('Tiến độ','Progress'),blocker:text('Lý do bị kẹt','Blocker'),start_on:text('Ngày bắt đầu','Start date'),due_at:text('Thời hạn','Due at'),
+    parent_ref:text('Việc cha','Parent task'),depends_on:text('Việc cần xong trước','Prerequisites'),collaborator_refs:text('Người cùng làm','Collaborators'),
     expected_version:text('Phiên bản','Version'),subject_ref:text('Cấp cho','Subject'),subject_type:text('Đối tượng','Type'),
     connection_ref:text('Kết nối','Connection'),recognition_ref:text('Lời ghi nhận','Recognition'),source:text('Nguồn','Source'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
     kind:text('Loại','Type'),role:text('Vai trò','Role'),effect:text('Quyền','Permission'),
@@ -117,17 +121,27 @@ function webConfirm(op,input,signal){
     const row=Array.isArray(rows)&&rows.find(item=>item.ref===ref)
     return row&&(row.title||row.name)
   }
-  const appendRow=(list,key,value)=>{
-    const dt=document.createElement('dt'),dd=document.createElement('dd')
-    dt.textContent=human(key)
+  function appendValue(dd,key,value){
     const label=webTaskLabel(op.name,key,value)
-    if(label){dd.textContent=label;list.append(dt,dd);return}
+    if(label){dd.append(node('span',label));return}
     const name=resolveLabel(key,value)
     if(name){
       const extra=node('details')
       extra.append(node('summary',name),node('small',String(value)))
       dd.append(extra)
-    }else dd.textContent=pretty(key,value)
+    }else dd.append(node('span',pretty(key,value)))
+  }
+  const appendRow=(list,key,value)=>{
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=human(key)
+    if(op.name.startsWith('tasks_')&&['depends_on','collaborator_refs'].includes(key)&&Array.isArray(value)){
+      if(!value.length)dd.textContent=text('Không có','None')
+      for(const ref of value){
+        const entry=node('div')
+        appendValue(entry,key==='depends_on'?'task_ref':'assignee_ref',ref)
+        dd.append(entry)
+      }
+    }else appendValue(dd,op.name.startsWith('tasks_')&&key==='parent_ref'?'task_ref':key,value)
     list.append(dt,dd)
   }
   const build=()=>{

@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.12.3 - 2026-12-28
+
+- Task reviews show progress as a percentage and label optional dates, blockers, collaborators and related work in the language of the dashboard (#70).
+
 ## 0.12.2 - 2026-12-28
 
 - Ask Dewee reviews show who will receive a task, its status and the action to confirm in the dashboard language. Project reviews describe the selected starter template (#70).
