@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.12.4 - 2026-12-28
+
+- On phones, the create button moves into the top bar when Ask Dewee opens so project progress and controls stay visible (#70).
+
 ## 0.12.3 - 2026-12-28
 
 - Task reviews show progress as a percentage and label optional dates, blockers, collaborators and related work in the language of the dashboard (#70).
