@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.14.1 - 2026-12-28
+
+- Customer history shows the completed follow-up label and date in the current dashboard language. The saved reason and original notes stay intact (#88).
+
 ## 0.14.0 - 2026-12-28
 
 - Open a customer’s deal directly, check potential duplicates while entering a customer and see how each discount changes a quote. Sales now offers the next eligible step through the recorded signature. Invalid entries keep their draft and explain how to fix it (#88).

@@ -19,7 +19,7 @@ Only people with sales access for that customer see the unresolved ticket count.
 The `action` field suggests a permitted operation. Use `can_assign` and `can_finish` for independent controls, even when a ticket is also open. An assignment rechecks the new owner’s membership and customer access, including team restrictions. A saved `next_step` describes the plan and never authorizes sending a message. When authorized, use `crm_update` with the returned customer reference and version. A read-only user can review the customer's history.
 
 - To schedule a follow-up, set `next_step` and `next_on`. Clearing only the date leaves the follow-up unscheduled.
-- Once the customer has responded and there is no further step, set `follow_up_done: true`. This clears the date and step. Missing owners and open support cases still appear. Setting a new date or step reopens follow-up.
+- Once the customer has responded and there is no further step, set `follow_up_done: true`. This clears the date and step. Missing owners and open support cases still appear. Setting a new date or step reopens follow-up. The dashboard formats completion labels and dates for the reader. The original history remains available through `crm_history`.
 
 ## Complete a sale
 
