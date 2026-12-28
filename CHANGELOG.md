@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.13.1 - 2026-12-28
+
+- Private reports explain how open checklists count toward the workload, show local dates and prompt the owner to review a checklist at 100% before closing it (#83).
+
 ## 0.13.0 - 2026-12-28
 
 - Drag the edge of Ask Dewee or use the arrow keys to resize it. The dashboard stays usable and remembers separate side and bottom sizes (#83).
