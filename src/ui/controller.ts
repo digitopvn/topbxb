@@ -258,6 +258,7 @@ async function refreshWorkspace() {
     loadedAt=0;ready=false
     closePanels();closeQuickFinder()
     me=null;teams=[];customers=[];projects=[];members=[];tasks=[]
+    syncDewee()
     if(!lost)for(const a of document.querySelectorAll('nav a'))a.hidden=a.id!=='nav-settings'
     byId('bar-actions').replaceChildren()
     const title=node('h1',t('Chưa thể tải dữ liệu','Could not load your workspace'));title.tabIndex=-1
@@ -304,6 +305,7 @@ function renderMissing(){
 function render() {
   // Lists that have not arrived must never look empty.
   if(!me||!ready)return
+  if(dwBox&&!dwBox.hidden)dwContext()
   if(!byId('nav-'+page())?.href)return renderMissing()
   if(location.hash&&byId('nav-'+page())?.hidden&&page()!=='work')return renderUnavailable(page())
   const view=current()
