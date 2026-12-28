@@ -95,6 +95,7 @@ export const toolTitles: Record<string, [string, string]> = {
   customers_find: ['Tìm khách hàng', 'Find customers'],
   customers_get: ['Xem hồ sơ khách hàng', 'View customer details'],
   customers_add_contact: ['Thêm người liên hệ cho khách hàng', 'Add a customer contact'],
+  projects_start: ['Tạo nhóm và dự án đầu tiên', 'Create your team and first project'],
   projects_create: ['Tạo dự án', 'Create a project'],
   projects_update: ['Cập nhật dự án', 'Update a project'],
   projects_archive: ['Lưu trữ dự án và dừng nhắc việc', 'Archive a project and stop reminders'],

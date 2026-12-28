@@ -45,9 +45,13 @@ function dwFind(tools,query){
   if(!phrase)return []
   const tokens=value=>dwWords(value).split(' ').filter(w=>w.length>1).map(w=>w.replace(/s$/,''))
   const words=[...new Set(tokens(query))]
+  const creating=/\b(tao|them|create|add|new)\b/.test(phrase)
+  const work={projects_create:/\b(projects?|du an)\b/,tasks_create:/\b(tasks?|viec)\b/,teams_create:/\b(teams?|nhom)\b/}
   function score(tool){
     const titles=[tool.name,...(webTitlesByName[tool.name]||[tool.title])].map(dwWords)
     if(titles.includes(phrase))return 1000
+    if(creating&&work[tool.name]?.test(phrase))return 800
+    if((' '+phrase+' ').includes(' '+titles[0]+' '))return 600
     const names=new Set(tokens(titles.join(' '))),details=new Set(tokens(tool.description))
     return words.reduce((sum,w)=>sum+(names.has(w)?5:details.has(w)?1:0),0)
   }
@@ -55,19 +59,33 @@ function dwFind(tools,query){
     .map(([,tool])=>({tool:tool.name,use:tool.annotations.readOnlyHint?'topbxb.read':'topbxb.change',
       description:tool.description.slice(0,160),input:dwShape(tool.inputSchema)}))
 }
-// A session scope is an upper bound. It does not make a lead an administrator.
-function dwAccess(tools){
-  const has=name=>tools.some(tool=>tool.name===name)
-  const seeTeams=has('teams_list'),lead=me.role==='lead'
-  const manages=admin||lead
-  const canStart=manages&&has('projects_create')
-  const canAdd=manages&&has('tasks_create')&&projects.length>0
-  const needsTeam=lead&&seeTeams&&!teams.length&&canStart
-  return {as_of:'last dashboard refresh',role:me.role,can_create_team:has('teams_create'),
-    can_create_project:!canStart?false:seeTeams?teams.length>0:null,
-    can_create_task:!canAdd?false:admin?true:seeTeams?projects.some(p=>teams.some(g=>g.ref===p.team_ref)):null,
-    visible_teams:seeTeams?teams.length:null,visible_projects:has('projects_list')?projects.length:null,
-    next_step:needsTeam?'An owner or administrator needs to add this lead to a team. The lead cannot create or join a team on their own.':undefined}
+// Return the live prerequisite check with the matching schemas in one action round.
+// Browsers may stay open while an administrator adds or removes a membership.
+function dwDiscovery(tools,query,access){
+  if(!access||access.as_of!=='live')throw Error('Refresh the workspace to check current access.')
+  const first=access.can_start_first_project
+  const allowed=tools.filter(({name})=>{
+    if(name==='projects_start')return first
+    if(name==='projects_create'&&first)return false
+    if(name==='projects_create'||name==='tasks_create')return ['owner','admin','lead'].includes(access.role)
+    return true
+  })
+  const items=dwFind(allowed,query)
+  if(first&&/\b(projects?|tasks?|teams?|du an|viec|nhom|whoami|quyen)\b/.test(dwWords(query))){
+    const [start]=dwFind(allowed,'projects_start')
+    if(start?.tool==='projects_start'){
+      start.input.required=[]
+      start.description='Create the first project and a team with only you. Names are prefilled.'
+      if(access.can_include_first_task)start.description+=' Use first_task for one task assigned to you.'
+      else{
+        delete start.input.fields.first_task
+        delete start.input.fields.template
+        start.description+=' Tasks are paused.'
+      }
+      return dwShrink({access,items:[start,...items.filter(item=>item.tool!==start.tool)].slice(0,4)})
+    }
+  }
+  return dwShrink({access,items})
 }
 function dwResult(result){
   if(result?.ok===false){
@@ -85,11 +103,14 @@ async function dwActions(){
     const tools=await dwTools()
     const found=tools.find(entry=>entry.name===tool&&entry.annotations.readOnlyHint===read)
     if(!found)throw Error('Unavailable for this role or action. Check topbxb.find_tool.')
+    // The native review still requires a trusted click before sending the write.
+    if(tool==='projects_start'&&(input===undefined||input&&typeof input==='object'&&!Array.isArray(input)))
+      input={...firstProjectDefaults(),confirm:true,...input}
     const result=await found.execute(input||{},{signal})
     if(result?.error==='WORKSPACE_CHANGED')dwToolSet=undefined
     if(result?.ok&&tool==='whoami'&&result.data){
-      const {scopes,...person}=result.data
-      result.data={...person,access:dwAccess(tools)}
+      const {scopes,work_access,...person}=result.data
+      result.data={...person,access:work_access}
     }
     return dwResult(result)
   }
@@ -99,15 +120,17 @@ async function dwActions(){
     parameters:{type:'object',properties:{tool:{type:'string',pattern:'^[a-z][a-z0-9_]{0,29}$'},input:{type:'object'}},required:['tool'],additionalProperties:false}})
   return [
     {name:'topbxb.find_tool',sensitivity:'read',
-      description:'Find the current user’s TOPBXB tools and input fields by name or Vietnamese or English keywords. Check access before proposing changes.',
+      description:'Find tools by name or Vietnamese/English keywords. Includes live role, team and project access. Follow next_step. If can_start_first_project, use projects_start directly for the first project or task.',
       parameters:{type:'object',properties:{query:{type:'string',minLength:1,maxLength:100}},required:['query'],additionalProperties:false},
       handler:async({query},{signal}={})=>{
-        await dwSettled(signal)
+        const stamp=revision
+        const person=await run(true)({tool:'whoami'},{signal})
         const tools=await dwTools()
-        return dwShrink({access:dwAccess(tools),items:dwFind(tools,query)})
+        if(stamp!==revision)return dwResult(webStale())
+        return dwDiscovery(tools,query,person.data?.access)
       }},
-    call('topbxb.read','read',true,'Read TOPBXB data the signed-in person may see.'),
-    call('topbxb.change','mutate',false,'Create, change or open TOPBXB records. Pass fields under input. The person reviews changes before saving.')
+    call('topbxb.read','read',true,'Read visible data directly, e.g. teams_list, projects_list or members_find. Pass fields under input.'),
+    call('topbxb.change','mutate',false,'Put fields under input. projects_start can use just first_task (title), plus name if given. The page proposes names and asks once. Otherwise use projects_create or tasks_create. Wait for save. Never retry cancellation.')
   ]
 }
 `

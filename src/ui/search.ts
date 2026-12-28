@@ -55,8 +55,8 @@ function getQuickFinderTargets(){
   const actions=[]
   const mayWrite=me.scopes.includes('work:write')
   const addAction=(label,hint,run)=>actions.push({label,hint,kind:'action',group:'action',priority:560,run})
-  if(manager&&mayWrite&&finderAllowed('tasks')&&finderAllowed('projects')&&projects.length)addAction(t('Tạo công việc','New task'),labels.tasks,()=>newTask())
-  if(manager&&mayWrite&&finderAllowed('projects')&&teams.length)addAction(t('Tạo dự án','New project'),labels.projects,()=>newProject())
+  if(manager&&mayWrite&&finderAllowed('tasks')&&finderAllowed('projects')&&projects.length&&!me.can_start_first_project)addAction(t('Tạo công việc','New task'),labels.tasks,()=>newTask())
+  if(manager&&mayWrite&&finderAllowed('projects')&&(teams.length||me.can_start_first_project))addAction(t('Tạo dự án','New project'),labels.projects,()=>newProject())
   if(manager&&mayWrite&&finderAllowed('customers'))addAction(t('Thêm khách hàng','Add customer'),labels.customers,()=>newCustomer())
   if(dirAdmin()&&finderAllowed('teams'))addAction(t('Tạo nhóm','Create team'),labels.teams,()=>newTeam())
   if(dirAdmin()&&finderAllowed('members'))addAction(t('Mời thành viên','Invite teammate'),labels.members,()=>invite())
@@ -77,8 +77,10 @@ function getQuickFinderTargets(){
 function finderFollowUps(query){
   const text=query.trim(),rows=[]
   if(!text)return rows
-  if(manager&&me.scopes.includes('work:write')&&finderAllowed('tasks')&&finderAllowed('projects')&&projects.length)
+  if(manager&&me.scopes.includes('work:write')&&finderAllowed('tasks')&&finderAllowed('projects')&&projects.length&&!me.can_start_first_project)
     rows.push({label:t('Tạo công việc “','Create task “')+text+'”',hint:t('Mở biểu mẫu với tên đã điền sẵn','Opens the form with this name filled in'),kind:'action',group:'action',plain:true,run:()=>newTask({title:text})})
+  else if(me.can_start_first_project&&finderAllowed('tasks'))
+    rows.push({label:t('Tạo công việc “','Create task “')+text+'”',hint:t('Xem lại nhóm và dự án đầu tiên','Review your new team and first project'),kind:'action',group:'action',plain:true,run:()=>newProject({first_task:text})})
   if(typeof deweeOpen==='function')
     rows.push({label:t('Hỏi Dewee về “','Ask Dewee about “')+text+'”',hint:t('Trả lời riêng, chỉ dữ liệu bạn được xem','A private answer from data you can see'),kind:'dewee',group:'action',plain:true,run:()=>deweeOpen(text)})
   return rows

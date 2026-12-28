@@ -101,6 +101,8 @@ async function call(name,args={},signal,background=false,snapshot=false,webStamp
       EMAIL_UNDELIVERABLE:t('Không gửi được tới email này. Kiểm tra lại địa chỉ.','This address cannot receive email. Check it and try again.'),
       EMAIL_UNAVAILABLE:t('Chưa cấu hình gửi email. Hãy kiểm tra cài đặt thư.','Email delivery is unavailable. Check the sender settings.')
     }
+    if(name==='projects_start'&&e.code==='VERSION_CONFLICT'&&e.details?.[0]?.field==='team_name')
+      throw Object.assign(Error(e.message),{code:e.code,field:'team_name',http:response.status})
     const field=e.code==='INVALID_INPUT'&&Array.isArray(e.details)&&e.details[0]?.field
     if(webStamp)throw Object.assign(Error(messages[e.code]||''),{code:e.code,field,http:response.status})
     const name=field&&editor.elements.namedItem(field)?.closest?.('label')?.firstChild?.textContent

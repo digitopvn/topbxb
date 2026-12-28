@@ -168,7 +168,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
     <main id="main" tabindex="-1" aria-busy="true"><div class="skeleton" role="status"><span class="sr-only">${loading}</span><div></div><div></div><div></div><div></div><div></div><div></div></div></main>
     </div>
     <noscript>${vi ? 'Hãy bật JavaScript để quản lý công việc.' : 'Enable JavaScript to manage your work.'}</noscript>
-    <dialog aria-labelledby="modal-title"><form id="edit"><header class="modal-head"><div><h2 id="modal-title"></h2><p id="modal-hint"></p></div><button type="button" id="modal-close" aria-label="${close}">${glyph('close')}</button></header>
+    <dialog aria-labelledby="modal-title" aria-describedby="modal-hint problem"><form id="edit"><header class="modal-head"><div><h2 id="modal-title"></h2><p id="modal-hint"></p></div><button type="button" id="modal-close" aria-label="${close}">${glyph('close')}</button></header>
       <div id="fields"></div><p id="problem" tabindex="-1" role="alert"></p>
       <div class="actions"><div id="modal-extra"></div><button id="cancel" type="button">${vi ? 'Hủy' : 'Cancel'}</button><button class="primary" id="save"></button></div>
     </form></dialog><div id="notice" hidden><span role="status" aria-atomic="true" id="notice-text"></span><button type="button" aria-label="${close}">${glyph('close')}</button></div>

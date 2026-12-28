@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AppError, isEnabled, type Actor, type Env } from '../shared.js'
+import { AppError, isEnabled, type Actor, type Env, type Tool } from '../shared.js'
 import { getVisibleEntity, local, missing, team, visibility, type Row } from './access.js'
 import {
   commit,
@@ -17,6 +17,7 @@ import {
   version,
 } from './core.js'
 import { metrics, taskRows } from './reports.js'
+import { startFirstProject } from './first-project.js'
 
 export const templates = {
   event: [
@@ -51,14 +52,16 @@ export async function projects(env: Env, a: Actor, archived = false, customer?: 
     .all<Row & { ref: string }>()
   return results
 }
-async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
+async function save(env: Env, a: Actor, args: Row, archived?: boolean, newTeam?: string) {
   const current = args.project_ref
     ? await getVisibleEntity(env, a, 'project', args.project_ref, true, archived === false)
     : undefined
   const id = current?.id ?? crypto.randomUUID()
-  const group = args.team_ref && (await team(env, a, args.team_ref, true))
+  const group = newTeam
+    ? { id: crypto.randomUUID(), name: newTeam }
+    : args.team_ref && (await team(env, a, args.team_ref, true))
   const customer = args.customer_ref && (await getVisibleEntity(env, a, 'customer', args.customer_ref))
-  if (args.template && !(await isEnabled(env, a.orgId, 'tasks')))
+  if ((args.template || args.first_task) && !(await isEnabled(env, a.orgId, 'tasks')))
     throw new AppError('FEATURE_DISABLED', 'Tasks are disabled / Công việc đã tắt.', 403)
   const data = {
     name: args.name,
@@ -96,21 +99,25 @@ async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
         },
         guard,
       )
-  const batch = [first]
-  const titles = args.template
-    ? templates[args.template as keyof typeof templates].map(([en, vi]) => local(a, en, vi))
-    : []
-  for (const title of titles)
-    batch.push(
-      env.DB.prepare('INSERT INTO tasks(id,org_id,project_id,title) VALUES(?,?,?,?)').bind(
-        crypto.randomUUID(),
-        a.orgId,
-        id,
-        title,
-      ),
-    )
+  const titles = args.template ? templates[args.template as keyof typeof templates] : []
+  const starterTasks = titles.map(([en, vi]) =>
+    env.DB.prepare('INSERT INTO tasks(id,org_id,project_id,title) VALUES(?,?,?,?)').bind(
+      crypto.randomUUID(), a.orgId, id, local(a, en, vi),
+    ),
+  )
+  if (newTeam)
+    return startFirstProject(env, a, {
+      id,
+      name: args.name,
+      teamId: group.id,
+      teamName: newTeam,
+      customerId: customer?.id,
+      firstTask: args.first_task,
+      project: first,
+      starterTasks,
+    })
   const action = !current ? 'create' : archived === undefined ? 'update' : archived ? 'archive' : 'restore'
-  await commit(env, a, batch, 'project', id, 'projects_' + action)
+  await commit(env, a, [first, ...starterTasks], 'project', id, 'projects_' + action)
   const name = args.name ?? current?.name
   return {
     ref: id,
@@ -122,11 +129,33 @@ async function save(env: Env, a: Actor, args: Row, archived?: boolean) {
   }
 }
 const edit = { project_ref: ref, ...version }
+const creation = { ...fields, template: z.enum(['event', 'social']).optional() }
+const startInput = z.strictObject(creation)
+  .omit({ team_ref: true })
+  .extend({
+    team_name: z.string().trim().min(1).max(120),
+    first_task: ref.optional(),
+    confirm: z.literal(true),
+  })
+  .refine((p) => !p.template || !p.first_task, {
+    path: ['first_task'],
+    message: 'Choose a first task or a template / Chọn một việc đầu tiên hoặc một mẫu.',
+  })
 export const projectTools = {
+  projects_start: {
+    feature: 'projects',
+    scope: 'work:write',
+    roles: ['lead'],
+    write: true,
+    description:
+      'When whoami.can_start_first_project is true, confirm once for a new project and team with only you. Add an optional first_task for yourself or a template. Retry with the same idempotency_key.',
+    input: startInput,
+    run: (env, a, args: z.infer<typeof startInput>) => save(env, a, args, undefined, args.team_name),
+  } satisfies Tool,
   projects_create: tool(
     'projects',
     'Create a team project, optionally with five event or social tasks.',
-    { ...fields, template: z.enum(['event', 'social']).optional() },
+    creation,
     true,
     save,
   ),
