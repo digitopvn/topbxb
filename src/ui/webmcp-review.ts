@@ -47,6 +47,13 @@ async function webReviewDetails(scope,op,input,signal){
   const {title,body,format,media,provider,destination,scheduled_at,assignee_name}=brief
   return {title,body,format,...(media?.length?{media}:{}),provider,destination,scheduled_at,assignee_name,...input}
 }
+// Match the server's self references only for task assignment. A title or note can literally be “me”.
+function webTaskLabel(operation,key,value){
+  if(!operation.startsWith('tasks_')||typeof value!=='string')return
+  if(key==='status'&&Object.hasOwn(statuses,value))return statuses[value]
+  if(key==='assignee_ref'&&(['me','tôi'].includes(value.trim().toLowerCase())||value===me.member_ref))
+    return t('Bạn','You')+(me.name?' ('+me.name+')':'')
+}
 function webConfirm(op,input,signal){
   const root=document.getElementById('web-review-dialog')
   if(root?.open)return Promise.resolve(false)
@@ -85,7 +92,7 @@ function webConfirm(op,input,signal){
     if(value===null||value===undefined)return text('Không có','None')
     if(key==='feature'&&Object.hasOwn(labels,value))return labels[value]
     if(key==='role'&&Object.hasOwn(roles,value))return roles[value]
-    if(first&&key==='template'&&['event','social'].includes(value))return (value==='event'?text('Sự kiện','Event'):'Social')+text(' · 5 việc chưa giao',' · 5 unassigned tasks')
+    if((first||op.name==='projects_create')&&key==='template'&&['event','social'].includes(value))return (value==='event'?text('Sự kiện','Event'):'Social')+text(' · 5 việc chưa giao',' · 5 unassigned tasks')
     if(typeof value==='boolean')return value?text('Có','Yes'):text('Không','No')
     if(typeof value==='number'&&/_vnd$|^(?:amount|budget|threshold|planned_inflow)$/.test(key)){
       try{return new Intl.NumberFormat(locale?'vi-VN':'en-GB',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(value)}catch{}
@@ -113,6 +120,8 @@ function webConfirm(op,input,signal){
   const appendRow=(list,key,value)=>{
     const dt=document.createElement('dt'),dd=document.createElement('dd')
     dt.textContent=human(key)
+    const label=webTaskLabel(op.name,key,value)
+    if(label){dd.textContent=label;list.append(dt,dd);return}
     const name=resolveLabel(key,value)
     if(name){
       const extra=node('details')
@@ -149,7 +158,7 @@ function webConfirm(op,input,signal){
     const footer=document.createElement('footer');footer.className='web-review-actions'
     const cancel=document.createElement('button');cancel.type='button';cancel.className='web-review-cancel';cancel.textContent=text('Hủy','Cancel')
     const confirm=document.createElement('button');confirm.type='button';confirm.className='web-review-confirm'
-    confirm.textContent=first?text('Tạo nhóm và dự án','Create team and project'):text('Xác nhận','Confirm')
+    confirm.textContent=first?text('Tạo nhóm và dự án','Create team and project'):['tasks_create','projects_create'].includes(op.name)?actionName():text('Xác nhận','Confirm')
     footer.append(cancel,confirm);shell.append(header,body,footer);dialog.append(shell);document.body.append(dialog)
     return {dialog,cancel,confirm}
   }

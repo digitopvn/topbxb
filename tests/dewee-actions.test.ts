@@ -3,6 +3,7 @@ import test from 'node:test'
 import { deweeActions } from '../src/ui/dewee-actions.js'
 import { available, definition, invoke } from '../src/catalog.js'
 import { deweeCore } from '../src/ui/dewee-core.js'
+import { webReview } from '../src/ui/webmcp-review.js'
 import { webTitles } from '../src/ui/webmcp-titles.js'
 import { browserWorkAccess } from '../src/work/browser-access.js'
 import { setup } from './fixtures.js'
@@ -187,4 +188,18 @@ test('One discovery returns live access and both creation schemas for a combined
     }
     assert.throws(() => dwDiscovery(tools, 'tạo dự án', null), /Refresh/)
   }
+})
+
+test('Task reviews localize the signed-in assignee and status without rewriting names or other operations', () => {
+  const label = new Function('me', 'statuses', 't', webReview + ';return webTaskLabel')(
+    { member_ref: 'own-ref', name: 'Anh' }, { todo: 'Chưa bắt đầu' }, (vi: string) => vi,
+  )
+  for (const self of ['me', 'TÔI', 'own-ref']) {
+    assert.equal(label('tasks_create', 'assignee_ref', self), 'Bạn (Anh)')
+  }
+  assert.equal(label('tasks_update', 'status', 'todo'), 'Chưa bắt đầu')
+  assert.equal(label('tasks_assign', 'assignee_ref', 'other-ref'), undefined)
+  assert.equal(label('tasks_create', 'title', 'me'), undefined)
+  assert.equal(label('tasks_create', 'status', 'constructor'), undefined)
+  assert.equal(label('deals_move', 'status', 'todo'), undefined)
 })
