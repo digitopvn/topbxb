@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.12.2 - 2026-12-28
+
+- Ask Dewee reviews show who will receive a task, its status and the action to confirm in the dashboard language. Project reviews describe the selected starter template (#70).
+
 ## 0.12.1 - 2026-12-28
 
 - Project task titles and actions stay readable with Ask Dewee open on a laptop. Project details show the team name once and distinguish created, updated and completed tasks in recent activity (#70).
