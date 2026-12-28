@@ -65,6 +65,39 @@ test('A lead sees late blockers before pagination, with project names and progre
   await assert.rejects(report(lead, { ...args, cursor: parent.ref }), { code: 'INVALID_CURSOR' })
 })
 
+test('Standup distinguishes unfinished parent tasks from completed steps in both languages', async () => {
+  const { run, create, report, lead } = await workspace()
+  const due_date = '2100-06-17'
+  const parent = await create('Gala setup', {
+    status: 'in_progress',
+    due_date,
+    timezone: 'America/Los_Angeles',
+  })
+  const child = await create('Arrange tables', { parent_ref: parent.ref })
+  const ordinary = await create('Confirm speakers')
+  await run('tasks_update', { task_ref: child.ref, expected_version: child.version, status: 'done' })
+
+  for (const locale of ['vi', 'en'] as const) {
+    const result = await report({ ...lead, locale })
+    assert.deepEqual([result.open_total, result.done, result.total, result.progress], [2, 1, 2, 50])
+    assert.deepEqual(new Set(refs(result.items)), new Set([parent.ref, ordinary.ref]))
+    assert.match(result.summary, locale === 'vi' ? /việc chính/i : /parent/i)
+    assert.match(result.summary, /1\/2/)
+    const item = result.items.find((row: { ref: string }) => row.ref === parent.ref)
+    assert.deepEqual(
+      [item.status, item.progress, item.due_date, item.due_at],
+      ['in_progress', 100, due_date, null],
+    )
+    assert.match(item.next_step, locale === 'vi' ? /chốt|hoàn tất/i : /review|close/i)
+    const line = result.text.split('\n').find((line: string) => line.includes(parent.title))
+    assert.ok(line?.includes(item.next_step))
+    assert.match(line, locale === 'vi' ? /17\/6\/2100/ : /17 Jun 2100/)
+    assert.ok(!line.includes(due_date))
+  }
+  const after = await run('tasks_get', { task_ref: parent.ref })
+  assert.deepEqual([after.status, after.version], ['in_progress', parent.version])
+})
+
 test('Only visible open dependencies affect priority, text and counts, even with a member filter', async () => {
   const { run, create, report, owner, member, other } = await workspace()
   const shared = { collaborator_refs: ['member'] }
