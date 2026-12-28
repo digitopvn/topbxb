@@ -200,7 +200,6 @@ function webConfirm(op,input,signal){
       cancel.removeEventListener('click',reject)
       dialog.removeEventListener('cancel',onCancel)
       dialog.removeEventListener('close',onClose)
-      dialog.removeEventListener('click',onBackdrop)
       if(dialog.open)dialog.close()
       dialog.remove()
       if(previous?.isConnected)try{previous.focus({preventScroll:true})}catch{previous.focus()}
@@ -211,9 +210,9 @@ function webConfirm(op,input,signal){
     const reject=(event)=>{if(event.isTrusted!==true)return;event.preventDefault();finish(false)}
     const onCancel=reject
     const onClose=()=>finish()
-    const onBackdrop=(event)=>{if(event.target===dialog&&event.isTrusted===true)finish(false)}
     confirm.addEventListener('click',accept);cancel.addEventListener('click',reject)
-    dialog.addEventListener('cancel',onCancel);dialog.addEventListener('close',onClose);dialog.addEventListener('click',onBackdrop)
+    dialog.addEventListener('cancel',onCancel);dialog.addEventListener('close',onClose)
+    dismissOnBackdrop(dialog,reject)
     signal?.addEventListener('abort',abort,{once:true})
     try{dialog.showModal()}catch{finish();return}
     requestAnimationFrame(()=>{if(!settled)cancel.focus()})

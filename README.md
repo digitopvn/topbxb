@@ -10,11 +10,11 @@ For a two-company rollout, use the [Vietnamese setup and acceptance checklist](d
 
 1. Choose your organization after sign-in. Under **Team**, create a team, invite members and add them after they sign in.
 2. Create a customer, open a project with the event or social template and give a task an owner and a deadline.
-3. Ask “What needs my attention today?” or “Dự án nào đang bị kẹt?”. Use **Settings** to start a private daily briefing or pause a feature. Switch languages below your account name.
+3. Ask “What needs my attention today?” or “Dự án nào đang bị kẹt?”. Use **Settings** to start a private daily briefing or pause a feature. Switch languages below your account name; the choice is remembered in this browser.
 
 ## Continue in the workspace
 
-Switch **Today** between list, board and timeline. The navigation adapts to the active organization, role, permissions and enabled features. On a wide screen, specialist work appears in **Operations**. On a small screen, open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Use **Quick find** or `Ctrl/Cmd+K` to open a permitted page, action or record by name. Choose Light, Dark or System from the account menu. The theme choice stays in the current browser. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
+Switch **Today** between list, board and timeline. On a project, use **List**, **Kanban** or **Timeline / Gantt**; the project keeps its URL filters and only shows work allowed by the active organization and role. Read-only work has no move or scheduling controls. The navigation adapts to the active organization, role, permissions and enabled features. On a wide screen, specialist work appears in **Operations**. On a small screen, open **More** for [customer care, calendar, content and goals](docs/specs/operations.md), [sales and service](docs/specs/sales.md), [finance and purchasing](docs/specs/finance.md) or [attendance and pay review](docs/specs/attendance.md). Use **Quick find** or `Ctrl/Cmd+K` to open a permitted page, action or record by name. Choose Light, Dark or System from the account menu. The theme choice stays in the current browser. Open [Profile, notes and documents](docs/specs/personal.md) from the account menu for private personal content. Ask a private assistant “Which customers need a follow-up this week?” or “Điều gì đang làm chậm dự án?”. The assistant can use `guide_find` to locate the next permitted action.
 
 In a browser that supports WebMCP, the signed-in `/app` can expose the same
 currently permitted `/v1/tools` operations in the active tab, plus small
@@ -44,6 +44,7 @@ node scripts/topbxb.mjs tasks_create --help
 
 - [Product scope and release criteria](docs/specs/product.md) and [roadmap](docs/roadmap.md)
 - [Identity, consent and CLI](docs/specs/auth.md) and [operations, MCP, Events and Tasks](docs/specs/agents.md)
+- [Personal space and workspace interaction](docs/specs/personal.md)
 - [Work, projects and visibility](docs/specs/work.md) and [reminders, transfers and attachments](docs/specs/automation.md)
 - [Design](docs/DESIGN.md), [review checklist](docs/REVIEW.md) and [private operations decisions](docs/adr/0004-private-operations.md)
 - [Agent skill](docs/agents/topbxb/SKILL.md) and [development rules](AGENTS.md)

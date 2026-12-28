@@ -1,4 +1,6 @@
-export const salesView = String.raw`
+import { salesQuote } from './sales-quote.js'
+
+export const salesView = salesQuote + String.raw`
 async function salesPage(root,top){
   await salesRecords(root,top)
   if(root.isConnected)opsFocus()
@@ -27,7 +29,7 @@ async function salesRecords(root,top){
       :t('Ghi lại quyết định đã có. Không tự gửi báo giá, xuất hóa đơn hay chuyển tiền.','Record decisions you already have. No quotes are sent, invoices issued or money moved.')})
   if(tab!=='catalog'&&!enabled('customers'))return root.append(uiEmpty('customers',t('Bật Khách hàng để tiếp tục','Enable Customers to continue'),'',admin&&link(t('Cài đặt','Settings'),'#settings')))
   if(tab!=='catalog'&&!clients.length)return root.append(uiEmpty('customers',t('Thêm khách hàng để bắt đầu','Add a customer to begin'),
-    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),button(t('Thêm khách hàng','Add customer'),newCustomer,'primary'),helpLink()))
+    admin?t('Mỗi cơ hội, báo giá và đơn hàng đều gắn với một khách hàng.','Every deal, quote and order belongs to a customer.'):t('Bạn thấy khách hàng mà mình phụ trách.','You see the customers you manage.'),dirLead()&&button(t('Thêm khách hàng','Add customer'),newCustomer,'primary'),helpLink()))
   const [totals,forecast]=await Promise.all([call('sales_summary',{limit:100,customer_ref:selected?.ref}),
     tab==='deals'&&enabled('insights')?call('sales_forecast',{customer_ref:selected?.ref}).catch(()=>null):null])
   // Every page is loaded before anything is counted. The price list and vouchers are not tied to a customer.
@@ -66,6 +68,7 @@ async function salesRecords(root,top){
       for(const key of ['amount_vnd','price_vnd','discount_vnd','threshold_vnd','quantity','rating'])
         if(key in values)values[key]=Number(values[key])
       const saved=await write(op,{...base,...values})
+      if(op==='deals_create'){setFilter('customer',values.customer_ref);setFilter('deal',saved.ref)}
       if(next!==tab){setFilter('archived','');setFilter('tab',next)}
       return saved
     },action,options)
@@ -80,37 +83,7 @@ async function salesRecords(root,top){
   const documentForm=()=>form(t('Tạo tài liệu','New document'),'documents_create',[client(),fieldName(),memo('body',t('Nội dung','Content'),'',true)])
   const products=all.filter(r=>r.kind==='product')
   const vouchers=all.filter(r=>r.kind==='voucher'&&r.status==='active'&&(!r.expires_on||r.expires_on>=bDay()))
-  function quote(r){
-    const options=rows=>rows.map(item=>[item.ref,item.name+' · '+cash(item.amount_vnd)])
-    const lines=group('b-detail'),total=node('strong'),discount=numeric('discount_vnd',t('Chiết khấu (đ)','Discount (VND)'),0,false)
-    total.setAttribute('aria-live','polite')
-    const voucher=field('voucher_ref',t('Phiếu giảm giá','Voucher'),[['',t('Không dùng','None')],...options(vouchers)],'',false)
-    const add=button(t('Thêm dòng','Add item'),addLine)
-    const chosen=()=>Array.from(lines.children,item=>({product_ref:item.querySelector('select').value,quantity:Number(item.querySelector('input').value)}))
-    function preview(){
-      const subtotal=chosen().reduce((sum,line)=>sum+line.quantity*products.find(m=>m.ref===line.product_ref).amount_vnd,0)
-      const amount=subtotal-Number(discount.lastChild.value)-(vouchers.find(v=>v.ref===voucher.lastChild.value)?.amount_vnd||0)
-      total.textContent=Number.isSafeInteger(amount)&&amount>=0?t('Tổng cộng ','Total ')+cash(amount):t('Kiểm tra số lượng và mức giảm.','Check the quantities and discounts.')
-      add.disabled=lines.children.length>=Math.min(20,products.length)
-    }
-    function addLine(){
-      const n=lines.children.length, suffix=n?'_'+n:''
-      const item=products.find(product=>!chosen().some(line=>line.product_ref===product.ref))
-      const qty=numeric('quantity'+suffix,t('Số lượng','Quantity'),1);qty.lastChild.min=1
-      const line=group('b-detail',field('product_ref'+suffix,t('Sản phẩm','Product'),options(products),item?.ref),qty)
-      if(n)line.append(button(t('Bỏ dòng','Remove item'),()=>{line.remove();preview()}))
-      lines.append(line);preview()
-    }
-    for(const part of [lines,discount,voucher])part.oninput=preview
-    addLine()
-    openForm(t('Lập báo giá','New quote'),[node('p',profile(r)),fieldName(r.name),lines,products.length>1&&add,discount,vouchers.length&&voucher,total],
-      async(v,write)=>{
-        const items=chosen()
-        if(new Set(items.map(i=>i.product_ref)).size!==items.length)throw Error(t('Gộp số lượng của cùng một sản phẩm.','Combine quantities for the same product.'))
-        const result=await write('quotes_create',{name:v.name,deal_ref:r.ref,lines:items,discount_vnd:Number(v.discount_vnd||0),voucher_ref:v.voucher_ref})
-        return result
-      },saveText,{side:true,hint:t('Lưu nội bộ, không gửi cho khách.','Saved internally. Nothing is sent to the customer.')})
-  }
+  const quote=r=>slQuoteEditor(r,{products,vouchers,profile,fieldName})
   const closeDate=r=>form(r.name,'deals_set_close_date',[
     field('expected_close_on',t('Ngày dự kiến chốt','Expected close'),'date',r.expected_close_on||bDay())],current(r),tab,t('Lưu ngày','Save date'))
   // The same rules as the service. A pending quote must be decided before the deal closes.
@@ -211,6 +184,20 @@ async function salesRecords(root,top){
           opsId('new-tier',button(t('Thêm hạng','New tier'),()=>form(t('Hạng thành viên','Loyalty tier'),'loyalty_tiers_create',
             [fieldName(),numeric('threshold_vnd',t('Chi tiêu tối thiểu (đ)','Minimum spend (VND)'))])))]})
       }
+    }else if(['quotes','contracts','orders'].includes(tab)){
+      const spec={
+        quotes:['deal',t('+ Lập báo giá','+ New quote'),t('Chọn cơ hội','Choose a deal'),r=>!closed(r)&&!child(r,'quote'),quote,'deals'],
+        contracts:['quote',t('+ Soạn hợp đồng','+ Draft contract'),t('Chọn báo giá đã đồng ý','Choose an accepted quote'),r=>r.status==='accepted'&&!child(r,'contract'),r=>actions(r)[0][1](),'quotes'],
+        orders:['contract',t('+ Tạo đơn hàng','+ New order'),t('Chọn hợp đồng đã ký','Choose a signed contract'),r=>r.status==='signed'&&!child(r,'order'),r=>actions(r)[0][1](),'contracts']
+      }[tab]
+      const [kind,label,title,eligible,run,previous]=spec
+      const available=of(kind).filter(eligible)
+      if(tab==='quotes'&&!products.length&&admin)barAction(button(t('+ Thêm sản phẩm','+ Add product'),product,'primary'))
+      else if(available.length&&(tab!=='quotes'||products.length))barAction(button(label,()=>{
+        if(available.length===1)return run(available[0])
+        openForm(title,available.map(r=>button(r.name+' · '+profile(r),()=>run(r),'sl-choice')))
+      },'primary'))
+      else if(!available.length)barAction(button(t('Mở ','Open ')+tabs.find(([k])=>k===previous)[1],()=>go(previous)))
     }else barAction(button(...({service:[t('+ Mở yêu cầu','+ New ticket'),()=>ticket()],docs:[t('+ Tạo tài liệu','+ New document'),documentForm]}[tab]||[t('+ Tạo cơ hội','+ New deal'),deal]),'primary'))
   }
   if(tab==='forecast'){
@@ -223,7 +210,7 @@ async function salesRecords(root,top){
       const rows=of(key)
       if(rows.length)root.append(card(title,rows,key==='voucher'?'name amount expires status act':key==='product'?'name amount updated act':'name amount act'))
     }
-    if(!scope.some(r=>cat[r.kind]))root.append(archived?uiEmpty('files',t('Chưa lưu trữ mục nào','Nothing archived')):uiEmpty('sales',t('Bảng giá còn trống','The price list is empty'),t('Thêm sản phẩm trước khi lập báo giá.','Add a product before preparing quotes.')))
+    if(!scope.some(r=>cat[r.kind]))root.append(archived?uiEmpty('files',t('Chưa lưu trữ mục nào','Nothing archived')):uiEmpty('sales',t('Bảng giá còn trống','The price list is empty'),admin?t('Thêm sản phẩm trước khi lập báo giá.','Add a product before preparing quotes.'):t('Nhờ chủ công ty hoặc quản trị viên thêm sản phẩm để bạn lập báo giá.','Ask an owner or admin to add a product so you can prepare a quote.')))
     return
   }
   const deals=of('deal'),live=deals.filter(r=>!closed(r))
@@ -239,8 +226,12 @@ async function salesRecords(root,top){
     if(!deals.length)root.append(uiEmpty('sales',t('Chưa có cơ hội nào','No deals yet'),t('Tạo cơ hội đầu tiên để theo dõi từ lúc khách quan tâm đến khi giao đơn.','Create the first deal to follow it from interest to delivery.'),write&&button(t('Tạo cơ hội','New deal'),deal,'primary'),helpLink()))
     else if(view==='list')root.append(card(t('Tất cả cơ hội','All deals'),deals,'name amount close owner status act'))
     else root.append(dealBoard())
-    const ref=p.get('deal'),linked=ref&&!dialog.open&&(deals.find(r=>r.ref===ref)||all.find(r=>r.ref===ref&&r.kind==='deal'))
-    if(linked)open(linked)
+    const ref=p.get('deal'),linked=ref&&!dialog.open&&(deals.find(r=>r.ref===ref))
+    if(p.get('new')==='deal'&&!dialog.open){
+      setFilter('new','')
+      if(write&&selected)deal()
+      else notice(t('Hãy chọn khách hàng bạn được phép phụ trách.','Choose a customer you can manage.'),'error')
+    }else if(linked)open(linked)
     else if(ref&&!dialog.open){setFilter('deal','');notice(t('Không tìm thấy cơ hội này hoặc bạn chưa có quyền xem.','This deal was not found or you cannot see it.'),'error')}
     return
   }
@@ -289,8 +280,17 @@ async function salesRecords(root,top){
   const starter={quotes:t('Lập báo giá từ một cơ hội đang mở.','Start a quote from an open deal.'),contracts:t('Soạn hợp đồng từ báo giá khách đã đồng ý.','Draft a contract from an accepted quote.'),
     orders:t('Tạo đơn từ hợp đồng đã ký.','Open an order from a signed contract.'),docs:t('Lưu biên bản, ghi chú và nội dung riêng của khách.','Keep private notes and records for a customer.'),
     service:t('Mở yêu cầu khi khách cần hỗ trợ.','Open a ticket when a customer needs help.')}[tab]
+  if(tab==='quotes'&&!products.length)root.append(uiNote('blue','',admin?
+    t('Thêm sản phẩm hoặc dịch vụ vào bảng giá để lập báo giá.','Add a product or service to the price list to start a quote.'):
+    t('Nhờ chủ công ty hoặc quản trị viên thêm sản phẩm để bạn lập báo giá.','Ask an owner or admin to add a product so you can prepare a quote.')))
   const columns={quotes:'name from amount created status act',contracts:'name from amount renewal status act',orders:'name from amount owner status act',
     docs:'name owner updated act',service:'name owner created status act'}[tab]
+  if(p.has('sale')&&!dialog.open){
+    const record=rows.find(r=>r.ref===p.get('sale'))
+    setFilter('sale','')
+    if(record)open(record)
+    else notice(t('Không tìm thấy mục này trong danh sách hiện tại.','This record is not in the current list.'),'error')
+  }
   if(rows.length)root.append(card(title,rows,columns))
   else root.append(uiEmpty(tab==='service'?'crm':'files',archived?t('Chưa lưu trữ mục nào','Nothing archived'):t('Chưa có mục nào','Nothing here yet'),archived?'':starter,prior&&button(t('Mở ','Open ')+tabs.find(([k])=>k===prior)[1],()=>go(prior))))
   if(tab==='service'&&of('survey').length)root.append(card(t('Phản hồi khách hàng','Customer feedback'),of('survey'),'name rating created',

@@ -1,5 +1,7 @@
 // Sales and finance pages: board tiles, the deal panel, the outlook and the monthly check.
 export const salesStyles = String.raw`
+.sl-check{display:grid;gap:5px;padding:14px;background:var(--wash);border-radius:12px;font-variant-numeric:tabular-nums}
+.sl-choice{height:auto;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .sl-nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;min-width:0}
 .sl-nav .ui-tabs{flex:1 1 auto;max-width:100%}
 .sl-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.sl-tools:empty{display:none}

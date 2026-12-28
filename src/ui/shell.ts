@@ -18,6 +18,7 @@ function syncProfile(){
   byId('profile-name').textContent=me.name
   byId('profile-context').textContent=(roles[me.role]||me.role)+' · '+me.organization
   syncAppearance(root.dataset.theme)
+  syncPersonalProfile()
 }
 // Counts and the reminder card repeat what the signed-in person can already open.
 function syncRail(){

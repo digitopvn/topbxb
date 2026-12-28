@@ -64,8 +64,8 @@ export const quoteTools = {
       if (p.discount_vnd > subtotal || credit > subtotal - p.discount_vnd)
         invalid(
           a,
-          'Discounts exceed the subtotal. Reduce the discount.',
-          'Mức giảm vượt tổng tiền. Hãy giảm chiết khấu.',
+          credit > subtotal ? 'Choose a smaller voucher or remove it.' : `Use a discount of at most ${subtotal - credit} VND after the voucher.`,
+          credit > subtotal ? 'Chọn phiếu nhỏ hơn hoặc bỏ phiếu.' : `Sau khi trừ phiếu, chiết khấu tối đa là ${(subtotal - credit).toLocaleString('vi-VN')} đ.`,
         )
       return add(e, a, 'quotes_create', {
         kind: 'quote',

@@ -49,7 +49,9 @@ function field(name,label,type='text',value='',required=true) {
 // formLeave: set after openForm when leaving must do something other than close, such as return to a draft.
 let formClean='',formHeld=false,formArmed=false,formTried=false,formLeave=null
 const formState=()=>JSON.stringify([...new FormData(editor)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))
-const formChanged=()=>formHeld||!save.hidden&&formClean!==formState()
+// An inline subtask has its own save action and is intentionally absent from FormData.
+const formChanged=()=>formHeld||!save.hidden&&formClean!==formState()||
+  [...fields.querySelectorAll('.task-add input')].some(entry=>entry.value.trim())
 function closeForm() {
   if(save.disabled)return
   if(formLeave)return formLeave()
@@ -169,10 +171,26 @@ document.addEventListener('keydown',e=>{
 })
 // Holding Enter must not press the next button, or submit the form that the first press opened.
 document.addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.closest?.('button,summary,a,input,select'))e.preventDefault()},true)
-// Closing on pointerdown would let the same tap reach the page behind the panel.
-let formOutside=false
-dialog.addEventListener('pointerdown',e=>{formOutside=e.target===dialog})
-dialog.addEventListener('click',e=>{if(formOutside&&e.target===dialog&&dialog.classList.contains('side'))closeForm()})
+// Both ends must land on the backdrop, never the scrollbar, an inside drag or a control beneath it.
+// Waiting for click keeps the dialog modal for the whole tap.
+function dismissOnBackdrop(box,dismiss,surface=box){
+  let startedOutside=false
+  function outside(e){
+    if(!box.open||e.target!==box)return false
+    const rect=surface.getBoundingClientRect()
+    return e.clientX<rect.left||e.clientX>=rect.right||e.clientY<rect.top||e.clientY>=rect.bottom
+  }
+  box.addEventListener('pointerdown',e=>{startedOutside=e.isPrimary&&e.button===0&&outside(e)})
+  box.addEventListener('pointercancel',()=>{startedOutside=false})
+  box.addEventListener('click',e=>{
+    const close=startedOutside&&outside(e)
+    startedOutside=false
+    if(!close)return
+    e.preventDefault();e.stopPropagation()
+    dismiss(e)
+  })
+}
+dismissOnBackdrop(dialog,closeForm)
 byId('modal-close').onclick=closeForm
 editor.noValidate=true
 editor.addEventListener('input',e=>{
@@ -216,13 +234,20 @@ async function inviteReview(values) {
   }catch(e){if(dialog.open)throw e;notice(e.message,'error')}
 }
 function newCustomer() {
+  const name=field('name',t('Tên khách hàng','Name')),phone=field('phone',t('Điện thoại','Phone'),'tel','',false),email=field('email','Email','email','',false)
+  const others=admin?members.filter(m=>m.role!=='viewer'&&m.ref!==me.member_ref):[]
+  // An omitted owner keeps the service default, even if the member directory is unavailable.
+  const owner=others.length&&field('owner_ref',t('Phụ trách','Owner'),[['',t('Tôi','Me')],...choices(others)],'',false)
   openForm(t('Thêm khách hàng','Add customer'),[
-    field('name',t('Tên khách hàng','Name')),
+    name,
     field('kind',t('Loại khách','Type'),[['company',t('Công ty','Company')],['individual',t('Cá nhân','Individual')]]),
-    group('form-pair',field('phone',t('Điện thoại','Phone'),'tel','',false),field('email','Email','email','',false)),field('next_step',t('Bước tiếp theo','Next step'),'text','',false)
+    group('form-pair',phone,email),custDuplicateHint(name.lastChild,phone.lastChild,email.lastChild),
+    owner,field('next_step',t('Bước tiếp theo','Next step'),'text','',false)
   ],async(v,write)=>{
     const saved=await write('customers_create',v),same=saved.duplicates?.map(r=>r.name)
-    return same?.length?{summary:saved.summary+t(' Có thể trùng với ',' It may duplicate ')+same.join(', ')+t('. Hãy đối chiếu.','. Please review.')}:saved
+    const summary=same?.length?saved.summary+t(' Có thể trùng với ',' It may duplicate ')+same.join(', ')+t('. Hãy đối chiếu.','. Please review.'):saved.summary
+    const noticeAction=button(t('Mở hồ sơ','View profile'),()=>{dismissNotice();location.hash='#customers?customer='+encodeURIComponent(saved.ref)})
+    return {summary,noticeAction}
   })
 }
 // A select with an accentless search above it once the list is long.

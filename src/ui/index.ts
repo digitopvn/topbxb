@@ -3,6 +3,7 @@ import { headIcons } from './brand.js'
 import { controller } from './controller.js'
 import { views } from './views.js'
 import { forms } from './forms.js'
+import { personalSpace, personalStyles } from './personal-space.js'
 import { business } from './business.js'
 import { quickFinder } from './search.js'
 
@@ -24,8 +25,8 @@ import type { Actor } from '../shared.js'
 
 // The page keeps the client code out of the private HTML, so a return visit downloads only the shell.
 const sources = {
-  'app.js': `(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${help}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()`,
-  'app.css': styles + webReviewStyles,
+  'app.js': `(()=>{'use strict';\nconst iconPaths=${JSON.stringify(iconPaths)};\n${controller}\n${kit}\n${forms}\n${views}\n${business}\n${quickFinder}\n${shell}\n${personalSpace}\n${help}\n${dewee}\n${webMCP}\n${webDashboard}\n${webReview}\n${webFiles}\n${webOutput}\n${webTitles}\n${webCatalogTools}\nstart()})()`,
+  'app.css': styles + webReviewStyles + personalStyles,
 }
 // A content version for caching. It protects nothing, so a small synchronous hash is enough.
 function version(text: string) {
@@ -149,6 +150,7 @@ export function workspace(locale: 'vi' | 'en', start: Start = null): string {
         <button type="button" id="account-link" aria-expanded="false" aria-controls="account-panel" aria-label="${account}" disabled><span id="account-avatar" class="avatar"></span><span class="account-copy"><strong id="account">${start ? text(start.person.name) : ''}</strong><small id="account-role"></small></span>${glyph('dots')}</button>
         <section id="account-panel" aria-label="${account}" hidden>
           <div class="profile"><strong id="profile-name"></strong><small id="profile-context"></small></div>
+          <button type="button" id="personal-open">${glyph('person')}${vi ? 'Hồ sơ, ghi chú và tài liệu' : 'Profile, notes and documents'}</button>
           <div id="compact-appearance"></div>
           <a href="/organizations?manage=1">${glyph('building')}${switchLabel}</a>
           <a id="lang" href="?lang=${vi ? 'en' : 'vi'}" lang="${vi ? 'en' : 'vi'}">${glyph('language')}${lang}</a>

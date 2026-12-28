@@ -14,14 +14,14 @@ const setCanRemind=()=>schedule&&canEdit&&me.scopes.includes('work:write')
 function setAppearance(){
   const pick=(label,control,hint)=>group('set-field',node('strong',label),control,hint&&node('small',hint))
   const languages=group('appearance set-languages',...[['vi','Tiếng Việt'],['en','English']].map(([key,name])=>{
-    const option=link(name,'?lang='+key+location.hash);option.lang=key
+    const option=link(name,languageHref(key));option.lang=key
     if((key==='vi')===vi)option.setAttribute('aria-current','true')
     return option
   }))
   languages.setAttribute('role','group');languages.setAttribute('aria-label',t('Ngôn ngữ','Language'))
   return uiCard(t('Giao diện','Appearance'),{},
     pick(t('Chế độ màu','Color mode'),appearanceControls(),t('Lưu trong trình duyệt này','Saved in this browser')),
-    pick(t('Ngôn ngữ','Language'),languages),
+    pick(t('Ngôn ngữ','Language'),languages,t('Lưu trong trình duyệt này','Saved in this browser')),
     pick(t('Múi giờ','Time zone'),node('span',setZone(vnZone),'set-value'),t('Dùng cho lịch và hạn chót có giờ','Used for the calendar and timed deadlines')))
 }
 

@@ -1,5 +1,9 @@
-// One project: a filterable task tree, its brief, recent updates and who can open it.
-export const projectPage = String.raw`
+import { projectViews } from './project-views.js'
+
+// One project: its tasks, brief, recent updates and who can open it.
+export const projectPage =
+  projectViews +
+  String.raw`
 const projClosed=new Set()
 const projActions={create:t('tạo','created'),update:t('cập nhật','updated'),complete:t('hoàn tất','completed'),comment:t('ghi chú ở','commented on'),
   assign:t('giao lại','reassigned'),reopen:t('mở lại','reopened'),archive:t('lưu trữ','archived'),restore:t('khôi phục','restored')}
@@ -17,10 +21,10 @@ async function projPage(top,ref) {
     if(!wait.isConnected)return
     wait.remove()
   }
-  const p=params(),work=enabled('tasks')&&!item.archived,rows=work?tasks.filter(r=>r.project_ref===item.ref):[]
+  const p=params(),selection=projRows(tasks,item,enabled('tasks'),p),{work,rows}=selection
   const stats=projectStats().get(item.ref)||{done:0,total:0,percent:0,blocked:0,overdue:0,open:0,end:'',people:new Map()}
   const edit=dirLead()&&(admin||!enabled('teams')||teams.some(r=>r.ref===item.team_ref))
-  const mayAdd=edit&&work
+  const mayAdd=edit&&work&&!me.can_start_first_project
   dirCrumb(top,'projects',item.name)
   const customer=item.customer_ref&&(enabled('customers')?link(item.customer_name,'#customers?customer='+encodeURIComponent(item.customer_ref)):node('b',item.customer_name))
   const restore=item.archived&&edit&&button(t('Khôi phục','Restore'),()=>change(restore,'projects_restore',{project_ref:item.ref,expected_version:item.version}))
@@ -50,33 +54,30 @@ async function projPage(top,ref) {
   const people=uiCard(t('Người tham gia','People'),{},stats.people.size?dirFaces(stats.people,34):node('p',t('Chưa giao việc cho ai.','Nobody has a task yet.')),
     node('small',t('Người đang có việc trong dự án mà bạn được xem.','People with tasks you can see in this project.')))
   const recent=limit=>projActivity(item,limit)
-  if(tab==='tasks')page.append(group('dir-split',projTree(item,rows,focus,mayAdd),group('dir-side',brief,recent(4),people)))
+  if(tab==='tasks')projTasks(page,item,selection,mayAdd,()=>group('dir-side',brief,recent(4),people))
   else if(tab==='files')page.append(projFiles(item))
   else if(tab==='activity')page.append(recent(20))
   else if(tab==='credit')page.append(contribCard({project_ref:item.ref}))
   else if(tab==='access')page.append(projAccess(item))
   else{
     const near=rows.filter(r=>r.open&&(r.status==='blocked'||r.overdue||dayOf(r)&&dayOf(r)<=dayShift(bDay(),7))).slice(0,8)
-    page.append(group('dir-split',group('dir-side',brief,work&&uiCard(t('Cần chú ý và sắp đến hạn','Needs attention and due soon'),{flush:true,right:node('small',near.length)},near.length?group('proj-tree',...near.map(r=>projTask(r,0,new Map()))):node('p',t('Không có việc kẹt, trễ hoặc đến hạn trong 7 ngày tới.','Nothing blocked, late or due in the next 7 days.'),'proj-none'))),
-      group('dir-side',people,uiCard(t('Mở nhanh','Quick links'),{},group('dir-links',work&&link(t('Bảng công việc','Task board'),'#work?view=board&project='+encodeURIComponent(item.ref)),work&&link(t('Tiến độ 2 tuần','Two-week timeline'),'#work?view=timeline&project='+encodeURIComponent(item.ref)),
+    page.append(group('dir-split',group('dir-side',brief,work&&uiCard(t('Cần chú ý và sắp đến hạn','Needs attention and due soon'),{flush:true,right:node('small',near.length)},near.length?group('proj-tree',...near.map(r=>projTask(r,0))):node('p',t('Không có việc kẹt, trễ hoặc đến hạn trong 7 ngày tới.','Nothing blocked, late or due in the next 7 days.'),'proj-none'))),
+      group('dir-side',people,uiCard(t('Mở nhanh','Quick links'),{},group('dir-links',work&&projShortcuts(item),
         customer&&enabled('customers')&&link(t('Hồ sơ khách hàng','Customer profile'),'#customers?customer='+encodeURIComponent(item.customer_ref)))))))
   }
 }
-function projTree(item,rows,focus,mayAdd) {
-  const p=params(),hide=p.has('hide'),byDate=p.get('sort')==='due'
-  const wanted={doing:r=>r.status==='in_progress',blocked:r=>r.status==='blocked',overdue:r=>r.overdue}[focus]
-  const refs=new Set(rows.map(r=>r.ref)),kids=new Map(),after=new Map()
-  for(const row of byDate?rows.toSorted((a,b)=>(dayOf(a)||'9').localeCompare(dayOf(b)||'9')):rows){
+function projTree(item,rows,match) {
+  const refs=new Set(rows.map(r=>r.ref)),kids=new Map()
+  for(const row of rows){
     const parent=refs.has(row.parent_ref)?row.parent_ref:'';kids.set(parent,[...(kids.get(parent)||[]),row])
   }
   // Keep a parent visible when any task below it matches.
-  const keep=row=>(!wanted||wanted(row))&&(!hide||row.open)||(kids.get(row.ref)||[]).some(keep)
+  const keep=row=>match(row)||(kids.get(row.ref)||[]).some(keep)
   const leaves=row=>{const list=kids.get(row.ref);return list?list.flatMap(leaves):row.status==='cancelled'?[]:[row]}
-  const toggle=(id,text,symbol,on,update)=>{const el=button('',()=>bParam(update),'dir-chip');el.id=id;el.append(icon(symbol),node('span',text));el.setAttribute('aria-pressed',String(on));return el}
   const tree=group('proj-tree'),roots=(kids.get('')||[]).filter(keep)
   function draw(row,depth){
     const list=(kids.get(row.ref)||[]).filter(keep)
-    if(!kids.has(row.ref))return [projTask(row,depth,after)]
+    if(!kids.has(row.ref))return [projTask(row,depth)]
     const all=leaves(row),done=all.filter(r=>r.status==='done').length,body=group('proj-branch',...list.flatMap(r=>draw(r,depth+1)))
     const open=button('',()=>{const shut=open.getAttribute('aria-expanded')==='true';projClosed[shut?'add':'delete'](row.ref);open.setAttribute('aria-expanded',String(!shut));body.hidden=shut},'proj-fold')
     body.id='branch-'+row.ref;body.hidden=projClosed.has(row.ref);open.id='fold-'+row.ref
@@ -89,9 +90,7 @@ function projTree(item,rows,focus,mayAdd) {
     return [head,body]
   }
   tree.append(...roots.flatMap(row=>draw(row,0)))
-  const card=uiCard(kids.size>1?t('Theo hạng mục','By workstream'):labels.tasks,{flush:true,right:[toggle('project-hide',t('Ẩn việc đã xong','Hide finished'),'check',hide,{hide:hide?null:1}),toggle('project-sort',t('Theo hạn','By due date'),'late',byDate,{sort:byDate?null:'due'})]},
-    roots.length?tree:group('proj-none',node('p',rows.length?t('Không có việc nào khớp bộ lọc.','No tasks match these filters.'):mayAdd?t('Thêm việc đầu tiên cho dự án.','Add the first task to this project.'):t('Chưa có việc nào bạn được xem.','No tasks shared with you yet.')),
-      rows.length?button(t('Xóa bộ lọc','Clear filters'),()=>bParam({focus:null,hide:null})):mayAdd&&button('+ '+t('Thêm việc','Add task'),()=>newTask({project_ref:item.ref}),'primary')))
+  const card=uiCard(kids.size>1?t('Theo hạng mục','By workstream'):labels.tasks,{flush:true},tree)
   if(rows.length>1)readAll('tasks_handoff',{project_ref:item.ref}).then(list=>{
     for(const row of list)for(const line of tree.querySelectorAll('[data-task]'))if(line.dataset.task===row.ref&&row.prerequisites.length)
       line.querySelector('.proj-name').append(node('small','→ '+t('Sau: ','After: ')+row.prerequisites.map(r=>r.title).join(', ')+(row.more_prerequisites?'…':'')))
