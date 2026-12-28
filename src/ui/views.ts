@@ -30,8 +30,8 @@ function createAction(view) {
     customers:[t('Thêm khách hàng','New customer'),()=>newCustomer()],
     team:[t('Tạo nhóm','New team'),()=>newTeam()]
   }
-  if(view==='work'&&!projects.length)view='projects'
-  if(view==='projects'&&!teams.length)view='team'
+  if(view==='work'&&(!projects.length||me.can_start_first_project))view='projects'
+  if(view==='projects'&&!teams.length&&!me.can_start_first_project)view='team'
   const allowed=view==='team'?dirAdmin():me.scopes.includes('work:write')
   const feature={work:'tasks',team:'teams',projects:'projects',customers:'customers'}[view]
   if(!allowed||!enabled(feature))return

@@ -137,7 +137,7 @@ function dayCanMove(task,to){
   return !!task.can_update&&to!==task.status&&to!=='cancelled'&&(to!=='done'||task.leaf)
 }
 function dayBoard(rows,redraw){
-  const mayAdd=!!createAction('work')&&projects.length>0
+  const mayAdd=!!createAction('work')&&projects.length>0&&!me.can_start_first_project
   const columns=Object.entries(statuses).map(([key,label])=>{
     const items=rows.filter(r=>r.status===key),limit=['done','cancelled'].includes(key)&&!dayOpenGroups.has('board-'+key)?2:items.length
     const add=mayAdd&&['todo','in_progress'].includes(key)&&button('+ '+t('Thêm việc','Add task'),()=>newTask({status:key,project_ref:params().get('project')}),'day-add')
@@ -161,6 +161,7 @@ function dayEmpty(){
   ][step]
   const ask=document.querySelector('meta[name="dewee-chat"]')&&button('',()=>deweeOpen())
   if(ask)ask.append(icon('spark'),node('span',t('Nhờ Dewee tạo','Ask Dewee')))
+  if(me.can_start_first_project)return uiEmpty('projects',t('Bắt đầu với việc đầu tiên','Start with your first task'),firstProjectHint(),action,ask,helpLink())
   const card=uiEmpty(['team','projects','work'][step],title,text,action,ask,helpLink())
   card.querySelector('.ui-actions').before(uiSteps([t('Nhóm','Team'),t('Dự án','Project'),t('Công việc','Task')],step))
   return card

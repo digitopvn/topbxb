@@ -2,12 +2,13 @@ import { z } from 'zod'
 import { AppError, mutate, type Tool } from './shared.js'
 import { admin, member, team, denied } from './work/access.js'
 import { ref, tool } from './work/core.js'
+import { canStartFirstProject } from './work/first-project.js'
 import { people } from './people.js'
 import { manage } from './manage.js'
 
 const name = z.string().trim().min(1).max(120)
 export const organizationTools: Record<string, Tool> = {
-  whoami: tool('', 'Show your current organization, name, role and permissions. newcomer stays true until this person records a first change here.', {}, false, async ({ DB }, a) => {
+  whoami: tool('', 'Show your current organization, name, role and permissions. newcomer marks no recorded changes. Offer projects_start only when can_start_first_project is true.', {}, false, async ({ DB }, a) => {
     const row = await DB.prepare(
       'SELECT u.name,o.name organization,EXISTS(SELECT 1 FROM audit_events e WHERE e.org_id=o.id AND e.user_id=u.id) worked FROM users u,organizations o WHERE u.id=? AND o.id=?',
     )
@@ -22,6 +23,7 @@ export const organizationTools: Record<string, Tool> = {
       scopes: a.scopes,
       // Nobody has recorded a change under this name here yet, so an assistant can offer a short introduction.
       newcomer: !row?.worked,
+      can_start_first_project: await canStartFirstProject({ DB }, a),
     }
   }),
   organizations_create: manage(

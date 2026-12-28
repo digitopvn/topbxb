@@ -20,6 +20,12 @@ Use `customers_find`, `projects_list` or `tasks_find` with `q`. Lists default to
 
 Customers may be companies or individuals. Duplicate suggestions compare visible names, phone numbers and email addresses. Records remain separate. Share an existing contact across customers by passing its `contact_ref` to `customers_add_contact`. Projects support `event` and `social` starter templates of five tasks each. Omit `template` for an empty project.
 
+## First project for a lead
+
+When `whoami.can_start_first_project` is true, show the proposed project and new team names together. Explain that only the signed-in person joins. After confirmation, call `projects_start` with `{"name":"Rehearsal","team_name":"Production","first_task":"Check sound","confirm":true}` and a stable idempotency key. The optional first task is assigned to that person. An optional template replaces the single task. Omit both for an empty project.
+
+This requires a lead with work write access, no active team membership and no prior project creation in the company. Teams and Projects must be enabled, and Tasks must be enabled for a first task or template. The server checks eligibility again while saving the team, membership, project and optional work in one transaction. Leaving a team or archiving the project does not reset eligibility. A lead cannot add other people, join an existing team or create a team independently.
+
 ## Project and customer pages
 
 In the workspace, `#projects?project=REF` opens one project and `#customers?customer=REF` opens one customer. The tabs and list filters stay in the URL. A project page shows visible tasks, the brief, files, activity and, for administrators, access rules. `projects_activity` returns recent updates newest first and leaves out tasks the reader cannot see. Saving a brief that changed in the meantime shows the saved text beside the draft before replacing it.

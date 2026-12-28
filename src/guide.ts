@@ -66,7 +66,7 @@ const paths = [
     'Quản lý dự án',
     'Project planning',
     'kanban gantt timeline dashboard biểu đồ bảng điều khiển project team dự án thành viên nhóm tiến độ',
-    'teams_list members_find projects_list projects_get projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render reports_dashboard projects_activity',
+    'teams_list members_find projects_list projects_get projects_start projects_create projects_update tasks_create reports_overview reports_team reports_project reports_member reports_render reports_dashboard projects_activity',
   ],
   [
     'recognition',
@@ -157,7 +157,7 @@ const paths = [
     'Bắt đầu cho người mới',
     'Getting started',
     'người mới bắt đầu làm quen onboarding hướng dẫn sử dụng tutorial welcome',
-    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite teams_set_member projects_create tasks_create',
+    'whoami my_day tasks_update tasks_complete schedules_set teams_create members_invite teams_set_member projects_start projects_create tasks_create',
   ],
   [
     'archive',
