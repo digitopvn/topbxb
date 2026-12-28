@@ -58,6 +58,7 @@ export async function startFirstProject(env: Env, a: Actor, p: FirstProject) {
         'Tên nhóm này đã được dùng. Bạn chỉ cần đổi tên nhóm rồi xác nhận lại.',
       ),
       409,
+      [{ field: 'team_name' }],
     )
 
   // mutate checks the first insert before anything else. A concurrent start, new membership,

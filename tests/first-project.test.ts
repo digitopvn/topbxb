@@ -40,6 +40,10 @@ test('A lead can confirm their first own project and creates only their own team
   assert.equal(await eligible(env, lead), true)
   assert.equal(await offered(env, lead), true)
   await assert.rejects(invoke(env, lead, 'projects_create', { name: 'Hidden', team_ref: existing.ref }), { code: 'NOT_FOUND' })
+  await assert.rejects(invoke(env, lead, 'projects_start', { ...first, team_name: 'Private team' }), {
+    code: 'VERSION_CONFLICT', details: [{ field: 'team_name' }],
+  })
+  assert.equal(await eligible(env, lead), true)
   const args = { ...first, template: 'event', customer_ref: customer.ref, description: 'Approved event plan' }
   const created = await invoke(env, lead, 'projects_start', args, 'first-event')
   assert.ok(created.ref)
