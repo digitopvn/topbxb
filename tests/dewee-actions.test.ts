@@ -198,6 +198,8 @@ test('Task reviews localize the signed-in assignee and status without rewriting 
     assert.equal(label('tasks_create', 'assignee_ref', self), 'Bạn (Anh)')
   }
   assert.equal(label('tasks_update', 'status', 'todo'), 'Chưa bắt đầu')
+  assert.equal(label('tasks_create', 'progress', 0), '0%')
+  assert.equal(label('tasks_update', 'progress', 75), '75%')
   assert.equal(label('tasks_assign', 'assignee_ref', 'other-ref'), undefined)
   assert.equal(label('tasks_create', 'title', 'me'), undefined)
   assert.equal(label('tasks_create', 'status', 'constructor'), undefined)
