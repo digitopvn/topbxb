@@ -353,17 +353,28 @@ function dwRead(intent,d){
   }
   if(!work)return paused('tasks')
   if(intent.type==='workload'){
+    // An assigned checklist is a responsibility even when none of its steps is assigned.
+    // Keep it separate from actionable work so one person is never counted twice for a step.
     const load=new Map()
-    for(const r of d.tasks)if(r.open&&r.leaf&&r.assignee_ref){
-      const x=load.get(r.assignee_ref)||{ref:r.assignee_ref,name:r.assignee_name,open:0,late:0}
-      x.open++;if(r.overdue)x.late++
+    let unassigned=0
+    for(const r of d.tasks)if(r.open){
+      if(!r.assignee_ref){if(r.leaf)unassigned++;continue}
+      const x=load.get(r.assignee_ref)||{ref:r.assignee_ref,name:r.assignee_name,open:0,lists:0,late:0}
+      if(r.leaf){x.open++;if(r.overdue)x.late++}
+      else x.lists++
       load.set(r.assignee_ref,x)
     }
-    const rows=[...load.values()].sort((a,b)=>b.open-a.open||b.late-a.late)
-    if(!rows.length)return dwSay(t('Chưa có việc đang mở nào được giao.','No open task has an assignee.'))
+    const rows=[...load.values()].sort((a,b)=>b.open-a.open||b.late-a.late||b.lists-a.lists)
+    const left=unassigned?t('Còn '+unassigned+' việc chưa giao.',unassigned+' unassigned '+(unassigned===1?'task.':'tasks.')):''
+    if(!rows.length)return dwSay(left||t('Không có việc đang mở.','No open tasks.'))
     const top=rows.filter(r=>r.open===rows[0].open).map(r=>r.name).join(', ')
-    return dwList(rows,r=>({kind:'person',ref:r.ref,label:r.name,hint:r.late?r.late+t(' việc quá hạn',' overdue'):t('Không có việc quá hạn','Nothing overdue'),right:r.open+t(' việc mở',' open'),tone:r.late?'amber':''}),
-      {text:t('Tính theo việc đang mở bạn xem được, nhiều nhất là '+top+'.','Counting the open tasks you can see, the most are with '+top+'.')})
+    const heading=rows[0].open?t(top+' có nhiều việc đang mở nhất.',top+' has the most open tasks.'):
+      t('Người phụ trách việc chính','Checklist owners')
+    return dwList(rows,r=>{
+      const lists=r.lists+t(' việc chính',r.lists===1?' checklist':' checklists')
+      const hint=[r.open&&r.lists?lists:'',r.late?r.late+t(' việc quá hạn',' overdue'):''].filter(Boolean).join(' · ')
+      return {kind:'person',ref:r.ref,label:r.name,hint,right:r.open?r.open+t(' việc mở',' open'):lists,tone:r.late?'amber':''}
+    },{text:rows[0].open?[heading,left].filter(Boolean).join(' '):[left,heading].filter(Boolean).join(' ')})
   }
   if(intent.type==='project_progress'){
     const list=intent.scope?dwMatch(intent.scope,d.projects,r=>r.name):d.projects

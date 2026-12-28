@@ -4,6 +4,13 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-28
+
+- Drag the edge of Ask Dewee or use the arrow keys to resize it. The dashboard stays usable and remembers separate side and bottom sizes (#83).
+- Chat actions now have readable labels. Cancelling a review shows “Đã hủy” in Vietnamese and stops the request. When a previous reply is finishing, Dewee can deliver the result without repeating a saved change (#83).
+- Workload summaries distinguish checklist leads from the people assigned to individual steps, even when the steps are still unassigned (#83).
+- Dewee can find the right steps for a quote, including looking up an existing price and an open deal, and shows readable sales details before a change (#83).
+
 ## 0.12.4 - 2026-12-28
 
 - On phones, the create button moves into the top bar when Ask Dewee opens so project progress and controls stay visible (#70).

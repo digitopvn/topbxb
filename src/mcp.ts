@@ -28,7 +28,7 @@ export function mcp(req: Request, env: Env, actor: Actor) {
         {
           name: 'topbxb',
           title: 'TOPBXB',
-          version: '0.12.4',
+          version: '0.13.0',
           description: t(
             'Tasks, customers, calendar, sales and private reminders for one team.',
             'Công việc, khách hàng, lịch, bán hàng và nhắc việc riêng của một nhóm.',

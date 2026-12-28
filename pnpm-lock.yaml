@@ -27,8 +27,8 @@ importers:
         specifier: ^7.0.3
         version: 7.0.3
       dewee-webchat:
-        specifier: 0.4.2
-        version: 0.4.2(@dewee/identity@0.1.0-beta.0)
+        specifier: 0.5.0-beta.8
+        version: 0.5.0-beta.8(@dewee/identity@0.1.0-beta.0)
       hono:
         specifier: ^5.0.3
         version: 5.0.3
@@ -419,8 +419,8 @@ packages:
   defu@6.1.7:
     resolution: {integrity: sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ==}
 
-  dewee-webchat@0.4.2:
-    resolution: {integrity: sha512-0ShTRzlkcNdPOu10rUs9B94F99u8+e3phBFTj1m/Av5QwIWBORcU1fdJan3JtAvqFePQ+ZJwzu3pJGNXCUrqMw==}
+  dewee-webchat@0.5.0-beta.8:
+    resolution: {integrity: sha512-dMheKpAKd75czRVbmBnz2YJkB5UJVHiRo1Di1oH0uJD12XC6qufw1QiHYW+wVOItEjICGS6YMVoqW+aGBIyq7g==}
     engines: {node: '>=20'}
     peerDependencies:
       '@dewee/identity': '>=0.1.0-beta.0 <1'
@@ -703,7 +703,7 @@ snapshots:
 
   defu@6.1.7: {}
 
-  dewee-webchat@0.4.2(@dewee/identity@0.1.0-beta.0):
+  dewee-webchat@0.5.0-beta.8(@dewee/identity@0.1.0-beta.0):
     optionalDependencies:
       '@dewee/identity': 0.1.0-beta.0
 
