@@ -54,6 +54,7 @@ button.dir-text:hover{text-decoration:underline;background:transparent}
 .dir-prose{white-space:pre-line;color:var(--ink)}.dir-quote{padding:12px 14px;border-radius:12px;background:var(--wash);max-height:240px;overflow:auto}
 .dir-icon{display:grid;place-items:center;flex:none;width:var(--hit);height:var(--hit);border:1px solid var(--line);border-radius:12px;color:var(--accent)}.dir-icon .ui-icon{width:17px;height:17px}
 #fields .dir-agree{display:flex;align-items:flex-start;gap:10px;font-weight:550}.dir-agree input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+.first-presets>summary{display:list-item;cursor:pointer;color:var(--accent);font-weight:600;min-height:var(--hit);padding:var(--s3) 0}
 .dir-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #fields .dir-tile{position:relative;display:grid;align-content:start;gap:4px;padding:14px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer}
 .dir-tile input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}

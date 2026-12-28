@@ -180,7 +180,7 @@ async function custPage(top,ref) {
   }
   const note=edit&&button(t('Ghi chú','Notes'),notes);if(note){note.prepend(icon('edit'));note.classList.add('with-icon','cust-wide')}
   const files=!archived&&attachmentButton('customer',item)
-  const mayStart=edit&&enabled('projects')&&teams.length,start=()=>newProject({customer_ref:item.ref})
+  const mayStart=edit&&enabled('projects')&&(teams.length||me.can_start_first_project),start=()=>newProject({customer_ref:item.ref})
   const menu=(edit||files)&&uiMenu(t('Thao tác khác','More actions'),[mayStart&&[t('Tạo dự án','New project'),start,'cust-narrow'],edit&&[t('Sửa thông tin','Edit details'),()=>contactForm(item)],edit&&profile&&[t('Cập nhật chăm sóc','Update care details'),()=>crmEdit(plan,defs)],edit&&crmOn()&&customers.length>1&&[t('Liên kết hồ sơ','Connect records'),()=>crmRelate(item)],
     files&&[labels.files,()=>files.click()],edit&&[t('Lưu trữ khách hàng','Archive customer'),()=>dirArchiveConfirm('customer',item),'red']])
   uiHead(top,{title:item.name,text:[item.kind==='individual'?t('Cá nhân','Individual'):t('Công ty','Company'),item.owner_name?t(item.owner_name+' phụ trách','owned by '+item.owner_name):t('chưa giao phụ trách','no owner'),t('hồ sơ từ ','added ')+bDate(item.created_at),profile&&profile.source!=='direct'&&t('nguồn ','source ')+profile.source].filter(Boolean).join(' · '),actions:[restore,note,menu]})

@@ -93,6 +93,8 @@ function dwParse(value,{today}){
   if(!f||/^(?:help|tro giup|huong dan|(?:(?:ban|dewee)\s+)?(?:co the\s+)?(?:lam|giup) duoc (?:nhung\s+)?gi|what can (?:you|dewee) do)$/.test(f))return {type:'help'}
   let m
   // Changes.
+  m=take(/^(?:tao|them)\s+(?:mot\s+)?du an(?:\s+moi)?\s*:?\s+(.+)$/)||take(/^(?:create|add)\s+(?:a\s+)?(?:new\s+)?project\s*:?\s+(.+)$/)
+  if(m)return {type:'new_project',project:bare(m[1])}
   m=take(/^(?:tao|them)\s+(?:mot\s+)?(?:cong viec|viec|task)(?:\s+moi)?\s*:?\s+(.+)$/)||take(/^(?:create|add)\s+(?:a\s+)?(?:new\s+)?task\s*:?\s+(.+)$/)
   if(m){
     const out={type:'create'}
@@ -195,7 +197,7 @@ function dwPick(intent,slot,rows,{label,hint,none}){
     more:Math.max(0,found.length-8),options:found.slice(0,8).map(row=>({label:label(row),hint:hint(row),intent:{...intent,[slot+'_ref']:row.ref}}))}}
 }
 const dwTaskHint=r=>[r.project_name,r.assignee_name||t('Chưa giao','Unassigned'),statuses[r.status]].filter(Boolean).join(' · ')
-const dwChanges=['create','due','progress','complete','block','assign','next_step']
+const dwChanges=['new_project','create','due','progress','complete','block','assign','next_step']
 // A sentence that is exactly the name of a record opens that record, whatever words the name contains.
 function dwAsk(text,d){
   const intent=dwParse(text,d),q=dwWords(text)
@@ -213,6 +215,12 @@ function dwPlan(intent,d){
       none:t('Không thấy khách hàng “'+intent.customer+'” trong phạm vi bạn xem được.','No customer you can see matches “'+intent.customer+'”.')})
     return c.stop||{kind:'propose',intent:{...intent,customer_ref:c.row.ref},read:['customers_get',{customer_ref:c.row.ref}]}
   }
+  if(intent.type==='new_project'){
+    if(!d.manager||!d.on('projects'))return dwSay(t('Bạn chưa thể tạo dự án ở công ty này.','You cannot create projects here.'))
+    if(!d.first&&!d.hasTeam&&d.canAddTeam)return {kind:'team_form'}
+    if(!d.first&&!d.hasTeam)return dwSay(t('Nhờ chủ công ty hoặc quản trị viên thêm bạn vào nhóm để tạo dự án.','Ask an owner or administrator to add you to a team to create a project.'))
+    return {kind:'project_form',args:{name:intent.project,template:''}}
+  }
   if(!d.on('tasks')||!d.on('projects'))return dwSay(t('Khu vực Công việc đang tạm dừng.','Tasks are paused for this company.'))
   if(intent.type==='progress'&&intent.percent>100)return dwSay(t('Tiến độ nằm trong khoảng 0 đến 100%.','Progress goes from 0 to 100%.'))
   if(intent.type==='create'&&!d.manager)return dwSay(t('Chỉ trưởng nhóm trở lên tạo được công việc mới.','Only team leads and above can create tasks.'))
@@ -224,8 +232,16 @@ function dwPlan(intent,d){
     intent={...intent,person_ref:who.row.ref}
   }
   if(intent.type==='create'){
+    if(d.first){
+      if(intent.project_ref||intent.project&&dwMatch(intent.project,d.projects,r=>r.name).length)
+        return dwSay(t('Bạn chỉ có quyền xem dự án này. Để tạo việc trong dự án riêng, hãy gửi lại tên việc mà không kèm tên dự án.','This project is read-only. To start your own project, ask for this task without a project name.'))
+      if(intent.due||intent.person_ref&&intent.person_ref!==d.me)
+        return dwSay(t('Việc đầu tiên sẽ giao cho bạn và chưa có hạn. Bạn có thể chọn người và hạn sau khi tạo dự án.','Your first task is assigned to you without a deadline. You can change these after creating the project.'))
+      return {kind:'project_form',args:{...d.first,name:intent.project||d.first.name,first_task:intent.title}}
+    }
     if(!intent.project&&!intent.project_ref){
       if(!d.projects.length)return dwSay(t('Chưa có dự án nào để thêm việc. Hãy tạo dự án ở trang Dự án trước, rồi gửi lại câu này.','There is no project to add the task to yet. Create one on the Projects page first, then send this again.'))
+      if(d.projects.length===1)return dwChange(intent,{project_ref:d.projects[0].ref,project_name:d.projects[0].name},d)
       return {kind:'choose',text:t('Thêm “'+intent.title+'” vào dự án nào?','Which project should “'+intent.title+'” go in?'),more:Math.max(0,d.projects.length-8),
         options:d.projects.slice(0,8).map(r=>({label:r.name,hint:r.team_name||'',intent:{...intent,project_ref:r.ref}}))}
     }
@@ -415,7 +431,7 @@ function dwExamples(d){
   const ask=[work&&t('Tóm tắt ngày của tôi','Summarize my day'),work&&t('Việc nào đang kẹt?','Which tasks are blocked?'),work&&t('Ai đang nhiều việc nhất?','Who has the most work?'),
     work&&t('Việc quá hạn','Overdue tasks'),work&&d.projects.length>0&&t('Tiến độ dự án','Project progress'),d.on('crm')&&d.on('customers')&&t('Khách nào cần gọi lại?','Which customers need a call back?'),
     d.on('calendar')&&t('Lịch tuần này','Calendar this week'),d.finance&&t('Hóa đơn đến hạn','Invoices due')].filter(Boolean)
-  const doing=d.write&&work?[mine&&t('Cập nhật “'+mine.title+'” lên 50%','Update “'+mine.title+'” to 50%'),lead&&t('Dời hạn “'+lead.title+'” sang thứ 6','Move “'+lead.title+'” to Friday'),
+  const doing=d.write&&work?[d.first&&t('Tạo việc Gọi nhà cung cấp','Create task Call the supplier'),mine&&t('Cập nhật “'+mine.title+'” lên 50%','Update “'+mine.title+'” to 50%'),lead&&t('Dời hạn “'+lead.title+'” sang thứ 6','Move “'+lead.title+'” to Friday'),
     lead&&t('Giao “'+lead.title+'” cho tôi','Assign “'+lead.title+'” to me'),d.manager&&d.projects.length>0&&t('Tạo việc Gọi nhà cung cấp hạn ngày mai','Create task Call the supplier due tomorrow')].filter(Boolean):[]
   return {ask,doing}
 }

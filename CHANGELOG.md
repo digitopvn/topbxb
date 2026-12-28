@@ -4,6 +4,11 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-28
+
+- A lead without a team can confirm their first project, a new team containing only themselves and an optional first task in one step. Other team permissions stay unchanged (#70).
+- Ask Dewee checks live team access during tool discovery. A combined request to create a project and task finds both operations, leaving more turns for the work itself (#70).
+
 ## 0.11.1 - 2026-12-28
 
 - Ask Dewee stays open while you use the dashboard and follows your workspace theme. Drafts survive navigation. The agent finds tasks and projects in Vietnamese or English, distinguishes team access from admin rights and reports refused changes as failures (#70).

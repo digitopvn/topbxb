@@ -236,43 +236,79 @@ function dirPick(name,label,rows,value='',required=false) {
   wrap.insertBefore(search,control);return wrap
 }
 const starterTasks=`+JSON.stringify(templates)+String.raw`
-function newProject({customer_ref='',template=enabled('tasks')?'event':''}={}) {
+function firstProjectDefaults(){
+  const limit=120-t('Nhóm của ','’s team').length
+  const person=(me.name||'').trim().slice(0,limit).replace(/[\uD800-\uDBFF]$/,'').trimEnd()
+  return {name:t('Công việc của tôi','My work'),team_name:person?t('Nhóm của '+person,person+'’s team'):t('Nhóm của tôi','My team')}
+}
+function firstProjectHint(){
+  return t('Khi bạn xác nhận, TOPBXB sẽ tạo dự án và một nhóm mới chỉ gồm mình bạn.','When you confirm, TOPBXB will create the project and a new team with only you in it.')
+}
+function newProject({customer_ref='',template,name:projectName,team_name,first_task}={}) {
   const work=enabled('tasks'),tiles=group('dir-tiles'),tasksBox=group('dir-starter'),lang=vi?1:0
+  const first=me.can_start_first_project&&!teams.length,defaults=first&&firstProjectDefaults()
+  template=work&&!(first&&first_task)?template??(first?'':'event'):''
+  const task=first&&work&&field('first_task',t('Việc đầu tiên giao cho bạn','First task for you'),'text',first_task||'',false)
+  if(task)task.lastChild.placeholder=t('Ví dụ, đặt địa điểm tổ chức','e.g. Book the venue')
   tiles.setAttribute('role','radiogroup');tiles.setAttribute('aria-label',t('Mẫu công việc','Task template'))
-  const kinds=[['event','calendar',t('Sự kiện','Event')],['social','crm','Social'],['','projects',t('Trống','Blank')]]
+  const kinds=[['event','calendar',t('Sự kiện','Event')],['social','crm','Social']]
+  if(first)kinds.unshift(['','projects',t('Tự nhập','Write my own')])
+  else kinds.push(['','projects',t('Trống','Blank')])
   for(const [key,symbol,title] of kinds){
     const tile=node('label',null,'dir-tile'),radio=node('input');radio.type='radio';radio.name='template';radio.value=key;radio.checked=key===template
     radio.onchange=()=>starters(key)
-    tile.append(radio,icon(symbol),node('strong',title),node('small',key?starterTasks[key].map(r=>r[lang]).join(', '):t('Tự thêm việc từ đầu','Add your own tasks')));tiles.append(tile)
+    const detail=key?starterTasks[key].map(r=>r[lang]).join(', '):first?t('Thêm một việc hoặc để trống','Add one task or leave it blank'):t('Tự thêm việc từ đầu','Add your own tasks')
+    tile.append(radio,icon(symbol),node('strong',title),node('small',detail));tiles.append(tile)
   }
   function starters(key){
     template=key;tasksBox.hidden=!key;pair.hidden=!key
+    if(task)task.hidden=task.lastChild.disabled=!!key
     for(const input of pair.querySelectorAll('input,select'))input.disabled=!key
     tasksBox.replaceChildren(...(key?[node('strong',t('Việc tạo sẵn','Starter tasks')),...starterTasks[key].map((r,i)=>{const row=node('label'),box=node('input');box.type='checkbox';box.checked=true;box.dataset.task=i;row.append(box,node('span',r[lang]));return row})]:[]))
   }
-  const name=field('name',t('Tên dự án','Project name')),client=customers.length&&dirPick('customer_ref',t('Khách hàng','Customer'),customers,customer_ref)
-  const team=field('team_ref',t('Nhóm','Team'),choices(teams)),who=field('assignee_ref',t('Giao việc cho','Assign tasks to'),[['',t('Chưa giao','Unassigned')]],'',false),end=field('due_date',t('Hạn hoàn tất','Due date'),'date','',false)
+  const name=field('name',t('Tên dự án','Project name'),'text',projectName||(first?defaults.name:'')),client=customers.length&&dirPick('customer_ref',t('Khách hàng','Customer'),customers,customer_ref)
+  const team=first?field('team_name',t('Tên nhóm mới','New team name'),'text',team_name||defaults.team_name):field('team_ref',t('Nhóm','Team'),choices(teams))
+  if(first)team.lastChild.maxLength=120
+  const who=field('assignee_ref',t('Giao việc cho','Assign tasks to'),[['',t('Chưa giao','Unassigned')]],'',false),end=field('due_date',t('Hạn hoàn tất','Due date'),'date','',false)
   const pair=group('form-pair',who,end);end.append(node('small',t('Áp dụng cho các việc tạo sẵn.','Applies to the starter tasks.')))
   // Tasks can only go to people who can open the project.
   const people=()=>{const group=teams.find(r=>r.ref===team.lastChild.value)?.name,old=who.lastChild.value,pool=members.filter(r=>r.role!=='viewer'&&(['owner','admin'].includes(r.role)||r.teams.includes(group)))
     who.lastChild.replaceChildren(...select([['',t('Chưa giao','Unassigned')],...choices(pool)]).options);who.lastChild.value=pool.some(r=>r.ref===old)?old:''}
-  team.lastChild.onchange=people;people();starters(template)
+  if(first)who.lastChild.add(new Option(t('Tôi','Me'),'me'))
+  else{team.lastChild.onchange=people;people()}
+  starters(template)
+  const presets=node('details',null,'first-presets')
+  if(first&&work){
+    const summary=node('summary',t('Dùng mẫu có sẵn','Use a starter template'))
+    const label=()=>{summary.textContent=template?t('Mẫu đang dùng','Selected template')+' · '+kinds.find(([key])=>key===template)[2]:t('Dùng mẫu có sẵn','Use a starter template')}
+    presets.open=!!template;presets.append(summary,tiles);tiles.addEventListener('change',label);label()
+  }
+  const controls=first?[task,group('form-pair',name,team),client,work&&presets]:[work&&tiles,name,client?group('form-pair',client,team):team]
+  const submit=first?t('Tạo nhóm và dự án','Create team and project'):t('Tạo dự án','Create project')
+  const hint=first?firstProjectHint():work?t('Bắt đầu từ mẫu để có ngay danh sách việc.','Start from a template to get a task list right away.'):''
   let made
-  openForm(t('Tạo dự án','Create project'),[work&&tiles,name,client?group('form-pair',client,team):team,work&&pair,work&&tasksBox],async({template:kind,assignee_ref,due_date,...v},write)=>{
+  openForm(first?t('Dự án đầu tiên','Your first project'):submit,[...controls,work&&pair,work&&tasksBox],async({template:kind,assignee_ref,due_date,...v},write)=>{
     const picked=kind?[...tasksBox.querySelectorAll('input:checked')].map(b=>starterTasks[kind][b.dataset.task][lang]):[]
     // The untouched template is one atomic write. Anything else adds tasks after the project.
     const whole=kind&&picked.length===starterTasks[kind].length&&!assignee_ref&&!due_date
-    if(!whole&&!fields.inert){fields.inert=true;dialog.addEventListener('close',()=>{fields.inert=false},{once:true})}
-    try{made??=await write('projects_create',{...v,...(whole?{template:kind}:{})})}catch(e){fields.inert=false;throw e}
+    if((first||!whole)&&!fields.inert){fields.inert=true;dialog.addEventListener('close',()=>{fields.inert=false},{once:true})}
+    try{
+      made??=await write(first?'projects_start':'projects_create',{...v,...(first?{confirm:true}:{}),...(whole?{template:kind}:{})})
+    }catch(e){
+      fields.inert=false
+      if(first&&e.code==='FORBIDDEN'&&!e.field)throw Error(t('Quyền hoặc nhóm của bạn vừa thay đổi. Kiểm tra lại trang Dự án trước khi tạo.','Your access or team changed. Check Projects again before creating a project.'))
+      throw e
+    }
     if(!whole){
       let n=0
       try{for(const title of picked){await write('tasks_create',{title,project_ref:made.ref,assignee_ref,due_date});n++}}
       catch(e){dialog.addEventListener('close',refresh,{once:true});throw Error(t('Dự án đã tạo, mới thêm được '+n+' / '+picked.length+' việc. Thử lại để thêm phần còn thiếu. ','The project exists with '+n+' of '+picked.length+' tasks. Try again to add the rest. ')+e.message)}
     }
     if(page()==='projects')bParam({project:made.ref})
-    return {summary:t('Đã tạo dự án “','Created “')+v.name+'”'+(picked.length?t(' với '+picked.length+' việc.',' with '+picked.length+(picked.length===1?' task.':' tasks.')):'.')}
-  },t('Tạo dự án','Create project'),{hint:work?t('Bắt đầu từ mẫu để có ngay danh sách việc.','Start from a template to get a task list right away.'):''})
-  requestAnimationFrame(()=>name.lastChild.focus())
+    const created=t('Đã tạo dự án “','Created “')+v.name+'”'+(first?t(' trong nhóm mới “',' in the new team “')+v.team_name+'”':'')
+    return {summary:created+(v.first_task?t('. Việc “'+v.first_task+'” đã giao cho bạn.','. “'+v.first_task+'” is assigned to you.'):picked.length?t(' với '+picked.length+' việc.',' with '+picked.length+(picked.length===1?' task.':' tasks.')):'.')}
+  },submit,{hint,dirty:!!(projectName||first&&(team_name||first_task))})
+  requestAnimationFrame(()=>(task&&!task.hidden?task:name).lastChild.focus())
 }
 // A record form that meets a newer version is not a dead end. Fields the person left alone take the new value,
 // their draft stays in the others, every change is shown, and the next save uses the version just read.
@@ -319,6 +355,10 @@ function contactForm(r) {
 }
 // Presets come from a board column, a project page or Quick find.
 function newTask({title='',project_ref,status}={}) {
+  if(me.can_start_first_project){
+    if(project_ref)return notice(t('Dự án này chỉ được chia sẻ để xem. Hãy tạo dự án đầu tiên của bạn.','This project is read-only. Create your own first project instead.'),'info',button(t('Tạo dự án','New project'),()=>newProject({first_task:title})))
+    return newProject({first_task:title})
+  }
   const pool=members.filter(r=>r.role!=='viewer')
   const time=field('due_time',t('Giờ hạn chót','Due time'),'time','',false)
   time.append(node('small',t('Giờ Việt Nam. Để trống nếu hạn là cả ngày.','Vietnam time. Leave empty for an all-day deadline.')))

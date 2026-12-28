@@ -52,6 +52,7 @@ function webConfirm(op,input,signal){
   if(root?.open)return Promise.resolve(false)
   const locale=document.documentElement.lang==='vi'
   const text=(vn,en)=>locale?vn:en
+  const first=op.name==='projects_start'
   const hidden=text('[Đã ẩn vì bảo mật]','[Hidden for security]')
   const secret=/(?:password|passwd|secret|token|credential|api[_ -]?key|private[_ -]?key|bearer|authorization)/i
   const fieldNames={
@@ -65,7 +66,8 @@ function webConfirm(op,input,signal){
     connection_ref:text('Kết nối','Connection'),recognition_ref:text('Lời ghi nhận','Recognition'),source:text('Nguồn','Source'),confirm:text('Xác nhận','Confirm'),ref:text('Hồ sơ','Record'),
     kind:text('Loại','Type'),role:text('Vai trò','Role'),effect:text('Quyền','Permission'),
     company:text('Công ty','Organization'),target:text('Đối tượng','Target'),
-    name:text('Tên','Name'),title:text('Tên việc','Task'),description:text('Mô tả','Description'),
+    name:first?text('Tên dự án','Project name'):text('Tên','Name'),title:text('Tên việc','Task'),description:text('Mô tả','Description'),
+    team_name:text('Tên nhóm mới','New team name'),first_task:text('Việc đầu tiên giao cho bạn','First task assigned to you'),template:text('Mẫu công việc','Task template'),
     body:text('Nội dung','Content'),note:text('Ghi chú','Note'),reason:text('Lý do','Reason'),
     status:text('Trạng thái','Status'),action:text('Thao tác','Action'),feature:text('Tính năng','Feature'),
     amount:text('Số tiền','Amount'),amount_vnd:text('Số tiền (VND)','Amount (VND)'),
@@ -83,6 +85,7 @@ function webConfirm(op,input,signal){
     if(value===null||value===undefined)return text('Không có','None')
     if(key==='feature'&&Object.hasOwn(labels,value))return labels[value]
     if(key==='role'&&Object.hasOwn(roles,value))return roles[value]
+    if(first&&key==='template'&&['event','social'].includes(value))return (value==='event'?text('Sự kiện','Event'):'Social')+text(' · 5 việc chưa giao',' · 5 unassigned tasks')
     if(typeof value==='boolean')return value?text('Có','Yes'):text('Không','No')
     if(typeof value==='number'&&/_vnd$|^(?:amount|budget|threshold|planned_inflow)$/.test(key)){
       try{return new Intl.NumberFormat(locale?'vi-VN':'en-GB',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(value)}catch{}
@@ -127,14 +130,14 @@ function webConfirm(op,input,signal){
     const eyebrow=document.createElement('p');eyebrow.className='web-review-eyebrow';eyebrow.textContent=text('Xem lại trước khi thực hiện','Review before continuing')
     const title=document.createElement('h2');title.id='web-review-title';title.textContent=actionName()
     const description=document.createElement('p');description.id='web-review-description';description.className='web-review-description'
-    description.textContent=text('Kiểm tra đúng công ty và nội dung bên dưới trước khi xác nhận.','Check the company and details below before confirming.')
+    description.textContent=first?firstProjectHint():text('Kiểm tra đúng công ty và nội dung bên dưới trước khi xác nhận.','Check the company and details below before confirming.')
     header.append(eyebrow,title,description)
     const body=document.createElement('div');body.className='web-review-body'
     const context=document.createElement('dl');context.className='web-review-context'
     const organization=me?.organization||me?.company
     if(organization)appendRow(context,'company',organization)
     const values=input&&typeof input==='object'&&!Array.isArray(input)?Object.entries(input):[]
-    const visible=values.filter(([key])=>key!=='idempotency_key')
+    const visible=values.filter(([key])=>key!=='idempotency_key'&&!(first&&key==='confirm'))
     if(context.children.length)body.append(context)
     const details=document.createElement('section');details.className='web-review-details'
     const heading=document.createElement('h3');heading.textContent=text('Nội dung thay đổi','Change details')
@@ -145,7 +148,8 @@ function webConfirm(op,input,signal){
     body.append(details)
     const footer=document.createElement('footer');footer.className='web-review-actions'
     const cancel=document.createElement('button');cancel.type='button';cancel.className='web-review-cancel';cancel.textContent=text('Hủy','Cancel')
-    const confirm=document.createElement('button');confirm.type='button';confirm.className='web-review-confirm';confirm.textContent=text('Xác nhận','Confirm')
+    const confirm=document.createElement('button');confirm.type='button';confirm.className='web-review-confirm'
+    confirm.textContent=first?text('Tạo nhóm và dự án','Create team and project'):text('Xác nhận','Confirm')
     footer.append(cancel,confirm);shell.append(header,body,footer);dialog.append(shell);document.body.append(dialog)
     return {dialog,cancel,confirm}
   }
