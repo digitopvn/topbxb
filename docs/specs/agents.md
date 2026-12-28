@@ -71,7 +71,14 @@ When website chat is configured, the panel opens in free chat. The page gives th
 
 **Ask Dewee** in the top bar, or Ctrl/Cmd + J, opens a panel beside or below the workspace. Navigate, search or open records without losing the conversation or draft. A review dialog still requires a decision before the action runs. Closing and reopening the panel keeps the conversation in this tab for the same user and company.
 
+The panel can be resized without leaving the current page: drag its left edge on a wide screen or
+its upper edge when it is docked below the workspace. The resize handle has a keyboard path with
+arrow keys, and double-clicking it restores the default size. The size preference is independent of
+chat/commands mode, theme and open state, so changing one does not silently change the others.
+
 Search for an operation by its Vietnamese or English title or its exact name. Discovery runs a signed browser `whoami` check and returns current role, team and project access with the matching operations in one round. A browser session's scopes alone cannot grant administrative access. For a lead with `can_start_first_project`, offer [one review for the first project](work.md#first-project-for-a-lead). A request for one task can supply just `first_task` in chat. The page fills in missing project and team names before review. If a lead is ineligible and has no team, an owner or administrator must add them. After membership changes, repeat discovery without reloading the page. A project is created in a permitted team and a task in a permitted project. Wait for the change result before reporting a save. Check the record before retrying any uncertain outcome.
+
+Quote requests use the signed-in catalog to look up existing price list items and an open deal. The review shows the proposed change. Cancelling before execution ends the request. When the server explicitly declines a follow-up because the preceding reply is still finishing, the widget briefly retries that message only. It never reruns the change.
 
 The panel’s set commands turn phrases into the same typed operations as the rest of the page. They are a command helper, not a chat model: there is no model call, no credential and no stored transcript. The text stays in the tab and only the resulting typed call reaches the server. See [why it is deterministic](../adr/0006-ask-dewee.md). Free-form questions belong in the private Dewee conversation.
 

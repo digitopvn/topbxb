@@ -1,14 +1,80 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { invoke } from '../src/catalog.js'
+import { business } from '../src/ui/business.js'
+import { directorySettings } from '../src/ui/directory-settings.js'
 import { webMCP } from '../src/ui/webmcp.js'
+import { webCatalogTools } from '../src/ui/webmcp-catalog.js'
 import { webOutput } from '../src/ui/webmcp-output.js'
+import { webReview } from '../src/ui/webmcp-review.js'
 import { setup } from './fixtures.js'
 
 // Run the projection from the shipped page against real command results.
 const { webClean, webPresent } = new Function('t', webMCP + webOutput + '\nreturn {webClean,webPresent}')(
   (_vi: string, en: string) => en,
 )
+
+test('Review localizes calendar days and timed deadlines without changing the instant or task version', () => {
+  const dates = business.slice(business.indexOf('const vnZone='), business.indexOf('const cash='))
+  const review = new Function('vi', `
+    const t=(vn,en)=>vi?vn:en
+    ${dates}${directorySettings}${webReview}
+    return {webReviewDate,webReviewFields}
+  `)
+  const input = Object.freeze({
+    task_ref: 'Site visit', expected_version: 1, due_date: '2026-12-28',
+    timezone: 'Asia/Ho_Chi_Minh', idempotency_key: 'private',
+  })
+  for (const vi of [true, false]) {
+    const { webReviewDate, webReviewFields } = review(vi)
+    const { visible, technical } = webReviewFields('tasks_update', input)
+    assert.deepEqual(visible, [['task_ref', input.task_ref], ['due_date', input.due_date], ['timezone', input.timezone]])
+    assert.deepEqual(technical, [['expected_version', 1]])
+    assert.equal(webReviewDate('due_date', input.due_date), vi ? '28/12/2026' : '28 Dec 2026')
+    assert.equal(webReviewDate('start_on', input.due_date, 'America/New_York'), vi ? '28/12/2026' : '28 Dec 2026')
+    assert.match(webReviewDate('timezone', input.timezone), vi ? /Giờ Việt Nam/ : /Vietnam time/)
+    assert.equal(webReviewDate('timezone', 'Australia/Sydney'), 'Australia/Sydney')
+    const instant = '2026-12-28T16:10:03.200Z'
+    assert.equal(webReviewDate('due_at', instant, 'Australia/Sydney'),
+      (vi ? '29/12/2026' : '29 Dec 2026') + ' · 03:10:03.200')
+    assert.match(webReviewDate('due_at', instant), /23:10:03.200 · .*UTC\+7/)
+    assert.equal(webReviewDate('due_at', instant, 'Bad/Zone'), undefined)
+    assert.equal(webReviewDate('title', input.due_date), undefined)
+    assert.equal(webReviewDate('due_date', null), undefined)
+  }
+})
+
+test('A workspace change after a write withholds the receipt and warns against replay', async () => {
+  const { env, owner } = await setup()
+  const workspace = owner.orgId
+  const session = new AbortController()
+  const scope = { signal: session.signal, stamp: 1, workspace }
+  const dispatch = new Function(
+    'me', 'window', 'location', 'document', 'call', 't',
+    webMCP + webOutput + webCatalogTools + `
+      const revision=1,save={disabled:false},unsaved=()=>false
+      return webDispatch
+    `,
+  )(
+    owner, new EventTarget(), new URL(env.PUBLIC_URL),
+    { querySelector: (selector: string) => selector === 'meta[name=workspace]' ? { content: workspace } : null },
+    async (name: string, args: object) => {
+      const result = await invoke(env, owner, name, args)
+      session.abort()
+      return result
+    },
+    (_vi: string, en: string) => en,
+  )
+  const create = () => dispatch(scope, { name: 'teams_create', write: true }, { name: 'Private team' })
+  const sent = await create()
+  assert.equal(sent.error, 'WORKSPACE_CHANGED')
+  assert.equal(sent.outcome, 'unknown')
+  assert.deepEqual(Object.keys(sent).sort(), ['error', 'message', 'ok', 'outcome'])
+  const refused = await create()
+  assert.equal(refused.error, 'WORKSPACE_CHANGED')
+  assert.equal(refused.outcome, undefined)
+  assert.equal((await invoke(env, owner, 'teams_list', {})).items.length, 1)
+})
 
 test('A browser continuation tolerates a new report timestamp but refuses a changed result', async () => {
   const { owner, env } = await setup()

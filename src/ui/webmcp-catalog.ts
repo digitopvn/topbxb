@@ -40,6 +40,10 @@ function webNeedsReview(op,input){
 
 const webPaused=()=>webError('BUSY','Hãy hoàn tất thao tác đang mở rồi thử lại.','Finish the current interaction and retry.')
 const webCancelled=()=>webError('CANCELLED','Đã hủy. Không tự thử lại.','Cancelled. Do not retry automatically.')
+// After dispatch, do not return a receipt or retry key to a different workspace.
+const webStaleWrite=()=>({...webError('WORKSPACE_CHANGED',
+  'Công ty hoặc quyền truy cập đã thay đổi. Kiểm tra kết quả ở công ty ban đầu. Đừng lặp lại thao tác.',
+  'Workspace or access changed. Check the original workspace. Do not repeat this change.'),outcome:'unknown'})
 function webFailure(err){
   const code=/^[A-Z_]{2,48}$/.test(err?.code)?err.code:'UNAVAILABLE'
   if(code==='AMBIGUOUS_MATCH')return webError(code,'Có nhiều mục trùng tên. Tìm lại rồi chọn đúng mục.','Several records match. List them and choose one reference.')
@@ -100,8 +104,9 @@ async function webDispatch(scope,op,raw,caller=new AbortController().signal,part
         else{
           const details=await webReviewDetails(scope,op,input,signal)
           check()
-          if(!await webConfirm(op,details,signal))return webCancelled()
+          const approved=await webConfirm(op,details,signal)
           check()
+          if(approved!==true)return approved===false?webCancelled():webPaused()
         }
       }
       if(binding&&input.brief_ref!==raw.brief_ref)webRemember(webTargets,binding,input.brief_ref)
@@ -115,7 +120,7 @@ async function webDispatch(scope,op,raw,caller=new AbortController().signal,part
     }
     committed=op.write
     caller.throwIfAborted()
-    if(stale())return webStale()
+    if(stale())return committed?webStaleWrite():webStale()
     if((data?.download_path||data?.upload_path||data?.review_url)&&(signal.aborted||location.hash!==hash||webDraft())){
       return {...webError('HANDOFF_INTERRUPTED','Xem lại kết quả trong trang trước khi thử lại.','Check the record in the workspace before retrying.'),
         applied:committed,job_ref:data.job_ref,file_ref:data.file_ref,ref:data.ref,version:data.version,
@@ -131,7 +136,7 @@ async function webDispatch(scope,op,raw,caller=new AbortController().signal,part
     }
     const result=await webPresent(scope,op,input,data,part,caller)
     caller.throwIfAborted()
-    if(stale())return webStale()
+    if(stale())return committed?webStaleWrite():webStale()
     // Keep the key through response delivery. A cancelled caller may never have seen the commit.
     if(signature)setTimeout(()=>{
       if(!caller.aborted&&webRetries.get(signature)===input.idempotency_key)webRetries.delete(signature)
@@ -139,12 +144,13 @@ async function webDispatch(scope,op,raw,caller=new AbortController().signal,part
     return result
   }catch(err){
     caller.throwIfAborted()
-    if(stale())return webStale()
+    const uncertain=committed||op.write&&sent&&(!err.http||err.http>=500)
+    if(stale())return uncertain||err.code==='DELIVERY_UNKNOWN'?webStaleWrite():webStale()
     if(['WORKSPACE_CHANGED','SIGN_IN_REQUIRED','FEATURE_DISABLED'].includes(err.code)){
       stopWebMCP()
       return err.code==='SIGN_IN_REQUIRED'?webError(err.code,'Đăng nhập lại.','Sign in again.'):webStale()
     }
-    if(op.write&&sent&&(committed||!err.http||err.http>=500))
+    if(uncertain)
       return {...webError('CHECK_RESULT','Kiểm tra kết quả trước khi thử lại với cùng khóa.','Check the outcome before retrying with the same key.'),applied:committed||undefined,idempotency_key:signature?input.idempotency_key:undefined}
     if(signature&&sent)webRetries.delete(signature)
     if(signal.aborted||err.code==='BUSY')return webPaused()

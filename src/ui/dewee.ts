@@ -1,11 +1,13 @@
 import { deweeActions } from './dewee-actions.js'
+import { deweeResize } from './dewee-resize.js'
 import { deweeCore } from './dewee-core.js'
 
 export const dewee = String.raw`
 ${deweeCore}
 ${deweeActions}
+${deweeResize}
 const dwTrigger=byId('dewee-trigger')
-let dwBox,dwLog,dwInput,dwForm,dwTips,dwWatching,dwReturn,dwOwner,dwBusy=false,dwPending=null
+let dwBox,dwDivider,dwLog,dwInput,dwForm,dwTips,dwWatching,dwReturn,dwOwner,dwBusy=false,dwPending=null
 function dwState(){
   return {me:me.member_ref,first:me.can_start_first_project&&!teams.length&&firstProjectDefaults(),hasTeam:teams.length>0,canAddTeam:dirAdmin()&&enabled('teams'),today:bDay(),tasks,projects,customers,members,manager,dueToday,on:enabled,
     write:canEdit&&me.scopes.includes('work:write'),finance:admin&&enabled('finance')&&me.scopes.includes('org:admin')}
@@ -25,8 +27,8 @@ let dwChatFile
 function dwLoadChat(){
   return dwChatFile||=new Promise((done,fail)=>{
     const tag=node('script')
-    tag.src='https://webchat-cdn.dewee.sh/dewee-webchat@0.4.2/dewee-webchat.js'
-    tag.integrity='sha384-3cl6K+IqczJXDJqyqG5I6iGkwmLwyQQ2MxAESyBDLsT5+X5mvFsADGRLPMbTxR/H';tag.crossOrigin='anonymous'
+    tag.src='https://webchat-cdn.dewee.sh/dewee-webchat@0.5.0-beta.8/dewee-webchat.js'
+    tag.integrity='sha384-k8J7FiTg9F7rbxifMdA8vCoFLU1QSROA5tV668IIJnKqL8p9Nryn7LQpr/HXhiiM';tag.crossOrigin='anonymous'
     tag.onload=done;tag.onerror=()=>{dwChatFile=null;tag.remove();fail()}
     document.head.append(tag)
   })
@@ -69,19 +71,19 @@ function dwChatSwitch(endpoint){
     if(!area.isConnected)return
     const chat=document.createElement('dewee-chat')
     for(const [name,value] of Object.entries({endpoint,mode:'inline',title:'Dewee',locale:t('vi','en'),
-      'accent-color':'var(--accent)','show-reasoning':'false'}))chat.setAttribute(name,value)
+      'accent-color':'var(--accent)','show-reasoning':'false','show-tool-calls':'false'}))chat.setAttribute(name,value)
     try{
       chat.configure({
         // Long enough for a person to read the review before the call times out.
         actionTimeoutMs:600000,
-        // Saved changes are approved in the app's review. Downloads and uploads ask here.
-        confirm:(_,args)=>!['files_open','upload_attachment'].includes(args?.tool)||window.confirm(t('Cho Dewee mở hoặc tải tệp?','Let Dewee open or upload a file?')),
+        // The signed-in handler owns the review, including file prompts, with the action's abort signal.
+        confirm:action=>action.name==='topbxb.change'&&action.sensitivity==='mutate',
         getPageContext:()=>{
           // Search text stays in the tab.
           const [route,query='']=location.hash.split('?'),params=new URLSearchParams(query)
           params.delete('q');params.delete('feature')
           return {app:'TOPBXB',page:(route+(params.size?'?'+params:'')).slice(0,200),
-            work:'Check live access with topbxb.find_tool. projects_start combines the first self-only team, project and optional task in one review. Team administration is separate.'}
+            work:'Check live access with topbxb.find_tool. An eligible lead can use projects_start for a team with only themselves, their first project and an optional task in one review. Team administration is separate. Use plain names. Never repeat a cancelled or unconfirmed change.'}
         }})
       chat.registerActions(await dwActions())
     }catch{area.append(node('p',t('Dewee chưa đọc được dữ liệu TOPBXB. Tải lại trang để thử lại.','Dewee cannot read TOPBXB data yet. Reload the page to try again.'),'red'))}
@@ -116,6 +118,7 @@ function dwBuild(){
   const heading=group('dw-heading',icon('spark'),title)
   dwBox.append(group('dw-head',group('dw-topic',heading,dwWatching),endpoint&&dwChatSwitch(endpoint),close),dwLog,...(endpoint?[group('dw-chat')]:[]),
     group('dw-foot',dwTips,dwForm,node('small',t('Chỉ thay đổi dữ liệu khi bạn bấm Xác nhận. Không gửi tin cho khách hàng.','Data changes only when you press Confirm. Nothing is sent to customers.'))))
+  dwDivider=dwSplitter(dwBox)
   document.body.append(dwBox)
   dwHelp(true)
 }
@@ -145,6 +148,7 @@ function deweeOpen(text=''){
 function dwClose(){
   if(!dwBox||dwBox.hidden)return
   const restore=dwBox.contains(document.activeElement)
+  dwDivider.cancel()
   dwBox.hidden=true;dwTrigger.setAttribute('aria-expanded','false')
   if(restore&&!dwTrigger.hidden)(dwReturn?.isConnected?dwReturn:dwTrigger).focus({preventScroll:true})
   dwReturn=null
@@ -152,7 +156,9 @@ function dwClose(){
 function dwTip(text){return button(text,()=>{if(!dwBusy)dwRun(text)},'dw-tip')}
 // Keep the input above an on-screen keyboard.
 function dwFit(){
-  if(!dwBox||dwBox.hidden||!window.visualViewport)return
+  if(!dwBox||dwBox.hidden)return
+  dwDivider.fit()
+  if(!window.visualViewport)return
   const {height,offsetTop}=visualViewport
   dwBox.style.setProperty('--dw-visible',Math.round(height)+'px')
   dwBox.style.setProperty('--dw-keyboard',Math.max(0,Math.round(innerHeight-height-offsetTop))+'px')
@@ -330,6 +336,7 @@ function dwPropose(change,text){
   dwFocus(card);dwScroll(card)
 }
 dwTrigger.onclick=()=>dwBox&&!dwBox.hidden?dwClose():deweeOpen()
+window.addEventListener('resize',dwFit)
 window.visualViewport?.addEventListener('resize',dwFit)
 window.visualViewport?.addEventListener('scroll',dwFit)
 document.addEventListener('keydown',event=>{
