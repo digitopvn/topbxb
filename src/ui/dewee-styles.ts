@@ -29,8 +29,9 @@ body:has(#dewee:not([hidden])) main{isolation:isolate}
   body:has(#dewee:not([hidden])) #notice{bottom:calc(var(--dock-height) + var(--foot) + var(--s2))}
 }
 @media(max-width:680px){
-  body:has(#dewee:not([hidden])) #bar-actions .primary{bottom:calc(var(--dock-height) + var(--foot) + var(--s3))}
-  body:has(#dewee:not([hidden])):has(#bar-actions .primary) #notice{bottom:calc(var(--dock-height) + var(--foot) + 80px)}
+  /* Floating above the chat would cover the progress and controls in the remaining half-screen. */
+  body:has(#dewee:not([hidden])) .bar{gap:4px}
+  body:has(#dewee:not([hidden])) #bar-actions .primary{position:static;width:var(--hit);height:var(--hit);border-radius:var(--radius-sm);box-shadow:none}
 }
 .dw-head{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4);background:var(--side-bg);border-bottom:1px solid var(--line)}
 .dw-topic{flex:1;min-width:0}
