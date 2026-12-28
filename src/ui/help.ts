@@ -34,8 +34,8 @@ function startPlan(s){
     s.runs&&s.on('members')&&{key:'people',done:others.length>0||s.invites>0},
     // Administrators see every project, so they need no team.
     s.runs&&s.on('members')&&s.on('teams')&&{key:'join',done:others.some(r=>r.teams.length>0||['owner','admin'].includes(r.role)),locked:!others.length||!s.teams.length},
-    leads&&s.on('projects')&&{key:'project',done:s.projects.length>0,setup:true,locked:!s.teams.length},
-    leads&&work&&{key:'task',done:s.tasks.some(r=>r.assignee_ref),setup:true,locked:!s.projects.length},
+    leads&&s.on('projects')&&{key:'project',done:s.projects.length>0&&!s.me.can_start_first_project,setup:true,locked:!s.teams.length&&!s.me.can_start_first_project},
+    leads&&work&&{key:'task',done:s.tasks.some(r=>r.assignee_ref),setup:true,locked:!s.projects.length||!!s.me.can_start_first_project},
     !s.manager&&s.writes&&work&&{key:'update',done:acted&&mine.some(r=>r.progress>0||r.status!=='todo'),locked:!mine.some(r=>r.open&&r.can_update)},
     !s.manager&&s.writes&&work&&{key:'finish',done:acted&&mine.some(r=>r.status==='done'),locked:!mine.some(r=>r.open&&r.can_update&&r.leaf)},
     s.writes&&s.on('schedules')&&{key:'remind',done:!!s.schedule?.active},
@@ -53,6 +53,8 @@ function startInput(){
   return {me,manager,runs:dirAdmin(),writes:canEdit&&me.scopes.includes('work:write'),on:enabled,teams,members,projects,tasks,schedule,invites:startInvites,seen:helpState()}
 }
 function startCopy(key){
+  if(key==='project'&&me.can_start_first_project)return [
+    t('Tạo dự án đầu tiên','Create your first project'),firstProjectHint(),t('Tạo dự án','New project'),()=>newProject()]
   const reminders=schedule?.destination?.effective==='unavailable'
   return {
     tour:[t('Làm quen màn hình','Get to know the screen'),t('Xem các nút chính nằm ở đâu, trong khoảng 1 phút. Không có gì bị thay đổi.','See where the main buttons are, in about a minute. Nothing changes.'),t('Xem giới thiệu','Take the tour'),()=>tourHome()],
@@ -91,7 +93,7 @@ function startCard(guide=false){
   }
   if(!guide&&!s.seen.begun)helpKeep({begun:1})
   const finished=plan.filter(step=>step.done).length,list=node('ol',null,'start-list')
-  const chosen=plan.find(step=>step.key===startOpen&&!step.done)||plan.find(step=>!step.done&&!step.locked)||plan.find(step=>!step.done)
+  const chosen=plan.find(step=>step.key===startOpen&&!step.done)||(me.can_start_first_project&&plan.find(step=>step.key==='project'))||plan.find(step=>!step.done&&!step.locked)||plan.find(step=>!step.done)
   const card=group('ui-card start'),title=node('h2',t('Bắt đầu với TOPBXB','Get started with TOPBXB'))
   title.id='start-title';card.setAttribute('role','region');card.setAttribute('aria-labelledby',title.id)
   plan.forEach((step,i)=>{

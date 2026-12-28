@@ -7,7 +7,7 @@ ${deweeActions}
 const dwTrigger=byId('dewee-trigger')
 let dwBox,dwLog,dwInput,dwForm,dwTips,dwWatching,dwReturn,dwOwner,dwBusy=false,dwPending=null
 function dwState(){
-  return {me:me.member_ref,today:bDay(),tasks,projects,customers,members,manager,dueToday,on:enabled,
+  return {me:me.member_ref,first:me.can_start_first_project&&!teams.length&&firstProjectDefaults(),hasTeam:teams.length>0,canAddTeam:dirAdmin()&&enabled('teams'),today:bDay(),tasks,projects,customers,members,manager,dueToday,on:enabled,
     write:canEdit&&me.scopes.includes('work:write'),finance:admin&&enabled('finance')&&me.scopes.includes('org:admin')}
 }
 // Runs after every refresh: the trigger follows the current role and features.
@@ -81,7 +81,7 @@ function dwChatSwitch(endpoint){
           const [route,query='']=location.hash.split('?'),params=new URLSearchParams(query)
           params.delete('q');params.delete('feature')
           return {app:'TOPBXB',page:(route+(params.size?'?'+params:'')).slice(0,200),
-            help:'Use topbxb.find_tool, then topbxb.read or topbxb.change. Use current access and verify team or project changes with teams_list or projects_list. A lead cannot administer memberships. Names work as team_ref and project_ref. Wait for a save receipt. Never retry a cancellation.'}
+            work:'Check live access with topbxb.find_tool. projects_start combines the first self-only team, project and optional task in one review. Team administration is separate.'}
         }})
       chat.registerActions(await dwActions())
     }catch{area.append(node('p',t('Dewee chưa đọc được dữ liệu TOPBXB. Tải lại trang để thử lại.','Dewee cannot read TOPBXB data yet. Reload the page to try again.'),'red'))}
@@ -209,6 +209,24 @@ async function dwStep(plan,text){
 function dwShow(result,text){
   if(result.kind==='help')return dwHelp()
   if(result.kind==='unknown')return dwHelp(t('Dewee chưa hiểu câu này nên chưa làm gì cả. Bạn có thể thử:','Dewee did not understand that, so nothing was done. You can try:'))
+  if(result.kind==='project_form'||result.kind==='team_form'){
+    // Consume the request when its form opens. Replaying a first-project
+    // proposal after a save would now open the ordinary project form.
+    if(webDraft()){
+      dwReply(node('p',t('Hoàn tất phần đang sửa rồi gửi lại yêu cầu này nhé.','Finish your current edits, then send this request again.')))
+      if(!dwInput.value)dwEdit(text)
+      return
+    }
+    if(result.kind==='team_form'){
+      dwReply(node('p',t('Tạo nhóm trước, rồi gửi lại yêu cầu đã điền sẵn để tạo dự án.','Create a team first, then resend the prefilled project request.')))
+      if(!dwInput.value)dwEdit(text)
+      newTeam()
+      return
+    }
+    dwReply(node('p',t('Bạn có thể sửa tên trước khi xác nhận.','You can edit the names before confirming.')))
+    newProject(result.args)
+    return
+  }
   if(result.kind==='change')return dwPropose(result,text)
   if(result.kind==='choose'){
     const box=group('dw-options')

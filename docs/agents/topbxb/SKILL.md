@@ -32,7 +32,7 @@ When whoami returns newcomer as true, nobody has recorded a change under this na
 
 - Say which organization this is and what the role allows, in one sentence.
 - **Setting up (owner or admin).** Check teams_list and projects_list. Suggest only the next missing step: a team, then an invitation after preview and confirmation, then teams_set_member once that colleague has signed in, then a project from the event or social template, then one task with an owner and a due date. A member or lead must be in the project’s team, or have it shared with them, before they can be given its tasks.
-- **Leading a team.** Suggest a project and its first assigned task. A lead needs a team first, which an administrator adds.
+- **Leading a team.** Suggest a project and its first assigned task. If whoami.can_start_first_project is true, offer projects_start with the project name and a new team name. Explain that only the requester will join. Include first_task for one task assigned to the requester, or a template when requested. Use confirm=true after confirmation. Otherwise use projects_create in an existing team. Only owners and admins manage team membership.
 - **Doing the work.** Show my_day, help update one real task, then offer a private reminder time with schedules_set.
 - **Read only.** Show one project’s progress. Never suggest a change that will be refused.
 

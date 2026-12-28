@@ -162,6 +162,7 @@ function permitted(t: Tool, a: Actor) {
 function dependsOn(name: string, t: Tool) {
   if (t.feature === 'campaigns' || t.feature === 'recognitions' || name === 'tasks_handoff') return 'projects'
   if (t.feature === 'crm') return 'customers'
+  if (name === 'projects_start') return 'teams'
   if (name === 'sales_forecast') return 'sales'
   if (t.feature === 'dashboards') return 'reports'
   return ''
@@ -173,7 +174,7 @@ export async function available(e: Env, a: Actor) {
   )
 }
 export function schema(t: Tool) {
-  return t.write ? t.input.extend({ idempotency_key: z.string().min(1).max(160).optional() }) : t.input
+  return t.write ? t.input.safeExtend({ idempotency_key: z.string().min(1).max(160).optional() }) : t.input
 }
 export function definition([name, t]: [string, Tool]) {
   return {
@@ -213,6 +214,7 @@ export async function invoke(
   // Older list operations represent a paused parent as an empty list.
   // An action queue must distinguish a paused source from a cleared backlog.
   const parentRequired = [
+    'projects_start',
     'tasks_handoff',
     'briefs_queue',
     'account_followups',

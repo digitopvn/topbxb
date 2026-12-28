@@ -5,6 +5,7 @@ import { digest, AppError, type Env, type Actor } from './shared.js'
 import { authRoutes } from './auth/index.js'
 import { automationRoutes } from './automation/index.js'
 import { identify } from './access.js'
+import { browserWorkAccess } from './work/browser-access.js'
 import { visibleWorkRevision } from './work/access.js'
 import { available, definition, failure, invoke, problem } from './catalog.js'
 import { mcp } from './mcp.js'
@@ -67,7 +68,7 @@ app.onError((e, c) => {
 app.get('/', (c) => c.redirect('/app'))
 app.get('/health', async (c) => {
   await c.env.DB.prepare('SELECT id FROM organizations LIMIT 1').first()
-  return c.json({ status: 'ok', version: '0.11.1' })
+  return c.json({ status: 'ok', version: '0.12.0' })
 })
 app.get('/robots.txt', (c) =>
   c.text('User-agent: *\nDisallow: /\nAllow: /llms.txt\nAllow: /skills/topbxb/SKILL.md\n'),
@@ -225,7 +226,7 @@ app.post('/v1/tools/:name', async (c) => {
   const body = await c.req.json().catch(() => {
     throw new AppError('INVALID_INPUT', 'Expected a JSON object.')
   })
-  if (c.req.header('X-WebMCP') !== undefined) await browserCatalog(c, c.req.param('name'))
+  const catalog = c.req.header('X-WebMCP') !== undefined ? await browserCatalog(c, c.req.param('name')) : null
   const data = await invoke(
     c.env,
     c.get('actor'),
@@ -235,6 +236,8 @@ app.post('/v1/tools/:name', async (c) => {
     c.req.query('dry_run') === 'true' ? (c.req.header('X-WebMCP') !== undefined ? 'receipt' : true) : false,
   )
   const actor = c.get('actor')
+  if (catalog && c.req.param('name') === 'whoami' && c.req.query('dry_run') !== 'true')
+    data.work_access = await browserWorkAccess(c.env, actor, catalog, data.can_start_first_project)
   if (
     c.req.param('name') === 'whoami' &&
     c.req.header('X-Work-Snapshot') === '1' &&

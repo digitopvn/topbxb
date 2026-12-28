@@ -98,10 +98,12 @@ function dirProjects(top) {
   uiHead(top,{text:t('Theo dõi tiến độ, người phụ trách và việc bị kẹt của từng dự án.','Follow progress, people and blocked work in each project.')})
   if(!projects.length){
     const paused=!enabled('teams')&&dirAdmin()
-    const needsTeam=me.role==='lead'&&enabled('teams')&&!teams.length
+    const needsTeam=me.role==='lead'&&enabled('teams')&&!teams.length&&!me.can_start_first_project
     const next=needsTeam&&byId('nav-team')&&!byId('nav-team').hidden?link(t('Xem nhóm','View teams'),'#team'):paused?link(t('Bật lại Nhóm trong cài đặt','Enable Teams in Settings'),'#settings?state=paused'):action||dayQueueRoutes().length&&link(t('Về Hôm nay','Go to Today'),'#work')
-    main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
-      needsTeam?t('Bạn chưa thuộc nhóm nào. Nhờ chủ công ty hoặc quản trị viên thêm bạn vào nhóm để tạo dự án.','Ask an owner or administrator to add you to a team so you can create projects.'):t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.'),next,helpLink()))
+    const hint=me.can_start_first_project?firstProjectHint():
+      action?teams.length?t('Dùng mẫu Sự kiện hoặc Social để có sẵn 5 việc khởi đầu.','Use the Event or Social template to start with five tasks.'):t('Tạo nhóm để mở dự án đầu tiên.','Create a team to start your first project.'):
+      needsTeam?t('Bạn chưa thuộc nhóm nào. Nhờ chủ công ty hoặc quản trị viên thêm bạn vào nhóm để tạo dự án.','Ask an owner or administrator to add you to a team so you can create projects.'):t('Dự án được chia sẻ với bạn sẽ hiện ở đây.','Projects shared with you will appear here.')
+    main.append(uiEmpty('projects',t('Chưa có dự án','No projects yet'),hint,next,helpLink()))
     const old=dirArchiveLink('projects');if(old)main.append(old)
     return
   }
@@ -126,7 +128,7 @@ function dirProjects(top) {
           metric('attention',t('Cần chú ý','Needs attention'),late,late.length?late.slice(0,2).map(r=>r.name).join(', ')+(late.length>2?'…':''):t('Không việc kẹt hay trễ','Nothing blocked or late'),late.length?'red':''),
           metric('open',t('Có việc mở','Open work'),open,dirOpenTasks(open.reduce((sum,r)=>sum+stats.get(r.ref).open,0))),metric('done',t('Đã xong','Done'),done,t('Mọi việc đã đóng','Every task closed')))
       }
-      const content=view()==='table'?dirProjectTable(rows,stats):group('dir-cards',...rows.map(r=>projectCard(r,stats.get(r.ref))),action&&teams.length&&!key&&!term&&dirNewCard())
+      const content=view()==='table'?dirProjectTable(rows,stats):group('dir-cards',...rows.map(r=>projectCard(r,stats.get(r.ref))),action&&(teams.length||me.can_start_first_project)&&!key&&!term&&dirNewCard())
       return {count:rows.length,content:rows.length&&content}
     }})
   if(work)main.append(metrics)
@@ -134,7 +136,7 @@ function dirProjects(top) {
 }
 function dirNewCard() {
   const card=button('',()=>newProject(),'dir-new')
-  card.append(dirMark('progress'),node('strong',t('Tạo dự án mới','Create a project')),node('small',t('Mẫu Sự kiện hoặc Social có sẵn 5 việc khởi đầu.','The Event and Social templates start with five tasks.')))
+  card.append(dirMark('progress'),node('strong',t('Tạo dự án mới','Create a project')),node('small',me.can_start_first_project?firstProjectHint():t('Mẫu Sự kiện hoặc Social có sẵn 5 việc khởi đầu.','The Event and Social templates start with five tasks.')))
   return card
 }
 function projectCard(project,stats) {

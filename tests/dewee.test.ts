@@ -134,3 +134,25 @@ test('People without the right to change get an explanation, not a proposal', as
   assert.equal(dwAsk('Tạo việc Thuê loa', d).kind, 'say')
   assert.equal(dwAsk('kể chuyện cười đi', d).kind, 'unknown')
 })
+
+test('A simple first request opens a prefilled review, with one task and no implicit template', async () => {
+  const {env,member,owner}=await setup()
+  await invoke(env, owner, 'members_set_role', {member_ref:member.userId,role:'lead'})
+  const lead={...member,role:'lead' as const}
+  const first = {name:'Công việc của tôi',team_name:'Nhóm của tôi'}
+  const state = {today,first,me:lead.userId,manager:true,write:true,on:()=>true,tasks:[],projects:[],customers:[],members:[]}
+  assert.deepEqual(dwAsk('Tạo việc Kiểm tra âm thanh',state),{kind:'project_form',args:{...first,first_task:'Kiểm tra âm thanh'}})
+  assert.equal(dwAsk('Tạo việc Kiểm tra âm thanh hạn ngày mai',state).kind,'say')
+  assert.deepEqual(dwAsk('Create project Rehearsal',state).args,{name:'Rehearsal',template:''})
+  const shared={...state,projects:[{ref:'shared',name:'Gala'}]}
+  assert.equal(dwAsk('Create task Sound in project Gala',shared).kind,'say')
+  assert.equal(dwAsk('Create task Sound',shared).kind,'project_form')
+  const request=dwAsk('Tạo việc Kiểm tra âm thanh trong dự án Tổng duyệt',state)
+  assert.equal((await invoke(env,lead,'teams_list',{})).items.length,0)
+  const result=await invoke(env,lead,'projects_start',{...request.args,confirm:true})
+  assert.equal(result.name,'Tổng duyệt')
+  assert.equal(result.tasks_created,1)
+  const follow=dwAsk('Create task Test lighting',{...state,first:undefined,projects:[result]})
+  assert.equal(follow.op,'tasks_create')
+  assert.equal(follow.args.project_ref,result.ref)
+})
