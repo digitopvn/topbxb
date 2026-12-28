@@ -1,3 +1,5 @@
+import { projectViewStyles } from './project-views.js'
+
 export const directoryStyles = String.raw`
 .dir-results,.dir-page,.dir-side,.dir-found{min-width:0;overflow-wrap:anywhere}
 .dir-results{container:directory / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
@@ -66,6 +68,7 @@ button.dir-text:hover{text-decoration:underline;background:transparent}
 .dir-starter>strong{grid-column:1/-1;font-size:.8125rem}
 #fields .dir-starter label{display:flex;align-items:center;gap:9px;min-height:36px;font-size:.8438rem;font-weight:500}.dir-starter input{width:18px;height:18px;accent-color:var(--accent)}
 .proj-metrics{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:14px}
+${projectViewStyles}
 .proj-label{font-size:.7813rem;font-weight:600;color:var(--muted)}
 .proj-bar .ui-bar{height:8px}.proj-bar strong{font-size:1.5rem;font-weight:800;letter-spacing:-.03em;line-height:1.2}
 .proj-metrics .ui-metric small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

@@ -176,7 +176,7 @@ function bindQuickFinder(){
     else if(event.key==='Enter'){event.preventDefault();selectQuickFinder()}
   })
   finder.addEventListener('cancel',event=>{event.preventDefault();closeQuickFinder()})
-  finder.addEventListener('click',event=>{if(event.target===finder)closeQuickFinder()})
+  dismissOnBackdrop(finder,closeQuickFinder)
   byId('finder-form').onsubmit=e=>e.preventDefault()
 }
 `

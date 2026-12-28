@@ -23,6 +23,10 @@ The `action` field suggests a permitted operation. Use `can_assign` and `can_fin
 
 ## Complete a sale
 
+From **Customers**, review matches by name, email or phone before saving. An administrator can choose an owner at creation. The default is the creator. Follow **View profile** to open the saved customer. Under **Projects and sales**, **New deal** preselects this customer. Each linked sale opens its own detail within the customer filter.
+
+The **Quotes**, **Contracts** and **Orders** actions offer eligible records for the next step. A single match opens directly. Quantities are positive whole numbers, and repeat products should be combined. The quote preview shows the subtotal, voucher, discount and net total. The server verifies eligibility and prices on save. If the voucher exceeds the subtotal, replace it or remove it. Otherwise a discount refusal includes the remaining limit in VND.
+
 Suppose a customer named Sao Mai is already in the workspace. The examples start with new records at version 1.
 
 | Operation | Example arguments |

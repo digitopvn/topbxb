@@ -136,12 +136,15 @@ function dayCard(task){
 function dayCanMove(task,to){
   return !!task.can_update&&to!==task.status&&to!=='cancelled'&&(to!=='done'||task.leaf)
 }
-function dayBoard(rows,redraw){
-  const mayAdd=!!createAction('work')&&projects.length>0&&!me.can_start_first_project
+function dayBoard(rows,redraw,project){
+  const mayAdd=project?project.mayAdd:!!createAction('work')&&projects.length>0&&!me.can_start_first_project
   const columns=Object.entries(statuses).map(([key,label])=>{
     const items=rows.filter(r=>r.status===key),limit=['done','cancelled'].includes(key)&&!dayOpenGroups.has('board-'+key)?2:items.length
-    const add=mayAdd&&['todo','in_progress'].includes(key)&&button('+ '+t('Thêm việc','Add task'),()=>newTask({status:key,project_ref:params().get('project')}),'day-add')
-    const more=items.length>limit&&button(t('Xem thêm '+(items.length-limit)+' việc','Show '+(items.length-limit)+' more'),()=>{dayOpenGroups.add('board-'+key);redraw()},'day-more')
+    const add=mayAdd&&['todo','in_progress'].includes(key)&&button('+ '+t('Thêm việc','Add task'),()=>newTask({status:key,project_ref:project?.projectRef??params().get('project')}),'day-add')
+    const more=items.length>limit&&button(t('Xem thêm '+(items.length-limit)+' việc','Show '+(items.length-limit)+' more'),()=>{
+      dayOpenGroups.add('board-'+key);redraw()
+      byId('task-line-'+items[limit].ref)?.focus()
+    },'day-more')
     if(add)add.setAttribute('aria-label',t('Thêm việc · ','Add task · ')+label)
     return {key,title:label,head:[uiStatus(key),node('small',items.length)],items:items.slice(0,limit),accepts:key!=='cancelled',foot:add||more||undefined,total:items.length}
   }).filter(c=>c.key!=='cancelled'||c.total)

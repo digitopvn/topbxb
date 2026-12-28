@@ -9,6 +9,7 @@ tourBox.setAttribute('aria-labelledby','tour-title');tourBox.setAttribute('aria-
 tourCopy.setAttribute('aria-live','polite');tourCopy.setAttribute('aria-atomic','true')
 tourSkip.append(icon('close'));tourSkip.setAttribute('aria-label',t('Đóng giới thiệu','Close the tour'))
 tourBox.append(tourSpot,tourCard);document.body.append(tourBox)
+dismissOnBackdrop(tourBox,()=>tourBox.close(),tourCard)
 // A step names the places it may point at, most specific first. Controls the person cannot see are skipped.
 function tourFind(step){
   for(const place of step.at||[])for(const el of document.querySelectorAll(place)){

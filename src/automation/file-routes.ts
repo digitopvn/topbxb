@@ -13,7 +13,7 @@ function officeFile(bytes: Uint8Array, mainPart: string) {
   return names.includes('[Content_Types].xml') && names.includes(mainPart) && !names.includes('vbaProject.bin')
 }
 
-function matchesType(bytes: Uint8Array, mime: string) {
+export function matchesType(bytes: Uint8Array, mime: string) {
   const prefix = new TextDecoder().decode(bytes.subarray(0, 12))
   switch (mime) {
     case 'application/pdf':
@@ -50,7 +50,7 @@ function invalid() {
 }
 
 // Bound the body even with chunked requests or an inaccurate Content-Length.
-async function bytesOf(body: ReadableStream<Uint8Array> | null, size: number) {
+export async function bytesOf(body: ReadableStream<Uint8Array> | null, size: number) {
   if (!body) throw invalid()
   const reader = body.getReader()
   const bytes = new Uint8Array(size)

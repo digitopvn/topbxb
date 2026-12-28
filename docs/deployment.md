@@ -25,7 +25,7 @@ wrangler secret put OWNER_EMAIL
 wrangler deploy
 ```
 
-On first use let Wrangler create the named Worker when prompted to install its secrets. Use a stable, unique random secret with at least 32 characters and an owner mailbox that can receive codes. Protect the secret separately from backups. Configure the custom domain in Workers if the route is managed in the dashboard. Confirm both public discovery documents name the canonical origin. For existing installs take a [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark and a private object backup before changes. Check applied migrations against the current release before upgrading. Never reapply schema files from an earlier manual bootstrap.
+On first use let Wrangler create the named Worker when prompted to install its secrets. Use a stable, unique random secret with at least 32 characters and an owner mailbox that can receive codes. Protect the secret separately from backups. Configure the custom domain in Workers if the route is managed in the dashboard. Confirm both public discovery documents name the canonical origin. For existing installs take a [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark and a private object backup before changes. Check applied migrations against the current release before upgrading. Never reapply schema files from an earlier manual bootstrap. Before applying [migration 0028](../migrations/0028-personal-space.sql), back up the database and the private objects together. Include every R2 object referenced by `personal_documents.object_key` under its exact key; a D1 bookmark or database snapshot does not restore R2 objects. Rehearse the migration and a matching object restore on an isolated copy, then verify personal profile, note and document access before resuming writes.
 
 Use [provider-specific credentials](specs/auth.md) for social sign-in and the [private destination configuration](specs/automation.md) for Dewee. Keep them in the secret store. Feature overrides belong in the database. The first owner signs in at `/login`, creates or selects an organization and invites the team. Members choose email or an approved private route from a direct conversation; they do not need deployment access to opt in or pause reminders.
 
@@ -48,6 +48,13 @@ Terminate HTTPS at a reverse proxy for the configured origin. Preserve authoriza
 ## Upgrade from 0.1
 
 Apply every additive [migration](../migrations) in order before starting the new runtime. Record a D1 recovery bookmark and the previous Worker version first. On Docker, stop writes and snapshot the data volume before replacement. Keep R2 or volume file history with the corresponding database backup. Never run both schedulers against separate writable copies.
+
+An installation serving the personal space must have [migration 0028](../migrations/0028-personal-space.sql) applied before the new runtime accepts personal
+requests. Treat its three tables and the private document objects as one
+upgrade unit: apply the schema in order, preserve the `object_key` values and
+matching objects, and verify a document download from the isolated rehearsal
+before switching the live installation. Restoring only the database can leave
+personal document metadata pointing at missing files.
 
 Rehearse on an isolated copy. Verify foreign keys and that a pre-existing task with a null start date still opens. Preserve secrets, the verified email sender, origin, database, bucket and cron binding. Pause the scheduler **before** rolling back to any version older than 0.2.2. Older runtimes cannot see a private channel selection and may send an email or use an outdated destination. Keep the destination and private route tables. Reconcile receipts before resuming a compatible release. Leave additive schema in place. Restoring an old database can discard intervening work.
 

@@ -54,7 +54,7 @@ function guideTopics(){
         {at:['#task-view-board'],title:t('Danh sách, Bảng hoặc Tiến độ','List, Board or Timeline'),text:t('Cùng một danh sách việc, ba cách nhìn.','The same tasks, seen in three ways.')}]},
     {key:'projects',title:starts?t('Tạo và theo dõi dự án','Create and follow projects'):t('Theo dõi dự án','Follow projects'),
       lead:t('Mỗi dự án gom việc, tệp và người tham gia vào một chỗ.','A project keeps its tasks, files and people in one place.'),
-      words:'template mẫu sự kiện event social brief tệp files quyền access share chia sẻ báo cáo report',
+      words:'template mẫu sự kiện event social brief tệp files quyền access share chia sẻ báo cáo report kanban gantt timeline tiến độ',
       steps:[
         [starts,t('Bấm “Tạo dự án”','Press “New project”'),me.can_start_first_project?firstProjectHint():projects.length?t('Nút nằm ở góc trên bên phải. Trên điện thoại, đó là dấu cộng ở góc dưới.','The button is at the top right. On a phone it is the plus sign at the bottom.'):teams.length?t('Khi chưa có dự án nào, nút nằm ngay giữa trang. Sau đó nút chuyển lên góc trên bên phải, trên điện thoại là dấu cộng.','While there are no projects, the button is in the middle of the page. Later it moves to the top right, or to the plus sign on a phone.'):runs?t('Bạn cần một nhóm trước. Có nhóm rồi, nút này hiện ngay giữa trang.','You need a team first. The button then appears in the middle of the page.'):t('Bạn cần ở trong một nhóm trước. Nhờ quản trị viên thêm bạn vào nhóm.','You need to be in a team first. Ask an administrator to add you.'),
           ()=>sceneBar(labels.projects,t('Tạo dự án','New project'))],
@@ -64,6 +64,8 @@ function guideTopics(){
             group('scene-paper',...[0,1].map(i=>group('scene-row',sceneCheck(true),node('span',starterTasks.event[i][vi?1:0])))))],
         [true,t('Nhìn thẻ để biết tình hình','Read the card at a glance'),t('Thanh màu là số việc đã xong. Nhãn trên thẻ cho biết dự án có việc bị kẹt hoặc quá hạn hay không.','The bar shows how much is done. The label says whether any task is blocked or overdue.'),
           ()=>scene(group('scene-paper',group('scene-line',node('strong',sample.project),sceneHot(uiChip(t('1 bị kẹt','1 blocked'),'red'))),group('scene-line',uiBar(60),node('b','3 / 5'))))],
+        [work,t('Chọn cách xem công việc','Choose a task layout'),t('Mở Kanban trên thẻ dự án để xem việc theo trạng thái. Chọn Tiến độ Gantt để xem lịch hai tuần và các việc chưa lên lịch. Trong dự án, chuyển cách xem ngay ở mục Công việc.','Open Kanban on a project card to see tasks by status. Choose Timeline / Gantt for the two-week schedule and unscheduled work. Switch layouts in the project’s Tasks section.'),
+          ()=>scene(sceneSeg([t('Danh sách','List'),t('Bảng Kanban','Kanban board'),t('Tiến độ Gantt','Timeline / Gantt')],1))],
         [enabled('recognitions'),t('Ghi nhận đóng góp','Recognize contributions'),t('Tab “Đóng góp” trong dự án ghi ai đã làm gì, qua nút “Ghi nhận”. Danh sách xếp theo tên, không chấm điểm.','The “Contributions” tab records who did what with “Recognize”. People are listed by name, never scored.')],
         [true,t('Mở dự án để làm tiếp','Open the project to go on'),t('Trong dự án có việc theo hạng mục, tệp, hoạt động gần đây và ai được xem.','Inside are its tasks, files, recent activity and who can see it.'),
           ()=>scene(sceneTabs([labels.tasks,t('Tổng quan','Overview'),t('Tệp','Files'),t('Hoạt động','Activity')],0))]],
