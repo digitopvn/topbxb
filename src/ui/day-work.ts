@@ -159,7 +159,7 @@ function dayEmpty(){
     [t('Tạo dự án cho nhóm','Give your team a project'),t('Chọn mẫu Sự kiện hoặc Mạng xã hội để có sẵn việc, rồi giao cho từng người.','Start from the Event or Social media template to get ready-made tasks, then assign them.')],
     [t('Giao việc đầu tiên','Assign the first task'),t('Đặt tên việc, người phụ trách và hạn chót. Việc sẽ hiện ở đây cho cả nhóm.','Give it a name, an owner and a deadline. It appears here for the whole team.')]
   ][step]
-  const ask=typeof deweeOpen==='function'&&button('',()=>deweeOpen(title))
+  const ask=document.querySelector('meta[name="dewee-chat"]')&&button('',()=>deweeOpen())
   if(ask)ask.append(icon('spark'),node('span',t('Nhờ Dewee tạo','Ask Dewee')))
   const card=uiEmpty(['team','projects','work'][step],title,text,action,ask,helpLink())
   card.querySelector('.ui-actions').before(uiSteps([t('Nhóm','Team'),t('Dự án','Project'),t('Công việc','Task')],step))

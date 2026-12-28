@@ -4,6 +4,10 @@ User-visible changes, newest first. Entries follow the conventional commit that 
 
 ## Unreleased
 
+## 0.11.1 - 2026-12-28
+
+- Ask Dewee stays open while you use the dashboard and follows your workspace theme. Drafts survive navigation. The agent finds tasks and projects in Vietnamese or English, distinguishes team access from admin rights and reports refused changes as failures (#70).
+
 ## 0.11.0 - 2026-12-25
 
 - Ask Dewee opens in free chat when it is configured, and the agent can read and change your work with your own access. Changes ask for your approval first. The set commands stay one click away.

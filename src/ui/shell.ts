@@ -36,6 +36,7 @@ function syncAppearance(value){
   // The phone's status bar follows the chosen mode, not only the system one.
   for(const el of document.querySelectorAll('meta[name=theme-color]'))el.content=(mode==='system'?el.media.includes('dark'):mode==='dark')?'#0c1210':'#f3f6f4'
   root.dataset.theme=mode
+  dwChatTheme(dwBox?.querySelector('dewee-chat'))
   byId('account-role').textContent=(vi?'Tiếng Việt':'English')+' · '+modeLabels[mode]
   for(const b of document.querySelectorAll('button[data-mode]')){
     const active=b.dataset.mode===mode
