@@ -52,6 +52,13 @@ function nextStep(a: Actor, row: Row) {
   if (row.status === 'blocked')
     return local(a, 'Agree who will clear the blocker and when.', 'Chốt ai gỡ vướng và khi nào xong.')
   if (row.waiting_on?.length) return local(a, 'Confirm the handoff time.', 'Chốt giờ bàn giao.')
+  // An open checklist can display 100% before its owner has signed off.
+  if (!row.leaf && row.progress === 100)
+    return local(
+      a,
+      'Review the steps and close the parent task if ready.',
+      'Kiểm tra các bước rồi chốt việc chính nếu đã xong.',
+    )
   if (row.overdue) return local(a, 'Confirm a new finish date.', 'Chốt lại hạn hoàn thành.')
   if (row.blocking?.length) return local(a, 'Finish this first.', 'Ưu tiên hoàn tất việc này.')
   return local(a, 'Confirm progress.', 'Cập nhật tiến độ.')
@@ -75,18 +82,45 @@ export function standup(
   const blocking = open.filter((r) => r.blocking?.length).length
   const { done, total, blocked, overdue, unassigned, needs_reassignment } = counts
   const missing = unassigned + needs_reassignment
+  const parents = open.filter((row) => !row.leaf).length
   const summary = [
-    open.length
-      ? local(
-          a,
-          `${open.length} open. ${blocked} blocked, ${overdue} overdue, ${missing} without an owner. ${waiting} waiting, ${blocking} holding up other tasks.`,
-          `Còn ${open.length} việc. ${blocked} việc bị kẹt, ${overdue} quá hạn, ${missing} cần giao. ${waiting} đang chờ, ${blocking} đang làm chậm việc khác.`,
-        )
-      : local(a, 'No open work.', 'Không còn việc đang mở.'),
-    total ? local(a, `${done}/${total} complete.`, `Đã xong ${done}/${total} việc.`) : '',
+    !open.length && local(a, 'No open work.', 'Không còn việc đang mở.'),
+    open.length && !parents && local(a, `${open.length} open.`, `Còn ${open.length} việc.`),
+    parents &&
+      local(
+        a,
+        `${open.length} open, including ${parents} parent ${parents === 1 ? 'task' : 'tasks'}.`,
+        `Còn ${open.length} mục đang mở, gồm ${parents} việc chính.`,
+      ),
+    total &&
+      (parents
+        ? local(
+            a,
+            `${done}/${total} complete, excluding parent tasks.`,
+            `Đã xong ${done}/${total} việc, không tính việc chính.`,
+          )
+        : local(a, `${done}/${total} complete.`, `Đã xong ${done}/${total} việc.`)),
+    (blocked || overdue || missing) &&
+      local(
+        a,
+        `${blocked} blocked, ${overdue} overdue, ${missing} without an owner.`,
+        `${blocked} việc bị kẹt, ${overdue} quá hạn, ${missing} cần giao.`,
+      ),
+    (waiting || blocking) &&
+      local(
+        a,
+        `${waiting} waiting, ${blocking} holding up other tasks.`,
+        `${waiting} đang chờ, ${blocking} đang làm chậm việc khác.`,
+      ),
   ]
+    .filter(Boolean)
     .join(' ')
-    .trim()
+  const day = new Intl.DateTimeFormat(a.locale === 'vi' ? 'vi-VN' : 'en-GB', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: a.locale === 'vi' ? 'numeric' : 'short',
+    year: 'numeric',
+  })
   const page = paginate(open, args)
   const items = page.items.map((row) => ({
     ...row,
@@ -113,7 +147,9 @@ export function standup(
             year: 'numeric',
             timeZoneName: 'short',
           })
-        : r.due_date,
+        : r.due_date && Number.isFinite(Date.parse(r.due_date))
+          ? day.format(new Date(r.due_date))
+          : r.due_date,
       related(a, r.waiting_on ?? [], local(a, 'Waiting on', 'Đang chờ')),
       related(a, r.blocking ?? [], local(a, 'Holding up', 'Đang làm chậm')),
       r.next_step,
