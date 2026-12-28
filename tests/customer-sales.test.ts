@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { invoke } from '../src/catalog.js'
 import type { Actor } from '../src/shared.js'
+import { business } from '../src/ui/business.js'
 import { customerPage } from '../src/ui/customer-page.js'
 import { dayPlan } from '../src/ui/day-plan.js'
 import { directoryRecords } from '../src/ui/directory-records.js'
@@ -73,4 +74,19 @@ test('A sale starts with the selected customer even when names collide and follo
   assert.equal(customerUI({ ...owner, scopes: ['work:write'] }).custSales(customer), null)
   for (const paused of ['customers', 'sales']) assert.equal(customerUI(owner, paused).custSales(customer), null)
   assert.equal(customerUI(owner).custSales({ ...customer, archived: true }), null)
+})
+
+test('A recorded follow-up uses the current reader language and preserves the original note', () => {
+  const dateFunctions = business.slice(business.indexOf('const vnZone='), business.indexOf('const cash='))
+  const render = (vi: boolean) => new Function(
+    'vi', 't', 'matchMedia', dateFunctions + customerPage + '\nreturn custHistoryText',
+  )(vi, (vn: string, en: string) => vi ? vn : en, () => ({}))
+  const vn = render(true), en = render(false)
+  assert.equal(vn('Follow-up completed · 2026-12-29 · Meet · 10:00'), 'Đã hoàn tất theo dõi · 29/12/2026 · Meet · 10:00')
+  assert.equal(en('Đã hoàn tất theo dõi · 2026-12-29 · Gọi lại'), 'Follow-up completed · 29 Dec 2026 · Gọi lại')
+  assert.equal(vn('Follow-up completed · Confirm venue'), 'Đã hoàn tất theo dõi · Confirm venue')
+  assert.equal(vn('Follow-up completed · 2026-02-31'), 'Đã hoàn tất theo dõi · 2026-02-31')
+  assert.equal(vn('Follow-up completed yesterday'), 'Follow-up completed yesterday')
+  assert.equal(vn('Note · Follow-up completed'), 'Note · Follow-up completed')
+  assert.equal(vn(null), null)
 })

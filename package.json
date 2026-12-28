@@ -2,7 +2,7 @@
   "name": "topbxb",
   "private": true,
   "type": "module",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "engines": {
     "node": ">=22.13"
   },
