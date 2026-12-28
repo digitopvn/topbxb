@@ -175,7 +175,8 @@ main:has(.dir-split){container:record / inline-size}
 }
 @container task-tree (width < 700px){
   .proj-task{grid-template-columns:22px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px 12px calc(16px + min(48px,var(--depth,0)*12px))}
-  .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end}.proj-task>.ui-person>span:last-child{display:none}.proj-task .proj-due{grid-column:3;grid-row:1}
+  .proj-task>.ui-chip{grid-column:2}.proj-task>.ui-person{grid-column:3;grid-row:2;justify-self:end;max-width:min(34cqi,180px)}
+  .proj-task .proj-due{grid-column:3;grid-row:1;max-width:34cqi;white-space:normal}
   .proj-group{grid-template-columns:minmax(0,1fr) 76px var(--hit);padding-inline:calc(16px + min(48px,var(--depth,0)*12px)) 8px}
   button.proj-open,button.proj-edit{min-height:var(--hit)}
 }
