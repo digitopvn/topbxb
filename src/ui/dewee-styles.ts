@@ -12,6 +12,7 @@ body:has(#dewee:not([hidden])) main{isolation:isolate}
 @media(min-width:1280px) and (max-width:1599px){
   body:has(#dewee:not([hidden])) :is(.bar .date:not(:has(.dir-crumb)),.finder-trigger kbd){display:none}
   body:has(#dewee:not([hidden])) .bar .finder-trigger{margin-left:0;margin-right:auto}
+  body:has(#dewee:not([hidden])) .day-date-line{display:block}
 }
 /* The lower pane leaves the navigation, page action and notices in the workspace. */
 @media(width < 1280px){
